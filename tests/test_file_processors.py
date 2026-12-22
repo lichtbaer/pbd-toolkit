@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 import pytest
 
-from core import skip_counters
-from file_processors import (
+from pbd_toolkit.core import skip_counters
+from pbd_toolkit.file_processors import (
     CsvProcessor,
     DocxProcessor,
     EmlProcessor,
@@ -92,7 +92,7 @@ class TestPdfProcessor:
 
     def test_ocr_available_returns_bool(self):
         """The OCR availability probe never raises and returns a bool."""
-        from file_processors.pdf_processor import _ocr_available
+        from pbd_toolkit.file_processors.pdf_processor import _ocr_available
 
         assert isinstance(_ocr_available(), bool)
 
@@ -101,8 +101,8 @@ class TestPdfProcessor:
         import sys
         import types
 
-        from core import constants
-        from file_processors import pdf_processor
+        from pbd_toolkit.core import constants
+        from pbd_toolkit.file_processors import pdf_processor
 
         captured = {}
 
@@ -139,7 +139,7 @@ class TestPdfProcessor:
         import sys
         import types
 
-        from file_processors import pdf_processor
+        from pbd_toolkit.file_processors import pdf_processor
 
         captured = {}
 
@@ -634,7 +634,7 @@ class TestMsgProcessor:
         """Test that ImportError is raised when extract-msg is not installed."""
         # Mock the import to raise ImportError
         mocker.patch(
-            "file_processors.msg_processor.extract_msg",
+            "pbd_toolkit.file_processors.msg_processor.extract_msg",
             side_effect=ImportError("No module named 'extract_msg'"),
         )
 
@@ -864,7 +864,7 @@ class TestPptxProcessor:
         """Test that ImportError is raised when python-pptx is not installed."""
         # Mock the import to raise ImportError
         mocker.patch(
-            "file_processors.pptx_processor.Presentation",
+            "pbd_toolkit.file_processors.pptx_processor.Presentation",
             side_effect=ImportError("No module named 'pptx'"),
         )
 
@@ -1056,7 +1056,7 @@ class TestPptProcessor:
 
     def test_import_error_when_olefile_not_installed(self, temp_dir, mocker):
         """Test that ImportError is raised when olefile is not installed."""
-        mocker.patch("file_processors.pptx_processor.olefile", None)
+        mocker.patch("pbd_toolkit.file_processors.pptx_processor.olefile", None)
 
         processor = PptProcessor()
         file_path = os.path.join(temp_dir, "test.ppt")
@@ -1174,7 +1174,7 @@ metadata:
         """Test that ImportError is raised when PyYAML is not installed."""
         # Mock the import to raise ImportError
         mocker.patch(
-            "file_processors.yaml_processor.yaml",
+            "pbd_toolkit.file_processors.yaml_processor.yaml",
             side_effect=ImportError("No module named 'yaml'"),
         )
 
@@ -1488,7 +1488,7 @@ class TestZipProcessorResourceGuards:
         return os.path.join(temp_dir, name)
 
     def test_oversized_declared_entry_is_skipped(self, temp_dir, monkeypatch):
-        import file_processors.zip_processor as zp
+        import pbd_toolkit.file_processors.zip_processor as zp
 
         monkeypatch.setattr(zp, "_MAX_SINGLE_FILE_BYTES", 100)
         path = self._zip(temp_dir)
@@ -1512,7 +1512,7 @@ class TestZipProcessorResourceGuards:
         assert "bomb.txt" not in text
 
     def test_cumulative_limit_stops_the_archive(self, temp_dir, monkeypatch):
-        import file_processors.zip_processor as zp
+        import pbd_toolkit.file_processors.zip_processor as zp
 
         monkeypatch.setattr(zp, "_MAX_UNCOMPRESSED_BYTES", 150)
         path = self._zip(temp_dir)
@@ -1549,7 +1549,7 @@ class TestZipProcessorResourceGuards:
     def test_read_bounded_rejects_streams_over_limit(self):
         import io
 
-        from file_processors.zip_processor import _read_bounded
+        from pbd_toolkit.file_processors.zip_processor import _read_bounded
 
         assert _read_bounded(io.BytesIO(b"a" * 10), 10) == b"a" * 10
         assert _read_bounded(io.BytesIO(b"a" * 11), 10) is None
@@ -1590,7 +1590,7 @@ class TestZipProcessorResourceGuards:
     def test_nested_archives_share_the_size_limit(self, temp_dir, monkeypatch):
         import random
 
-        import file_processors.zip_processor as zp
+        import pbd_toolkit.file_processors.zip_processor as zp
 
         read = []
         original = zp._read_bounded
@@ -1624,7 +1624,7 @@ class TestMboxProcessorResourceGuards:
     def test_oversized_message_is_skipped_but_neighbours_survive(
         self, temp_dir, monkeypatch
     ):
-        import file_processors.mbox_processor as mp
+        import pbd_toolkit.file_processors.mbox_processor as mp
 
         monkeypatch.setattr(mp, "_MAX_MESSAGE_BYTES", 300)
         path = self._mbox(
@@ -1641,7 +1641,7 @@ class TestMboxProcessorResourceGuards:
         assert "huge@example.com" not in text
 
     def test_message_count_cap_stops_the_mailbox(self, temp_dir, monkeypatch):
-        import file_processors.mbox_processor as mp
+        import pbd_toolkit.file_processors.mbox_processor as mp
 
         monkeypatch.setattr(mp, "_MAX_MESSAGES", 2)
         path = self._mbox(
@@ -1654,7 +1654,7 @@ class TestMboxProcessorResourceGuards:
 
 class TestXmlProcessorDepthGuard:
     def test_deeply_nested_xml_does_not_recurse_forever(self, temp_dir):
-        import file_processors.xml_processor as xp
+        import pbd_toolkit.file_processors.xml_processor as xp
 
         depth = xp._MAX_ELEMENT_DEPTH + 200
         path = os.path.join(temp_dir, "deep.xml")

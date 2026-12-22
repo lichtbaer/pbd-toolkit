@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate locales/base.pot and update the de/en catalogs from source.
+"""Regenerate pbd_toolkit/locales/base.pot and update the de/en catalogs from source.
 
 Usage:
     python scripts/update_catalog.py extract   # re-extract base.pot from source
@@ -15,9 +15,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOCALES = ROOT / "locales"
+LOCALES = ROOT / "pbd_toolkit" / "locales"
 POT = LOCALES / "base.pot"
-SOURCES = ["core/cli.py", "core/scan_reporting.py"]
+SOURCES = ["pbd_toolkit/core/cli.py", "pbd_toolkit/core/scan_reporting.py"]
 KEYWORDS = ["-k", "_", "-k", "translate_func"]
 
 
@@ -175,14 +175,14 @@ def check() -> None:
             extra = committed_ids - fresh_ids
             if missing:
                 print(
-                    "New strings not yet extracted into locales/base.pot:",
+                    "New strings not yet extracted into pbd_toolkit/locales/base.pot:",
                     file=sys.stderr,
                 )
                 for m in sorted(missing):
                     print(f"  + {m!r}", file=sys.stderr)
             if extra:
                 print(
-                    "Stale strings in locales/base.pot (no longer in source):",
+                    "Stale strings in pbd_toolkit/locales/base.pot (no longer in source):",
                     file=sys.stderr,
                 )
                 for m in sorted(extra):

@@ -1,4 +1,4 @@
-"""Focused tests for the shared :class:`core.scan_runner.ScanRunner`.
+"""Focused tests for the shared :class:`pbd_toolkit.core.scan_runner.ScanRunner`.
 
 These exercise ``ScanRunner.run`` directly — without invoking the Typer CLI or
 the HTTP layer — which is the central goal of the shared scan orchestration
@@ -13,9 +13,9 @@ import concurrent.futures as _real_concurrent_futures
 import logging
 import sys
 
-from core import constants
-from core.config import Config
-from core.scan_runner import ScanRequest, ScanRunner
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
 
 
 def _make_regex_config(path: str, logger: logging.Logger) -> Config:
@@ -118,7 +118,7 @@ def test_fail_on_severity_gate_sets_exit_code(tmp_path):
 
 def test_run_writes_output_file(tmp_path):
     """With an output writer the runner streams findings to the target file."""
-    from core.writers import create_output_writer
+    from pbd_toolkit.core.writers import create_output_writer
 
     scan_dir = tmp_path / "data"
     scan_dir.mkdir()
@@ -166,11 +166,11 @@ def test_runner_does_not_raise_typer_exit(tmp_path):
 #
 # ``concurrent.futures.ThreadPoolExecutor`` is also used, unrelated to file-
 # level concurrency, for per-chunk regex timeout protection (see
-# ``core/engines/regex_engine.py`` and ``core/matches.py``) — every regex scan
+# ``pbd_toolkit/core/engines/regex_engine.py`` and ``pbd_toolkit/core/matches.py``) — every regex scan
 # creates one of *those* per text chunk. The spy below must stay a fully
 # functional drop-in replacement (including the context-manager protocol) so
 # it doesn't break that unrelated usage, and it only records instances
-# constructed from ``core/scan_runner.py`` itself so the two concerns aren't
+# constructed from ``pbd_toolkit/core/scan_runner.py`` itself so the two concerns aren't
 # conflated.
 
 _RealThreadPoolExecutor = _real_concurrent_futures.ThreadPoolExecutor
@@ -255,7 +255,7 @@ def test_executor_is_shut_down_even_when_the_scan_raises(tmp_path, monkeypatch):
     scan_dir.mkdir()
     (scan_dir / "sample.txt").write_text("Email: jane.doe@example.com\n")
 
-    from core.scanner import FileScanner
+    from pbd_toolkit.core.scanner import FileScanner
 
     def _boom(self, *args, **kwargs):
         raise RuntimeError("simulated scan failure")
@@ -281,7 +281,7 @@ def test_worker_thread_exception_is_captured_not_fatal(tmp_path, monkeypatch):
     (scan_dir / "bad.txt").write_text("Email: jane.doe@example.com\n")
     (scan_dir / "good.txt").write_text("Email: john.doe@example.com\n")
 
-    from core.processor import TextProcessor
+    from pbd_toolkit.core.processor import TextProcessor
 
     original_analyse_file = TextProcessor.analyse_file
 

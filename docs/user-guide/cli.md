@@ -14,7 +14,7 @@ Path to the root directory to scan recursively. You can provide it:
 ```bash
 pbd-toolkit scan /var/data
 # or, from source without installing:
-python3 -m core.cli scan /var/data
+python3 -m pbd_toolkit scan /var/data
 ```
 
 **Note**: The tool will scan all subdirectories recursively.
@@ -433,7 +433,7 @@ Load a built-in scan profile. Profile values are applied first; any flag you pas
 pbd-toolkit scan /data --profile ci
 ```
 
-Available profiles: `quick`, `standard`, `deep`, `gdpr-audit`, `ci`, `medical`, `credentials` (see `core/profiles.py` for the exact values, or `GET /api/v1/system/profiles` on the API server).
+Available profiles: `quick`, `standard`, `deep`, `gdpr-audit`, `ci`, `medical`, `credentials` (see `pbd_toolkit/core/profiles.py` for the exact values, or `GET /api/v1/system/profiles` on the API server).
 
 ### `--min-severity`
 

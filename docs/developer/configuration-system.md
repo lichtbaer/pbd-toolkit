@@ -33,7 +33,7 @@ config = Config.from_args(
 
 ### 1. Command-Line Arguments
 
-Parsed by `core/cli.py` using Typer (and adapted into an argparse-like namespace):
+Parsed by `pbd_toolkit/core/cli.py` using Typer (and adapted into an argparse-like namespace):
 
 - `scan <path>`: Root directory to scan
 - `--regex`: Enable regex detection
@@ -149,7 +149,7 @@ Ollama uses a dedicated configuration with descriptions to guide the LLM:
 ### Initialization Flow
 
 1. **Setup Phase** (`setup.py`):
-   - (Legacy) This fork now uses `core/cli.py` (Typer) + `cli_setup.py` helpers instead of `setup.py`
+   - (Legacy) This fork now uses `pbd_toolkit/core/cli.py` (Typer) + `cli_setup.py` helpers instead of `setup.py`
 
 2. **Config Creation** (`config.py`, invoked via `cli_setup.py`):
    - Load `config_types.json`
@@ -246,7 +246,7 @@ Configuration supports multiple languages:
 config._("Error message")  # Translated string
 ```
 
-Translation files are in `locales/` directory.
+Translation files are in `pbd_toolkit/locales/` directory.
 
 ## Logging Configuration
 
@@ -276,7 +276,7 @@ self.new_setting = settings.get("new_setting", default_value)
 
 ### Adding CLI Options
 
-1. Add to `core/cli.py` (Typer):
+1. Add to `pbd_toolkit/core/cli.py` (Typer):
 ```python
 new_option: str = typer.Option("default", "--new-option", help="...")
 ```

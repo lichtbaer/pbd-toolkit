@@ -10,15 +10,15 @@ The pbD Toolkit is a modular, extensible system for detecting personally identif
 
 ### Main Entry Point
 
-**Files**: `core/cli.py`, `core/cli_setup.py`, `core/scan_runner.py`
+**Files**: `pbd_toolkit/core/cli.py`, `pbd_toolkit/core/cli_setup.py`, `pbd_toolkit/core/scan_runner.py`
 
-- **core/cli.py**: Typer-based CLI. Installed as the `pbd-toolkit` console script (also runnable as `python -m core.cli`). Implements the `scan` command, parses arguments, and delegates orchestration to `ScanRunner`.
-- **core/cli_setup.py**: Shared setup helpers (i18n, logger setup, Config construction).
-- **core/scan_runner.py**: `ScanRunner` application service — owns the shared scan pipeline (scanner/processor/writer orchestration, cache handling, reporting) used by both the CLI and the REST API.
+- **pbd_toolkit/core/cli.py**: Typer-based CLI. Installed as the `pbd-toolkit` console script (also runnable as `python -m pbd_toolkit`). Implements the `scan` command, parses arguments, and delegates orchestration to `ScanRunner`.
+- **pbd_toolkit/core/cli_setup.py**: Shared setup helpers (i18n, logger setup, Config construction).
+- **pbd_toolkit/core/scan_runner.py**: `ScanRunner` application service — owns the shared scan pipeline (scanner/processor/writer orchestration, cache handling, reporting) used by both the CLI and the REST API.
 
 ### Core Modules
 
-**Directory**: `core/`
+**Directory**: `pbd_toolkit/core/`
 
 - **scanner.py**: FileScanner class for directory traversal and file discovery
 - **processor.py**: TextProcessor class for text extraction and PII detection
@@ -30,7 +30,7 @@ The pbD Toolkit is a modular, extensible system for detecting personally identif
 
 ### Configuration System
 
-**Files**: `config.py`, `core/config_loader.py`
+**Files**: `config.py`, `pbd_toolkit/core/config_loader.py`
 
 The `Config` class manages:
 - Configuration from CLI arguments and config files (YAML/JSON)
@@ -66,7 +66,7 @@ time and afterwards (e.g. CLI/config-file post-processing that does
 sub-config; mutating a sub-config object directly does not update the
 top-level mirror.
 
-`FileScanner` (`core/scanner.py`) is the first component migrated to depend
+`FileScanner` (`pbd_toolkit/core/scanner.py`) is the first component migrated to depend
 only on `config.scan` and `config.runtime` rather than the full `Config` —
 new low-level components should follow the same pattern rather than reading
 arbitrary top-level `Config` attributes. Engine and output/writer code still
@@ -75,7 +75,7 @@ work (see issue #77).
 
 ### File Processing
 
-**Directory**: `file_processors/`
+**Directory**: `pbd_toolkit/file_processors/`
 
 Modular file processor system:
 - **Base Processor**: `base_processor.py` - Abstract base class
@@ -84,15 +84,15 @@ Modular file processor system:
 
 ### PII Detection
 
-**Files**: `matches.py`, `core/processor.py`, `core/engines/`
+**Files**: `matches.py`, `pbd_toolkit/core/processor.py`, `pbd_toolkit/core/engines/`
 
 The detection system consists of:
-- **TextProcessor** (`core/processor.py`): Coordinates text extraction and PII detection
-- **Engine Registry** (`core/engines/registry.py`): Manages multiple detection engines
+- **TextProcessor** (`pbd_toolkit/core/processor.py`): Coordinates text extraction and PII detection
+- **Engine Registry** (`pbd_toolkit/core/engines/registry.py`): Manages multiple detection engines
 - **Detection Engines**: RegexEngine, GLiNEREngine, SpacyNEREngine, PydanticAIEngine
 - **PiiMatchContainer** (`matches.py`): Stores detected PII matches, handles whitelist filtering
 
-**Note**: Output writing is handled by `core/writers.py`, not `matches.py`.
+**Note**: Output writing is handled by `pbd_toolkit/core/writers.py`, not `matches.py`.
 
 ### Constants
 
@@ -131,8 +131,8 @@ The `FileProcessorRegistry` automatically discovers and manages processors:
 The `EngineRegistry` follows the same pattern for detection engines.
 
 **Registration lifecycle**: both registries hold process-wide, class-level state
-populated exactly once, at import time — `file_processors/__init__.py` and
-`core/engines/__init__.py` respectively call `register()` at module scope before
+populated exactly once, at import time — `pbd_toolkit/file_processors/__init__.py` and
+`pbd_toolkit/core/engines/__init__.py` respectively call `register()` at module scope before
 any worker thread or request handler runs. Application code (CLI, API, scanner
 workers) never registers anything itself; it only reads the registry through
 `get_processor`/`get_engine` and friends.
@@ -176,7 +176,7 @@ it lives as long as the API server — so it captures one snapshot pair in
 cannot shift underneath it.
 
 > **Snapshot timing.** Registration happens as an *import side effect* of the
-> `file_processors` and `core.engines` packages. `api/app.py` imports neither, so
+> `pbd_toolkit.file_processors` and `pbd_toolkit.core.engines` packages. `pbd_toolkit/api/app.py` imports neither, so
 > `ScannerService.__init__` imports them explicitly before snapshotting. Without
 > that, the snapshots would capture empty registries and every API scan would
 > silently process zero files.
@@ -191,26 +191,26 @@ Detection methods (regex vs. NER) are implemented as strategies:
 ## Data Flow
 
 ```
-1. Command Line Arguments (core/cli.py)
+1. Command Line Arguments (pbd_toolkit/core/cli.py)
    ↓
-2. Configuration Setup (config.py, core/config_loader.py)
+2. Configuration Setup (config.py, pbd_toolkit/core/config_loader.py)
    ↓
-3. Application Context Creation (core/context.py)
+3. Application Context Creation (pbd_toolkit/core/context.py)
    ↓
-4. File Discovery (core/scanner.py - FileScanner)
+4. File Discovery (pbd_toolkit/core/scanner.py - FileScanner)
    ↓
-5. Processor Selection (file_processors/registry.py)
+5. Processor Selection (pbd_toolkit/file_processors/registry.py)
    ↓
-6. Text Extraction (file_processors/*.py)
+6. Text Extraction (pbd_toolkit/file_processors/*.py)
    ↓
-7. PII Detection (core/processor.py - TextProcessor)
+7. PII Detection (pbd_toolkit/core/processor.py - TextProcessor)
    ↓
-   - Engine Registry (core/engines/registry.py)
+   - Engine Registry (pbd_toolkit/core/engines/registry.py)
    - Multiple engines: regex, GLiNER, spaCy, Ollama, OpenAI
    ↓
 8. Whitelist Filtering (matches.py - PiiMatchContainer)
    ↓
-9. Output Generation (core/writers.py - OutputWriter)
+9. Output Generation (pbd_toolkit/core/writers.py - OutputWriter)
    - CSV, JSON, or XLSX format
 ```
 
@@ -219,7 +219,7 @@ Detection methods (regex vs. NER) are implemented as strategies:
 The toolkit uses a callback-based approach for file processing, with concurrency
 ownership centralized in one place (issue #79):
 
-- `ScanRunner` (`core/scan_runner.py`) is the **sole owner** of the file-worker
+- `ScanRunner` (`pbd_toolkit/core/scan_runner.py`) is the **sole owner** of the file-worker
   thread pool: it decides whether to create a `ThreadPoolExecutor` from the
   resolved `worker_count` (`--mode safe` → 1, i.e. no executor at all; `--jobs`
   or `--mode fast`/`balanced` → a real pool), submits work to it via the
@@ -231,7 +231,7 @@ ownership centralized in one place (issue #79):
   bounds that list (`max_pending_futures`) to avoid unbounded memory growth on
   very large directory trees, draining/awaiting futures and surfacing their
   exceptions as scan errors.
-- The REST API (`api/scanner_service.py`) forces `worker_count=1`, so API scans
+- The REST API (`pbd_toolkit/api/scanner_service.py`) forces `worker_count=1`, so API scans
   always take the sequential path through the same `ScanRunner`.
 - Each detection engine handles thread safety internally (locks for model calls)
 - Match storage uses locks for thread safety
@@ -251,7 +251,7 @@ The toolkit supports multiple languages:
 - German (default)
 - English
 
-Translation files are in `locales/` directory using gettext.
+Translation files are in `pbd_toolkit/locales/` directory using gettext.
 
 ## Extension Points
 
@@ -270,10 +270,10 @@ For regex patterns:
 
 ### Adding Output Formats
 
-1. Add format option to CLI arguments in `core/cli.py`
-2. Implement output writer class in `core/writers.py` (inherit from OutputWriter)
-3. Register in `core/writers.py` `create_output_writer()` function
-4. No changes needed to `PiiMatchContainer` or `core/cli.py`
+1. Add format option to CLI arguments in `pbd_toolkit/core/cli.py`
+2. Implement output writer class in `pbd_toolkit/core/writers.py` (inherit from OutputWriter)
+3. Register in `pbd_toolkit/core/writers.py` `create_output_writer()` function
+4. No changes needed to `PiiMatchContainer` or `pbd_toolkit/core/cli.py`
 
 ## Performance Considerations
 

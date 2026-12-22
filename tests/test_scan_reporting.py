@@ -1,4 +1,4 @@
-"""Tests for core.scan_reporting: post-scan logging, console summary, output
+"""Tests for pbd_toolkit.core.scan_reporting: post-scan logging, console summary, output
 finalisation, statistics output and analytics finalisation.
 
 All tests build a *real* ``ApplicationContext``/``Config``/``Statistics`` and a
@@ -17,15 +17,15 @@ from argparse import Namespace
 import pytest
 import typer
 
-from core import constants, scan_reporting
-from core.config import Config
-from core.context import ApplicationContext
-from core.exceptions import OutputError
-from core.matches import PiiMatch, PiiMatchContainer
-from core.scanner import ScanResult
-from core.statistics import Statistics
-from core.statistics_aggregator import StatisticsAggregator
-from core.writers import JsonWriter, OutputWriter
+from pbd_toolkit.core import constants, scan_reporting
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.context import ApplicationContext
+from pbd_toolkit.core.exceptions import OutputError
+from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
+from pbd_toolkit.core.scanner import ScanResult
+from pbd_toolkit.core.statistics import Statistics
+from pbd_toolkit.core.statistics_aggregator import StatisticsAggregator
+from pbd_toolkit.core.writers import JsonWriter, OutputWriter
 
 LOGGER_NAME = "tests.scan_reporting"
 

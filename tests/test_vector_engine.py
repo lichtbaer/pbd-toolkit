@@ -1,4 +1,4 @@
-"""Unit tests for ``core.engines.vector_engine.VectorEngine``.
+"""Unit tests for ``pbd_toolkit.core.engines.vector_engine.VectorEngine``.
 
 ``sentence-transformers`` is not installed in the test environment and must
 not be.  Two strategies are used:
@@ -31,12 +31,12 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from core.config import Config
-from core.engines.base import DetectionResult
-from core.engines.vector_engine import VectorEngine
-from core.exceptions import EngineError
-from core.indexer.document_indexer import CategoryMatch, DocumentIndexer
-from core.indexer.pii_queries import PII_EXEMPLARS
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.engines.vector_engine import VectorEngine
+from pbd_toolkit.core.exceptions import EngineError
+from pbd_toolkit.core.indexer.document_indexer import CategoryMatch, DocumentIndexer
+from pbd_toolkit.core.indexer.pii_queries import PII_EXEMPLARS
 
 MODEL = "fake/engine-test-model"
 
@@ -609,7 +609,9 @@ class TestEndToEnd:
     def test_finalize_without_faiss_logs_via_indexer(
         self, fake_st, monkeypatch, caplog
     ):
-        caplog.set_level(logging.WARNING, logger="core.indexer.document_indexer")
+        caplog.set_level(
+            logging.WARNING, logger="pbd_toolkit.core.indexer.document_indexer"
+        )
         monkeypatch.setitem(sys.modules, "faiss", None)
         fake_st.vectors["hit"] = pii_vector("VECTOR_PERSON", 0.9)
         engine = _engine(vector_save_index="/nonexistent/dir/idx")
@@ -620,7 +622,7 @@ class TestEndToEnd:
         assert any(
             "faiss-cpu not installed" in r.getMessage()
             for r in caplog.records
-            if r.name == "core.indexer.document_indexer"
+            if r.name == "pbd_toolkit.core.indexer.document_indexer"
         )
 
     def test_model_load_failure_makes_engine_unavailable(self, fake_st, monkeypatch):

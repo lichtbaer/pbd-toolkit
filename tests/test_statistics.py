@@ -2,7 +2,7 @@
 
 import datetime
 
-from core.statistics import NerStats, Statistics
+from pbd_toolkit.core.statistics import NerStats, Statistics
 
 
 class TestStatistics:

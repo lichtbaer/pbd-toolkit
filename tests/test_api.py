@@ -9,7 +9,7 @@ import pytest
 try:
     from fastapi.testclient import TestClient
 
-    from api.app import create_app
+    from pbd_toolkit.api.app import create_app
 
     HAS_API_DEPS = True
 except ImportError:
@@ -32,7 +32,7 @@ def client(tmp_path):
 @pytest.fixture
 def seeded_client(tmp_path):
     """Provide a TestClient with pre-seeded analytics data."""
-    from analytics.store import AnalyticsStore
+    from pbd_toolkit.analytics.store import AnalyticsStore
 
     db_path = str(tmp_path / "test_api_seeded.db")
     store = AnalyticsStore(db_path=db_path)
@@ -231,7 +231,7 @@ class TestPathTraversal:
 
 
 class TestScanProfiles:
-    """``profile`` in the scan request is validated against core.profiles."""
+    """``profile`` in the scan request is validated against pbd_toolkit.core.profiles."""
 
     @pytest.fixture
     def scan_client(self, tmp_path):
@@ -259,7 +259,7 @@ class TestScanProfiles:
         assert resp.status_code == 202
 
     def test_profiles_endpoint_lists_every_core_profile_with_description(self, client):
-        from core.profiles import PROFILES
+        from pbd_toolkit.core.profiles import PROFILES
 
         resp = client.get("/api/v1/system/profiles")
         assert resp.status_code == 200
@@ -385,10 +385,12 @@ class TestRateLimiting:
             assert "Retry-After" in resp.headers
 
     def test_idle_buckets_are_evicted(self, monkeypatch):
-        from api.middleware import RateLimitMiddleware
+        from pbd_toolkit.api.middleware import RateLimitMiddleware
 
         clock = [1000.0]
-        monkeypatch.setattr("api.middleware.time.monotonic", lambda: clock[0])
+        monkeypatch.setattr(
+            "pbd_toolkit.api.middleware.time.monotonic", lambda: clock[0]
+        )
 
         mw = RateLimitMiddleware(app=None, eviction_ttl=100.0, sweep_interval=0.0)
         mw._touch("1.2.3.4")
@@ -410,7 +412,7 @@ class TestSecureByDefault:
     """Verify the API refuses to start unauthenticated unless opted out."""
 
     def test_no_key_no_optout_raises(self, tmp_path, monkeypatch):
-        from api.app import UnauthenticatedAPIError
+        from pbd_toolkit.api.app import UnauthenticatedAPIError
 
         monkeypatch.delenv("PBD_API_KEY", raising=False)
         monkeypatch.delenv("PBD_ALLOW_UNAUTHENTICATED", raising=False)
@@ -583,7 +585,7 @@ class TestTrustedProxyRateLimit:
     def test_env_var_enables_trusted_proxy(self, tmp_path, monkeypatch):
         monkeypatch.setenv("PBD_TRUST_PROXY_HEADERS", "1")
         app, _ = self._app(tmp_path, "rl_env", trust=None)
-        from api.middleware import RateLimitMiddleware
+        from pbd_toolkit.api.middleware import RateLimitMiddleware
 
         stack = [m for m in app.user_middleware if m.cls is RateLimitMiddleware]
         assert stack and stack[0].kwargs["trust_proxy_headers"] is True

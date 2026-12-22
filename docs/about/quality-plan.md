@@ -11,6 +11,9 @@ file references and turns them into a phased plan with verifiable exit criteria.
 
 Everything below was measured or read in the code; nothing is assumed.
 
+> Paths in this document are those of the time. Since then, all packages have moved into
+> `pbd_toolkit/`, so `core/cli.py` is now `pbd_toolkit/core/cli.py`.
+
 ## 1. Measured baseline
 
 | Metric | Value | Source |

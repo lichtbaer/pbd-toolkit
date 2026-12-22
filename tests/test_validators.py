@@ -17,11 +17,11 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from validators import get_validator
-from validators.bic_validator import _VALID_COUNTRY_CODES, BicValidator
-from validators.credit_card_validator import CreditCardValidator
-from validators.iban_validator import IbanValidator
-from validators.tax_id_validator import TaxIdValidator
+from pbd_toolkit.validators import get_validator
+from pbd_toolkit.validators.bic_validator import _VALID_COUNTRY_CODES, BicValidator
+from pbd_toolkit.validators.credit_card_validator import CreditCardValidator
+from pbd_toolkit.validators.iban_validator import IbanValidator
+from pbd_toolkit.validators.tax_id_validator import TaxIdValidator
 
 # ---------------------------------------------------------------------------
 # Reference implementations (independent of the code under test)
@@ -366,15 +366,17 @@ class TestValidatorRegistry:
         assert get_validator("does-not-exist") is None
 
     def test_import_failure_is_cached_as_none(self, monkeypatch):
-        import validators as pkg
+        import pbd_toolkit.validators as pkg
 
-        monkeypatch.setitem(pkg._VALIDATOR_REGISTRY, "broken", "validators.nope.Nope")
+        monkeypatch.setitem(
+            pkg._VALIDATOR_REGISTRY, "broken", "pbd_toolkit.validators.nope.Nope"
+        )
         monkeypatch.delitem(pkg._loaded_validators, "broken", raising=False)
         assert get_validator("broken") is None
         assert pkg._loaded_validators["broken"] is None
 
     def test_every_registered_validator_exposes_validate(self):
-        import validators as pkg
+        import pbd_toolkit.validators as pkg
 
         for name in pkg._VALIDATOR_REGISTRY:
             cls = get_validator(name)

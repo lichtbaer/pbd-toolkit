@@ -6,7 +6,7 @@ import logging
 
 import pytest
 
-from core.engines.llm_retry import is_retryable_error, retry_with_backoff
+from pbd_toolkit.core.engines.llm_retry import is_retryable_error, retry_with_backoff
 
 
 class TestIsRetryableError:
@@ -46,7 +46,9 @@ class TestIsRetryableError:
 class TestRetryWithBackoff:
     def test_succeeds_on_first_attempt_without_sleeping(self, monkeypatch):
         sleeps = []
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", sleeps.append)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", sleeps.append
+        )
 
         calls = {"n": 0}
 
@@ -62,7 +64,9 @@ class TestRetryWithBackoff:
 
     def test_retries_transient_error_then_succeeds(self, monkeypatch):
         sleeps = []
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", sleeps.append)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", sleeps.append
+        )
 
         calls = {"n": 0}
 
@@ -81,7 +85,9 @@ class TestRetryWithBackoff:
 
     def test_exhausts_retries_and_raises_last_exception(self, monkeypatch):
         sleeps = []
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", sleeps.append)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", sleeps.append
+        )
 
         def func():
             raise RuntimeError("timeout while connecting")
@@ -94,7 +100,9 @@ class TestRetryWithBackoff:
 
     def test_non_retryable_error_raises_immediately_without_sleep(self, monkeypatch):
         sleeps = []
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", sleeps.append)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", sleeps.append
+        )
 
         calls = {"n": 0}
 
@@ -109,7 +117,9 @@ class TestRetryWithBackoff:
         assert sleeps == []
 
     def test_passes_args_and_kwargs_through(self, monkeypatch):
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", lambda _s: None)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", lambda _s: None
+        )
 
         def func(a, b, c=None):
             return (a, b, c)
@@ -118,7 +128,9 @@ class TestRetryWithBackoff:
         assert result == ("x", "y", "z")
 
     def test_verbose_logs_retry_warning(self, monkeypatch):
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", lambda _s: None)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", lambda _s: None
+        )
         logger = logging.getLogger("test-llm-retry")
         messages = []
         monkeypatch.setattr(logger, "warning", lambda msg: messages.append(msg))

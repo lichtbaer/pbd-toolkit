@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from core import constants
-from core.cli import app
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.cli import app
 
 runner = CliRunner()
 
@@ -379,7 +379,7 @@ class TestCliReport:
         assert "not found" in result.output.lower()
 
     def test_report_human_output_with_seeded_db(self, temp_dir):
-        from analytics.store import AnalyticsStore
+        from pbd_toolkit.analytics.store import AnalyticsStore
 
         db_path = os.path.join(temp_dir, "analytics.db")
         store = AnalyticsStore(db_path=db_path)
@@ -407,7 +407,7 @@ class TestCliReport:
         assert "analytics report" in result.output.lower()
 
     def test_report_json_output_with_seeded_db(self, temp_dir):
-        from analytics.store import AnalyticsStore
+        from pbd_toolkit.analytics.store import AnalyticsStore
 
         db_path = os.path.join(temp_dir, "analytics.db")
         store = AnalyticsStore(db_path=db_path)
@@ -469,11 +469,13 @@ class TestCliServe:
         real_import = builtins.__import__
 
         def fail_api_import(name, *args, **kwargs):
-            if name == "api.server" or name.startswith("api.server."):
+            if name == "pbd_toolkit.api.server" or name.startswith(
+                "pbd_toolkit.api.server."
+            ):
                 raise ImportError("No module named 'fastapi'")
             return real_import(name, *args, **kwargs)
 
-        monkeypatch.delitem(sys.modules, "api.server", raising=False)
+        monkeypatch.delitem(sys.modules, "pbd_toolkit.api.server", raising=False)
         monkeypatch.setattr(builtins, "__import__", fail_api_import)
 
         result = runner.invoke(app, ["serve"], catch_exceptions=False)
@@ -735,11 +737,11 @@ class TestCliStatisticsPrivacy:
 
 class TestCliServeOptions:
     def test_api_key_flag_warns_and_proxy_flag_is_forwarded(self, monkeypatch):
-        import api.server
+        from pbd_toolkit.api import server
 
         captured: dict[str, list[str]] = {}
         monkeypatch.setattr(
-            api.server, "main", lambda argv: captured.setdefault("argv", argv)
+            server, "main", lambda argv: captured.setdefault("argv", argv)
         )
         result = runner.invoke(
             app,

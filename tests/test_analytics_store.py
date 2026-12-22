@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from analytics.database import AnalyticsDatabase
-from analytics.store import AnalyticsStore
+from pbd_toolkit.analytics.database import AnalyticsDatabase
+from pbd_toolkit.analytics.store import AnalyticsStore
 
 
 @pytest.fixture

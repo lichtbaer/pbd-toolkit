@@ -36,7 +36,7 @@ esac
 ```python
 import subprocess
 
-from core import constants
+from pbd_toolkit.core import constants
 
 result = subprocess.run(
     ["pbd-toolkit", "scan", "/data", "--regex", "--ner"],
@@ -99,7 +99,7 @@ else:
 
 ## Implementation
 
-Exit codes are defined in `core/constants.py`:
+Exit codes are defined in `pbd_toolkit/core/constants.py`:
 
 ```python
 EXIT_SUCCESS = 0
@@ -111,12 +111,12 @@ EXIT_FINDINGS_ABOVE_THRESHOLD = 5
 EXIT_SCAN_INCOMPLETE = 6
 ```
 
-And used in `core/cli.py` via Typer:
+And used in `pbd_toolkit/core/cli.py` via Typer:
 
 ```python
 import typer
 
-from core import constants
+from pbd_toolkit.core import constants
 
 # On error:
 raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)

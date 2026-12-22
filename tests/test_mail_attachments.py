@@ -7,11 +7,11 @@ from email.message import EmailMessage
 
 import pytest
 
-from core import skip_counters
-from file_processors import embedded
-from file_processors.eml_processor import EmlProcessor
-from file_processors.mbox_processor import MboxProcessor
-from file_processors.msg_processor import MsgProcessor
+from pbd_toolkit.core import skip_counters
+from pbd_toolkit.file_processors import embedded
+from pbd_toolkit.file_processors.eml_processor import EmlProcessor
+from pbd_toolkit.file_processors.mbox_processor import MboxProcessor
+from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 from tests.test_file_processors_edge import (
     _build_msg,
     _msg_int_prop,

@@ -7,7 +7,7 @@ This roadmap reflects the current direction of this fork. Items are grouped by t
 ## Recently completed
 
 - **Detection quality: cross-engine corroboration & validation**:
-  - **Canonical entity-type taxonomy** (`core/entity_types.py`): every engine's raw label
+  - **Canonical entity-type taxonomy** (`pbd_toolkit/core/entity_types.py`): every engine's raw label
     (`REGEX_*`, `NER_*`, `VECTOR_*`, `OLLAMA_*`) maps to a shared canonical type so that
     deduplication and confidence fusion actually group the *same* real-world PII found by
     different engines (e.g. `REGEX_CREDIT_CARD` + `VECTOR_CREDITCARD`). Toggle with

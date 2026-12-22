@@ -2,9 +2,9 @@
 
 from unittest.mock import Mock
 
-from core.context import ApplicationContext
-from core.matches import PiiMatchContainer
-from core.statistics import Statistics
+from pbd_toolkit.core.context import ApplicationContext
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.statistics import Statistics
 
 
 class TestApplicationContext:
@@ -88,7 +88,7 @@ class TestApplicationContext:
         match_container = PiiMatchContainer()
 
         out_path = Path(temp_dir) / "out.csv"
-        from core.writers import CsvWriter
+        from pbd_toolkit.core.writers import CsvWriter
 
         writer = CsvWriter(str(out_path))
 
@@ -125,7 +125,7 @@ class TestApplicationContext:
         import os
         import tempfile
 
-        from core.writers import CsvWriter
+        from pbd_toolkit.core.writers import CsvWriter
 
         logger = Mock()
         statistics = Statistics()

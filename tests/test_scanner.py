@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 from unittest.mock import patch
 
-from core.scanner import FileInfo, FileScanner, ScanResult
+from pbd_toolkit.core.scanner import FileInfo, FileScanner, ScanResult
 
 
 class TestFileScanner:

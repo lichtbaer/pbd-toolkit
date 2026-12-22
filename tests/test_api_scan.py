@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import pytest
 
-from analytics.queries import AnalyticsQueries
-from analytics.store import AnalyticsStore
-from api.scanner_service import ScannerService
-from core.scanner import ScanResult
-from core.statistics import Statistics
+from pbd_toolkit.analytics.queries import AnalyticsQueries
+from pbd_toolkit.analytics.store import AnalyticsStore
+from pbd_toolkit.api.scanner_service import ScannerService
+from pbd_toolkit.core.scanner import ScanResult
+from pbd_toolkit.core.statistics import Statistics
 
 pytestmark = pytest.mark.integration
 
@@ -112,7 +112,7 @@ def test_run_scan_applies_profile_values(tmp_path, monkeypatch):
     """
     from types import SimpleNamespace
 
-    from core.scan_runner import ScanRunner
+    from pbd_toolkit.core.scan_runner import ScanRunner
 
     scan_dir = tmp_path / "data"
     scan_dir.mkdir()

@@ -1,4 +1,4 @@
-"""Edge-case tests for ``file_processors``.
+"""Edge-case tests for ``pbd_toolkit.file_processors``.
 
 Complements ``tests/test_file_processors.py`` (which covers the happy paths) with
 malformed, empty, oddly-encoded and limit-hitting inputs for the processors whose
@@ -23,8 +23,8 @@ from unittest.mock import patch
 
 import pytest
 
-from core import skip_counters
-from file_processors import (
+from pbd_toolkit.core import skip_counters
+from pbd_toolkit.file_processors import (
     EmlProcessor,
     FileProcessorRegistry,
     IcalProcessor,
@@ -37,7 +37,7 @@ from file_processors import (
     VcfProcessor,
     YamlProcessor,
 )
-from file_processors.base_processor import (
+from pbd_toolkit.file_processors.base_processor import (
     BaseFileProcessor,
     CorruptedFileError,
     FileProcessingError,
@@ -416,7 +416,7 @@ class _FakeMessage:
 
 def _patch_extract_msg(mocker, message_factory):
     fake_module = types.SimpleNamespace(Message=message_factory)
-    mocker.patch("file_processors.msg_processor.extract_msg", fake_module)
+    mocker.patch("pbd_toolkit.file_processors.msg_processor.extract_msg", fake_module)
     return fake_module
 
 
@@ -525,7 +525,7 @@ class TestMsgProcessorEdge:
             MsgProcessor().extract_text(path)
 
     def test_import_error_when_library_missing(self, mocker, tmp_path):
-        mocker.patch("file_processors.msg_processor.extract_msg", None)
+        mocker.patch("pbd_toolkit.file_processors.msg_processor.extract_msg", None)
         with pytest.raises(ImportError, match="extract-msg is required"):
             MsgProcessor().extract_text(str(tmp_path / "x.msg"))
 
@@ -636,7 +636,7 @@ class TestOdtProcessorEdge:
             OdtProcessor().extract_text(str(tmp_path / "missing.odt"))
 
     def test_import_error_when_odfpy_missing(self, mocker, tmp_path):
-        mocker.patch("file_processors.odt_processor.load", None)
+        mocker.patch("pbd_toolkit.file_processors.odt_processor.load", None)
         with pytest.raises(ImportError, match="odfpy is required"):
             OdtProcessor().extract_text(str(tmp_path / "x.odt"))
 
@@ -862,7 +862,7 @@ class TestYamlProcessorEdge:
             YamlProcessor().extract_text(str(tmp_path / "missing.yaml"))
 
     def test_import_error_when_pyyaml_missing(self, mocker, tmp_path):
-        mocker.patch("file_processors.yaml_processor.yaml", None)
+        mocker.patch("pbd_toolkit.file_processors.yaml_processor.yaml", None)
         with pytest.raises(ImportError, match="PyYAML is required"):
             YamlProcessor().extract_text(str(tmp_path / "x.yaml"))
 
@@ -1175,7 +1175,9 @@ class TestRtfProcessorEdge:
         assert exc_info.value.encoding == "iso-8859-1"
 
     def test_directory_raises_and_logs_warning(self, tmp_path, caplog):
-        with caplog.at_level(logging.WARNING, logger="file_processors.rtf_processor"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.file_processors.rtf_processor"
+        ):
             with pytest.raises(IsADirectoryError):
                 RtfProcessor().extract_text(str(tmp_path))
         assert "RTF processing error with encoding utf-8" in caplog.text
@@ -1192,7 +1194,7 @@ class TestRtfProcessorEdge:
 
 class TestPdfProcessorEdge:
     def test_multipage_pdf_yields_one_chunk_per_text_page(self, tmp_path, monkeypatch):
-        from file_processors import pdf_processor
+        from pbd_toolkit.file_processors import pdf_processor
 
         monkeypatch.setattr(pdf_processor, "_ocr_available", lambda: False)
         path = _write(
@@ -1213,7 +1215,7 @@ class TestPdfProcessorEdge:
     def test_blank_page_uses_ocr_fallback_only_for_blank_pages(
         self, tmp_path, monkeypatch
     ):
-        from file_processors import pdf_processor
+        from pbd_toolkit.file_processors import pdf_processor
 
         ocr_calls: list[int] = []
 
@@ -1234,7 +1236,7 @@ class TestPdfProcessorEdge:
         assert ocr_calls == [2]
 
     def test_blank_page_with_empty_ocr_result_is_skipped(self, tmp_path, monkeypatch):
-        from file_processors import pdf_processor
+        from pbd_toolkit.file_processors import pdf_processor
 
         monkeypatch.setattr(pdf_processor, "_ocr_available", lambda: True)
         monkeypatch.setattr(pdf_processor, "_ocr_page", lambda *_: "   ")
@@ -1256,7 +1258,7 @@ class TestPdfProcessorEdge:
             list(PdfProcessor().extract_text(str(tmp_path / "missing.pdf")))
 
     def test_ocr_unavailable_when_pytesseract_missing(self):
-        from file_processors.pdf_processor import _ocr_available, _ocr_page
+        from pbd_toolkit.file_processors.pdf_processor import _ocr_available, _ocr_page
 
         fake_pdf2image = types.ModuleType("pdf2image")
         with patch.dict(
@@ -1267,8 +1269,8 @@ class TestPdfProcessorEdge:
             assert _ocr_page("irrelevant.pdf", 1) == ""
 
     def test_ocr_dpi_invalid_env_falls_back_to_default(self, monkeypatch):
-        from core import constants
-        from file_processors.pdf_processor import _ocr_dpi, _ocr_language
+        from pbd_toolkit.core import constants
+        from pbd_toolkit.file_processors.pdf_processor import _ocr_dpi, _ocr_language
 
         monkeypatch.setenv("PBD_OCR_DPI", "high")
         monkeypatch.delenv("PBD_OCR_LANG", raising=False)
@@ -1369,7 +1371,7 @@ class TestEmlProcessorEdge:
         assert IBAN in text
 
     def test_nested_eml_depth_limit(self, tmp_path, monkeypatch):
-        from file_processors import embedded
+        from pbd_toolkit.file_processors import embedded
 
         level2 = EmailMessage()
         level2["From"] = "level2@example.com"
@@ -1417,7 +1419,7 @@ class TestEmlProcessorEdge:
     def test_oversized_attachment_is_skipped(
         self, tmp_path, monkeypatch, drained_skips
     ):
-        from file_processors import embedded
+        from pbd_toolkit.file_processors import embedded
 
         monkeypatch.setattr(embedded, "_MAX_ATTACHMENT_BYTES", 32)
         big = ("name,iban\nAnna," + IBAN + "\n").encode() * 4
@@ -1435,7 +1437,7 @@ class TestEmlProcessorEdge:
     def test_attachment_count_limit_stops_processing(
         self, tmp_path, monkeypatch, drained_skips
     ):
-        from file_processors import embedded
+        from pbd_toolkit.file_processors import embedded
 
         monkeypatch.setattr(embedded, "_MAX_ATTACHMENTS", 1)
         path = _eml_with_attachments(
@@ -1512,8 +1514,10 @@ class TestEmlProcessorEdge:
             leaked.append(target)
             raise OSError("busy")
 
-        mocker.patch("file_processors.embedded.os.unlink", failing_unlink)
-        with caplog.at_level(logging.DEBUG, logger="file_processors.embedded"):
+        mocker.patch("pbd_toolkit.file_processors.embedded.os.unlink", failing_unlink)
+        with caplog.at_level(
+            logging.DEBUG, logger="pbd_toolkit.file_processors.embedded"
+        ):
             text = EmlProcessor().extract_text(path)
         for target in leaked:  # tidy up what the processor could not remove
             real_unlink(target)

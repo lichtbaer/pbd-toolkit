@@ -3,9 +3,9 @@
 import re
 from unittest.mock import Mock, patch
 
-from core.config import NerStats
-from core.matches import PiiMatchContainer
-from core.processor import TextProcessor
+from pbd_toolkit.core.config import NerStats
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.processor import TextProcessor
 
 
 class TestTextProcessor:
@@ -65,7 +65,7 @@ class TestTextProcessor:
         processor.process_text("   \n\t  ", "/test/file.txt")
         assert len(pmc.pii_matches) == 0
 
-    @patch("core.processor.time.time")
+    @patch("pbd_toolkit.core.processor.time.time")
     def test_process_text_with_ner(self, mock_time, mock_config):
         """Test processing text with NER detection."""
         pmc = PiiMatchContainer()
@@ -114,7 +114,7 @@ class TestTextProcessor:
         """Test processing unsupported file type."""
         from pathlib import Path
 
-        from core.scanner import FileInfo
+        from pbd_toolkit.core.scanner import FileInfo
 
         pmc = PiiMatchContainer()
         processor = TextProcessor(mock_config, pmc)
@@ -134,7 +134,7 @@ class TestTextProcessor:
         """Test successful file processing."""
         from pathlib import Path
 
-        from core.scanner import FileInfo
+        from pbd_toolkit.core.scanner import FileInfo
 
         pmc = PiiMatchContainer()
         processor = TextProcessor(mock_config, pmc)
@@ -157,7 +157,7 @@ class TestTextProcessor:
 
     def test_process_file_with_error_callback(self, mock_config, temp_dir):
         """Test file processing with error callback."""
-        from core.scanner import FileInfo
+        from pbd_toolkit.core.scanner import FileInfo
 
         pmc = PiiMatchContainer()
         processor = TextProcessor(mock_config, pmc)
@@ -185,15 +185,15 @@ class TestTextProcessor:
 
         File processors record content skipped during extraction (e.g. an
         undecodable BLOB, an unparseable attachment) against the thread-local
-        core.skip_counters helper rather than raising. process_file must drain
+        pbd_toolkit.core.skip_counters helper rather than raising. process_file must drain
         that into the shared Statistics object after each file so it's visible
         in scan summaries.
         """
         from pathlib import Path
 
-        from core import skip_counters
-        from core.scanner import FileInfo
-        from core.statistics import Statistics
+        from pbd_toolkit.core import skip_counters
+        from pbd_toolkit.core.scanner import FileInfo
+        from pbd_toolkit.core.statistics import Statistics
 
         pmc = PiiMatchContainer()
         statistics = Statistics()
@@ -214,7 +214,7 @@ class TestTextProcessor:
         file_info = FileInfo(path=str(test_file), extension=".txt", size_mb=0.001)
 
         with patch(
-            "core.processor.FileProcessorRegistry.get_processor",
+            "pbd_toolkit.core.processor.FileProcessorRegistry.get_processor",
             return_value=fake_file_processor,
         ):
             result = processor.process_file(file_info)

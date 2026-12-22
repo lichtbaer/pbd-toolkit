@@ -1,8 +1,7 @@
 # Type Checking
 
 The codebase uses type hints extensively and ships them to downstream users via
-[`py.typed`](https://peps.python.org/pep-0561/) markers in every distributed package
-(`core`, `api`, `analytics`, `file_processors`, `validators`, `eval`). CI runs
+the [`py.typed`](https://peps.python.org/pep-0561/) marker of the `pbd_toolkit` package. CI runs
 `mypy` on every pull request (the `typecheck` job) so type regressions are caught
 before merge.
 
@@ -36,15 +35,15 @@ Tighten a module (e.g. add `disallow_untyped_defs` via a
 - Some patterns are intentionally duck-typed and not worth threading through
   the type system, notably `FileProcessorRegistry.can_process`, which inspects
   each processor's actual signature via `inspect.signature` and calls it with
-  only the parameters it declares (see `file_processors/base_processor.py`).
+  only the parameters it declares (see `pbd_toolkit/file_processors/base_processor.py`).
   Subclasses that implement a narrower signature carry
   `# type: ignore[override]` for this reason.
 
 ## Known follow-up: `Config.logger` optionality
 
 `Config.logger` (and the loggers threaded through the detection engines) are
-typed `logging.Logger | None`, but `core/config.py`, `core/scanner.py`,
-`core/processor.py`, and the `pydantic_ai_engine` / `vector_engine` /
+typed `logging.Logger | None`, but `pbd_toolkit/core/config.py`, `pbd_toolkit/core/scanner.py`,
+`pbd_toolkit/core/processor.py`, and the `pydantic_ai_engine` / `vector_engine` /
 `spacy_engine` modules call `self.config.logger.*` unconditionally at roughly
 80 call sites, relying on the CLI and API always constructing a real logger.
 Narrowing every call site (or resolving a guaranteed non-`None` logger once and

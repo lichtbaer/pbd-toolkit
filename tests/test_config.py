@@ -2,8 +2,8 @@
 
 import os
 
-from core import constants
-from core.config import Config, ScanConfig, load_extended_config
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.config import Config, ScanConfig, load_extended_config
 
 
 class TestConfig:

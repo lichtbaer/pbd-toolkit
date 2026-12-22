@@ -1,6 +1,6 @@
 """Tests for privacy dimension mapping."""
 
-from core.privacy_dimensions import (
+from pbd_toolkit.core.privacy_dimensions import (
     get_all_dimensions,
     get_dimension,
     get_sensitivity_level,

@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from core import skip_counters
-from core.config import Config, NerStats, RuntimeConfig, ScanConfig
+from pbd_toolkit.core import skip_counters
+from pbd_toolkit.core.config import Config, NerStats, RuntimeConfig, ScanConfig
 
 
 class RecordingHandler(logging.Handler):
@@ -186,7 +186,7 @@ def mock_config():
     config.validate_file_path = validate_file_path
     config.max_file_size_mb = 500.0
 
-    # FileScanner reads only config.scan / config.runtime (see core/scanner.py).
+    # FileScanner reads only config.scan / config.runtime (see pbd_toolkit/core/scanner.py).
     # A plain Mock(spec=Config) doesn't auto-populate these as real
     # ScanConfig/RuntimeConfig objects, so wire them explicitly to mirror the
     # flat attributes set above.

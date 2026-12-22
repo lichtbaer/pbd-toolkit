@@ -4,9 +4,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from core.config import Config, NerStats
-from core.matches import PiiMatchContainer
-from core.processor import TextProcessor
+from pbd_toolkit.core.config import Config, NerStats
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.processor import TextProcessor
 
 pytestmark = pytest.mark.integration
 
@@ -46,11 +46,11 @@ class TestMultipleEnginesIntegration:
 
         # Process text with both engines
         with patch(
-            "core.engines.regex_engine.config_regex_sorted",
+            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
             {1: {"label": "REGEX_EMAIL"}},
         ):
             with patch(
-                "core.engines.gliner_engine.config_ainer_sorted",
+                "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
                 {"Person's Name": {"label": "NER_PERSON"}},
             ):
                 processor.process_text("John Doe test@example.com", "/test/file.txt")
@@ -90,11 +90,11 @@ class TestMultipleEnginesIntegration:
 
         # Process text
         with patch(
-            "core.engines.regex_engine.config_regex_sorted",
+            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
             {1: {"label": "REGEX_EMAIL"}},
         ):
             with patch(
-                "core.engines.gliner_engine.config_ainer_sorted",
+                "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
                 {"Person's Name": {"label": "NER_PERSON"}},
             ):
                 processor.process_text("John Doe test@example.com", "/test/file.txt")
@@ -133,7 +133,7 @@ class TestMultipleEnginesIntegration:
 
         # Process text - regex should still work
         with patch(
-            "core.engines.regex_engine.config_regex_sorted",
+            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
             {1: {"label": "REGEX_EMAIL"}},
         ):
             processor.process_text("test@example.com", "/test/file.txt")

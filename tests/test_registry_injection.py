@@ -19,15 +19,15 @@ import logging
 
 import pytest
 
-from core.config import Config
-from core.engines.base import DetectionEngine
-from core.engines.registry import EngineRegistry, EngineRegistrySnapshot
-from core.exceptions import ModelError
-from core.matches import PiiMatchContainer
-from core.processor import TextProcessor
-from core.scan_runner import ScanRequest, ScanRunner
-from core.scanner import FileScanner
-from file_processors.registry import (
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.base import DetectionEngine
+from pbd_toolkit.core.engines.registry import EngineRegistry, EngineRegistrySnapshot
+from pbd_toolkit.core.exceptions import ModelError
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.processor import TextProcessor
+from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
+from pbd_toolkit.core.scanner import FileScanner
+from pbd_toolkit.file_processors.registry import (
     FileProcessorRegistry,
     FileProcessorRegistrySnapshot,
 )
@@ -244,8 +244,8 @@ class TestScannerServiceSnapshots:
     """``ScannerService`` pins one snapshot pair for its whole lifetime."""
 
     def _service(self, tmp_path):
-        from analytics.store import AnalyticsStore
-        from api.scanner_service import ScannerService
+        from pbd_toolkit.analytics.store import AnalyticsStore
+        from pbd_toolkit.api.scanner_service import ScannerService
 
         store = AnalyticsStore(db_path=str(tmp_path / "analytics.db"))
         return ScannerService(store, allowed_scan_roots=[str(tmp_path)])
@@ -253,7 +253,7 @@ class TestScannerServiceSnapshots:
     def test_snapshots_are_populated(self, tmp_path):
         """Regression: the snapshots must not be empty.
 
-        ``api/app.py`` imports neither ``file_processors`` nor ``core.engines``,
+        ``pbd_toolkit/api/app.py`` imports neither ``pbd_toolkit.file_processors`` nor ``pbd_toolkit.core.engines``,
         so a snapshot taken without forcing those imports first would capture an
         empty registry and every API scan would silently process zero files.
         """

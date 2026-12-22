@@ -25,7 +25,7 @@ uv pip install ".[dev,office,images,magic,llm]"
 pbd-toolkit scan /path/to/scan --regex --ner
 
 # Or, from source without installing
-python3 -m core.cli scan /path/to/scan --regex --ner
+python3 -m pbd_toolkit scan /path/to/scan --regex --ner
 ```
 
 ## Documentation

@@ -13,12 +13,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.engines.pydantic_ai_engine import (
+from pbd_toolkit.core.engines.pydantic_ai_engine import (
     PIIDetectionEntity,
     PIIDetectionResponse,
     PydanticAIEngine,
 )
-from core.exceptions import EngineError
+from pbd_toolkit.core.exceptions import EngineError
 
 
 @pytest.fixture()
@@ -137,14 +137,14 @@ class TestIsAvailable:
 
     def test_pydantic_ai_installed_marks_available(self, base_config, monkeypatch):
         monkeypatch.setattr(
-            "core.engines.pydantic_ai_engine._PYDANTIC_AI_AVAILABLE", True
+            "pbd_toolkit.core.engines.pydantic_ai_engine._PYDANTIC_AI_AVAILABLE", True
         )
         engine = PydanticAIEngine(base_config)
         assert engine.is_available() is True
 
     def test_pydantic_ai_missing_marks_unavailable(self, base_config, monkeypatch):
         monkeypatch.setattr(
-            "core.engines.pydantic_ai_engine._PYDANTIC_AI_AVAILABLE", False
+            "pbd_toolkit.core.engines.pydantic_ai_engine._PYDANTIC_AI_AVAILABLE", False
         )
         engine = PydanticAIEngine(base_config)
         assert engine.is_available() is False
@@ -217,7 +217,7 @@ class TestDetectTextPath:
         assert results[0].text == "Berlin"
 
     def test_detect_malformed_dict_output_records_skip_and_raises(self, base_config):
-        from core import skip_counters
+        from pbd_toolkit.core import skip_counters
 
         skip_counters.drain()
         engine = self._engine_with_fake_agent(
@@ -246,7 +246,7 @@ class TestDetectTextPath:
         assert results[0].text == "Alice"
 
     def test_detect_string_output_without_json_raises(self, base_config):
-        from core import skip_counters
+        from pbd_toolkit.core import skip_counters
 
         skip_counters.drain()
         engine = self._engine_with_fake_agent(
@@ -278,7 +278,9 @@ class TestDetectTextPath:
     def test_detect_retries_transient_error_then_succeeds(
         self, base_config, monkeypatch
     ):
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", lambda _s: None)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", lambda _s: None
+        )
         response = PIIDetectionResponse(
             entities=[PIIDetectionEntity(text="Retry Person", type="PERSON")]
         )
@@ -301,7 +303,9 @@ class TestDetectTextPath:
     def test_detect_exhausted_retries_raise_engine_error(
         self, base_config, monkeypatch
     ):
-        monkeypatch.setattr("core.engines.llm_retry.time.sleep", lambda _s: None)
+        monkeypatch.setattr(
+            "pbd_toolkit.core.engines.llm_retry.time.sleep", lambda _s: None
+        )
         base_config.llm_max_retries = 1
 
         def always_fails(prompt):

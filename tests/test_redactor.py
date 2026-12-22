@@ -1,4 +1,4 @@
-"""Tests for PII redaction (core.redactor).
+"""Tests for PII redaction (pbd_toolkit.core.redactor).
 
 Redaction is one of the two privacy-critical output transforms: a bug here
 means the tool ships PII in output that is presented to the user as fully
@@ -9,10 +9,10 @@ import logging
 import os
 from unittest.mock import Mock
 
-from core.config import Config
-from core.engines.regex_engine import RegexEngine
-from core.matches import PiiMatch
-from core.redactor import redact_files, redact_text
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.regex_engine import RegexEngine
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.redactor import redact_files, redact_text
 
 
 def _match(text, type_="REGEX_EMAIL", offset=None, engine="regex"):

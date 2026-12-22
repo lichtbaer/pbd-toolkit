@@ -2,7 +2,7 @@
 
 from typer.testing import CliRunner
 
-from core.cli import app
+from pbd_toolkit.core.cli import app
 
 
 def test_doctor_command_ok():

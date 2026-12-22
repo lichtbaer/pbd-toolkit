@@ -123,7 +123,7 @@ pytest
 pytest --cov=. --cov-report=html
 
 # Lint (lightweight; CI runs Ruff)
-ruff check core file_processors validators api analytics scripts tests eval
+ruff check pbd_toolkit scripts tests
 ```
 
 ## Documentation

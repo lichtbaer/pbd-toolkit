@@ -1,16 +1,16 @@
-"""Tests for post-scan integration handlers (core.post_scan, issue #80).
+"""Tests for post-scan integration handlers (pbd_toolkit.core.post_scan, issue #80).
 
 These exercise redaction/pseudonymization/webhook delivery entirely through
-``core.post_scan`` handler objects — no Typer ``CliRunner`` involved — to pin
+``pbd_toolkit.core.post_scan`` handler objects — no Typer ``CliRunner`` involved — to pin
 the ticket's "post-scan behavior can be tested without invoking the CLI"
 acceptance criterion.
 """
 
 import logging
 
-from core.coverage import ScanCoverage
-from core.matches import PiiMatch
-from core.post_scan import (
+from pbd_toolkit.core.coverage import ScanCoverage
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.post_scan import (
     PseudonymizationHandler,
     RedactionHandler,
     WebhookDeliveryResult,
@@ -18,7 +18,7 @@ from core.post_scan import (
     build_pseudonymization_handler,
     build_redaction_handler,
 )
-from core.scan_runner import ScanRunResult
+from pbd_toolkit.core.scan_runner import ScanRunResult
 
 
 def _match(text, type_="REGEX_EMAIL", offset=None):
@@ -189,10 +189,10 @@ class TestWebhookHandler:
         result = _make_result()
 
         # Explicit logger name: some other test suite (CLI --quiet tests) may
-        # have raised the shared "core" logger's level process-wide, which
+        # have raised the shared "pbd_toolkit.core" logger's level process-wide, which
         # would otherwise mask this child logger's WARNING via inherited
         # effective level.
-        with caplog.at_level(logging.WARNING, logger="core.post_scan"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.post_scan"):
             outcome = handler.handle(result)
 
         assert outcome.delivered is False

@@ -2,8 +2,8 @@
 
 import re
 
-from core.matches import PiiMatchContainer
-from core.resources import load_config_types
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.resources import load_config_types
 
 
 class TestPhoneNumberDetection:
@@ -395,7 +395,7 @@ class TestCreditCardDetection:
 
     def test_luhn_validation_rejects_invalid(self, monkeypatch):
         """Test that invalid credit card numbers are rejected by Luhn check."""
-        from validators.credit_card_validator import CreditCardValidator
+        from pbd_toolkit.validators.credit_card_validator import CreditCardValidator
 
         # Test invalid card number (wrong checksum)
         invalid_card = "4111111111111112"  # Last digit changed
