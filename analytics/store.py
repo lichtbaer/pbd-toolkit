@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
 
 from analytics.database import AnalyticsDatabase
@@ -77,7 +77,7 @@ class AnalyticsStore:
             UUID string identifying the session.
         """
         session_id = uuid.uuid4().hex
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         config_json = (
             json.dumps(config_summary, default=str) if config_summary else None
         )
@@ -114,7 +114,7 @@ class AnalyticsStore:
         if conn is None:
             return
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         try:
             with self._db.lock:
                 conn.execute(
@@ -144,7 +144,7 @@ class AnalyticsStore:
         if conn is None:
             return
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         try:
             with self._db.lock:
                 conn.execute(

@@ -15,7 +15,7 @@ Thank you for your interest in contributing to this fork of the pbD Toolkit!
 
 ### Prerequisites
 
-- Python 3.10 or higher
+- Python 3.11 or higher
 - Git
 - (Optional) Virtual environment
 

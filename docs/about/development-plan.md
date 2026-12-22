@@ -124,10 +124,9 @@ Status (2026-12-22): **all items are done.**
   `core/llm_endpoints.py`. Behaviour change: `--multimodal` without a chosen endpoint now
   exits with code 4. An explicit remote endpoint next to a local text provider is allowed and
   announced by a warning; the plan first called this an error.
-- **1.1 has a gap on Python 3.10**, which reached its end of life in October 2026. Pillow 13
-  and other fixed releases need 3.11, so the locked set for 3.10 keeps 48 advisories (43 in
-  Pillow). The CI audit runs on 3.12 and does not show them. See section 5.
-- Still open for 1.1: closing the superseded Dependabot pull requests after the merge.
+- **Python 3.10 is no longer supported.** It reached its end of life in October 2026, and
+  Pillow 13 and other fixed releases need 3.11. Its locked set kept 48 advisories (43 in
+  Pillow) that the CI audit, which runs on 3.12, did not show.
 - **1.4** also reports files that hit the processing time limit, stores the full error count
   in the analytics database, and makes `--pydantic-ai-base-url` work for the `ollama`
   provider. Behaviour change: a requested engine that is not available now exits with code 4.
@@ -222,8 +221,7 @@ fixes; the 86 % coverage makes it safe to do later.
 
 1. **Main audience:** file-share and leak scans (assumed here), CI gating, or a service?
 2. **Incomplete scans:** should they fail by default from version 2.0? Recommended: yes.
-3. **Python 3.10:** drop it? Recommended: yes, see the note on 1.1.
-4. **Default when no engine is chosen:** recommended is regex, with a notice.
+3. **Default when no engine is chosen:** recommended is regex, with a notice.
 
 ## 6. How this was checked
 

@@ -35,7 +35,7 @@ import re
 import shutil
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -282,7 +282,7 @@ class ScanCache:
         if state is None or self._conn is None:
             return
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         try:
             with self._lock:
                 self._conn.execute(
