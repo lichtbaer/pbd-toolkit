@@ -80,7 +80,8 @@ pbd-toolkit scan /var/data-leak/ --regex --ner --format json --outname "scan-202
 pbd-toolkit scan /var/data-leak/ --regex --use-magic-detection
 
 # With multimodal image detection (OpenAI)
-pbd-toolkit scan /var/images/ --multimodal --multimodal-api-key YOUR_KEY
+pbd-toolkit scan /var/images/ --multimodal --multimodal-api-key YOUR_KEY \
+    --multimodal-api-base https://api.openai.com/v1 --multimodal-model gpt-4o-mini
 
 # LLM-based detection (recommended unified engine)
 pbd-toolkit scan /var/data-leak/ --pydantic-ai --pydantic-ai-provider openai \

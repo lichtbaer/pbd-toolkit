@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from core import skip_counters
+from core import llm_endpoints, skip_counters
 from core.config import Config
 from core.engines.base import DetectionResult
 from core.engines.llm_retry import retry_with_backoff
@@ -80,6 +80,11 @@ class PydanticAIEngine:
             or getattr(config, "use_pydantic_ai", False)
         )
 
+        # Image options apply to text only when no text LLM was selected.
+        self._multimodal_only = bool(
+            getattr(config, "use_multimodal", False)
+        ) and not llm_endpoints.text_llm_selected(config)
+
         # Determine provider and model
         self.provider = self._determine_provider()
         self.model = self._determine_model()
@@ -95,7 +100,7 @@ class PydanticAIEngine:
         self.multimodal_model = getattr(
             config, "multimodal_model", "gpt-4-vision-preview"
         )
-        self.multimodal_base_url = self._get_multimodal_base_url()
+        self.multimodal_base_url = llm_endpoints.multimodal_base_url(config)
         self.multimodal_api_key = self._get_multimodal_api_key()
         self.multimodal_timeout = int(getattr(config, "multimodal_timeout", 60))
 
@@ -132,17 +137,7 @@ class PydanticAIEngine:
         Returns:
             Provider identifier (ollama, openai, anthropic, etc.)
         """
-        if getattr(self.config, "use_ollama", False):
-            return "ollama"
-        elif getattr(self.config, "use_multimodal", False):
-            # Multimodal typically uses OpenAI-compatible APIs
-            return "openai"
-        elif getattr(self.config, "use_openai_compatible", False):
-            return "openai"
-        elif getattr(self.config, "use_pydantic_ai", False):
-            # Explicit PydanticAI config
-            return getattr(self.config, "pydantic_ai_provider", "openai")
-        return "openai"  # Default
+        return llm_endpoints.text_provider(self.config)
 
     def _determine_model(self) -> str:
         """Determine which model to use based on provider.
@@ -158,7 +153,7 @@ class PydanticAIEngine:
 
         if self.provider == "ollama":
             return getattr(self.config, "ollama_model", "llama3.2")
-        elif getattr(self.config, "use_multimodal", False):
+        elif self._multimodal_only:
             return getattr(self.config, "multimodal_model", "gpt-4-vision-preview")
         elif self.provider == "openai":
             return getattr(self.config, "openai_model", "gpt-4o-mini")
@@ -177,7 +172,7 @@ class PydanticAIEngine:
             key = getattr(self.config, "pydantic_ai_api_key", None)
             if key:
                 return key
-        elif getattr(self.config, "use_multimodal", False):
+        elif self._multimodal_only:
             return (
                 getattr(self.config, "multimodal_api_key", None)
                 or getattr(self.config, "openai_api_key", None)
@@ -199,21 +194,7 @@ class PydanticAIEngine:
         Returns:
             Base URL or None (uses default)
         """
-        if self.provider == "ollama":
-            return getattr(self.config, "ollama_base_url", "http://localhost:11434")
-        elif getattr(self.config, "use_multimodal", False):
-            return getattr(self.config, "multimodal_api_base", None) or getattr(
-                self.config, "openai_api_base", "https://api.openai.com/v1"
-            )
-        elif self.provider == "openai":
-            # When explicitly using PydanticAI, allow overriding the base URL for
-            # OpenAI-compatible local servers (vLLM/LocalAI) via --pydantic-ai-base-url.
-            if getattr(self.config, "use_pydantic_ai", False):
-                base = getattr(self.config, "pydantic_ai_base_url", None)
-                if base:
-                    return base
-            return getattr(self.config, "openai_api_base", "https://api.openai.com/v1")
-        return getattr(self.config, "pydantic_ai_base_url", None)
+        return llm_endpoints.text_base_url(self.config)
 
     def _get_timeout(self) -> int:
         """Get timeout for requests.
@@ -221,7 +202,7 @@ class PydanticAIEngine:
         Returns:
             Timeout in seconds
         """
-        if getattr(self.config, "use_multimodal", False):
+        if self._multimodal_only:
             return getattr(self.config, "multimodal_timeout", 60)
         elif self.provider == "ollama":
             return getattr(self.config, "ollama_timeout", 30)
@@ -238,29 +219,6 @@ class PydanticAIEngine:
             or getattr(self.config, "pydantic_ai_api_key", None)
             or os.getenv("OPENAI_API_KEY")
         )
-
-    def _get_multimodal_base_url(self) -> str:
-        """Resolve base URL for multimodal OpenAI-compatible endpoints.
-
-        Preference order:
-        - explicit --multimodal-api-base
-        - OpenAI-compatible base (for vLLM/LocalAI): --openai-api-base
-        - PydanticAI base URL (when provider uses OpenAI-compatible endpoints)
-        - OpenAI default
-        """
-        base = getattr(self.config, "multimodal_api_base", None)
-        if base:
-            return str(base)
-
-        base = getattr(self.config, "openai_api_base", None)
-        if base:
-            return str(base)
-
-        base = getattr(self.config, "pydantic_ai_base_url", None)
-        if base:
-            return str(base)
-
-        return "https://api.openai.com/v1"
 
     def _get_agent(self) -> Agent:
         """Get or create PydanticAI agent.
@@ -299,6 +257,9 @@ class PydanticAIEngine:
                 from pydantic_ai.models.openai import OpenAIChatModel
                 from pydantic_ai.providers.openai import OpenAIProvider
 
+                # OpenAIProvider would fall back to the OpenAI cloud on its own.
+                if not self.base_url:
+                    llm_endpoints.require_multimodal_base_url(self.config)
                 provider_kwargs: dict[str, Any] = {}
                 if self.api_key:
                     provider_kwargs["api_key"] = self.api_key
@@ -534,6 +495,9 @@ class PydanticAIEngine:
         if not self.multimodal_enabled:
             return []
 
+        # Never guess where images go: without a chosen endpoint this raises.
+        base_url = llm_endpoints.require_multimodal_base_url(self.config)
+
         # Read and encode image
         try:
             from file_processors.image_processor import ImageProcessor
@@ -572,7 +536,7 @@ class PydanticAIEngine:
                     system_prompt=system_prompt,
                     user_prompt=prompt,
                     image_data_url=image_data_url,
-                    base_url=self.multimodal_base_url,
+                    base_url=base_url,
                     api_key=self.multimodal_api_key,
                     model=self.multimodal_model,
                     timeout=self.multimodal_timeout,
@@ -592,7 +556,7 @@ class PydanticAIEngine:
                     system_prompt=system_prompt,
                     user_prompt=prompt,
                     image_data_url=image_data_url,
-                    base_url=self.multimodal_base_url,
+                    base_url=base_url,
                     api_key=self.multimodal_api_key,
                     model=self.multimodal_model,
                     timeout=self.multimodal_timeout,
@@ -610,7 +574,7 @@ class PydanticAIEngine:
                     system_prompt=system_prompt,
                     user_prompt=prompt,
                     image_data_url=image_data_url,
-                    base_url=self.multimodal_base_url,
+                    base_url=base_url,
                     api_key=self.multimodal_api_key,
                     model=self.multimodal_model,
                     timeout=self.multimodal_timeout,
@@ -646,7 +610,7 @@ class PydanticAIEngine:
         except ImportError as e:  # pragma: no cover
             raise RuntimeError("requests is required for multimodal detection") from e
 
-        base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
+        base_url = base_url.rstrip("/")
         url = f"{base_url}/chat/completions"
 
         headers = {"Content-Type": "application/json"}
@@ -901,7 +865,10 @@ Extract all PII entities and return them in the structured format."""
         for entity in response.entities:
             # For image detection, we always use an OpenAI-compatible endpoint
             # (vLLM/LocalAI/OpenAI), even when text detection uses Ollama.
-            metadata = {"provider": self.provider, "model": self.model}
+            metadata: dict[str, Any] = {
+                "provider": self.provider,
+                "model": self.model,
+            }
             if image_path:
                 metadata["image_path"] = image_path
                 metadata["multimodal_base_url"] = self.multimodal_base_url

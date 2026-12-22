@@ -29,6 +29,7 @@ import typer
 from core import constants, scan_reporting
 from core.config import Config
 from core.context import ApplicationContext
+from core.llm_endpoints import remote_destinations
 from core.matches import PiiMatch, PiiMatchContainer
 from core.processor import TextProcessor
 from core.scanner import FileInfo, FileScanner
@@ -175,6 +176,9 @@ class ScanRunner:
                 logger.debug(f"NER Labels: {context.config.ner_labels}")
         else:
             logger.info(context._("AI-based search is *not* active."))
+
+        for content, host in remote_destinations(context.config):
+            logger.warning("Scanned %s will be sent to %s", content, host)
 
         if context.config.verbose:
             logger.debug(f"Search path: {context.config.path}")

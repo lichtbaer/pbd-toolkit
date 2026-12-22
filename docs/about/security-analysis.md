@@ -28,7 +28,7 @@ This document summarizes the security and privacy posture of the pbD Toolkit (fo
 
 ## Multimodal detection (OpenAI-compatible)
 
-When enabled, the toolkit sends image content to the configured `--multimodal-api-base` (or `--openai-api-base`) endpoint using the OpenAI-compatible `POST /chat/completions` schema with an `image_url` data URL payload.
+The endpoint must be chosen by the user; there is no implicit cloud default, and a local text provider never leads to a cloud endpoint for images (`core/llm_endpoints.py`). When enabled, the toolkit sends image content to the configured `--multimodal-api-base` (or `--openai-api-base`) endpoint using the OpenAI-compatible `POST /chat/completions` schema with an `image_url` data URL payload.
 
 ### Privacy implications
 

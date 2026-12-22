@@ -135,7 +135,7 @@ def scan(
     multimodal_api_base: str | None = typer.Option(
         None,
         "--multimodal-api-base",
-        help="Multimodal API base URL (defaults to --openai-api-base)",
+        help="Endpoint that receives the images; required unless text already uses an OpenAI-compatible endpoint",
     ),
     multimodal_api_key: str | None = typer.Option(
         None,

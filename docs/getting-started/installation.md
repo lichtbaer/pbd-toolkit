@@ -153,6 +153,7 @@ For PII detection in images, you have two options:
 
 **Option 1: Use OpenAI API**
 - Requires API key: Set `OPENAI_API_KEY` environment variable or use `--multimodal-api-key`
+- Select the endpoint explicitly: `--multimodal-api-base https://api.openai.com/v1`
 - No additional installation needed
 
 **Option 2: Use Local Models (Recommended for Privacy)**
