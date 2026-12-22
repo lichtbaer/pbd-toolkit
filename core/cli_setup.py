@@ -9,6 +9,7 @@ from typing import Any
 from core import constants
 from core.config import Config
 from core.config_loader import ConfigLoader
+from core.private_files import PrivateFileHandler
 from core.writers import OutputWriter, create_output_writer
 
 """ Setup language handling by referring to the environment variable LANGUAGE and loading the corresponding
@@ -376,7 +377,7 @@ def __setup_logger(
         resolved_output_dir += os.sep
 
     # File handler for log file
-    file_handler = logging.FileHandler(
+    file_handler = PrivateFileHandler(
         resolved_output_dir + outslug + "_log.txt", encoding="utf-8"
     )
     file_handler.setLevel(log_level)

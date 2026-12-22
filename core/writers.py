@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 from core.exceptions import OutputError
 from core.matches import PiiMatch
+from core.private_files import create_private, open_private
 
 _logger = logging.getLogger(__name__)
 
@@ -62,9 +63,7 @@ class CsvWriter(OutputWriter):
     def __init__(self, file_path: str, include_header: bool = True):
         super().__init__(file_path, include_header)
         try:
-            self._file: TextIO | None = open(
-                file_path, "w", newline="", encoding="utf-8"
-            )
+            self._file: TextIO | None = open_private(file_path, "w", newline="")
             self._writer = csv.writer(self._file)
             if self.include_header:
                 self._writer.writerow(
@@ -121,7 +120,7 @@ class JsonWriter(OutputWriter):
         self._count = 0
         self._body_path = file_path + ".findings.tmp"
         try:
-            self._body_file = open(self._body_path, "w", encoding="utf-8")
+            self._body_file = open_private(self._body_path, "w")
         except OSError as e:
             raise OutputError(f"Failed to open output file: {e}")
 
@@ -149,7 +148,7 @@ class JsonWriter(OutputWriter):
     def finalize(self, metadata: dict | None = None) -> None:
         try:
             self._body_file.close()
-            with open(self.file_path, "w", encoding="utf-8") as out:
+            with open_private(self.file_path, "w") as out:
                 out.write(
                     '{"metadata": '
                     + json.dumps(metadata or {}, ensure_ascii=False)
@@ -186,7 +185,7 @@ class StreamingJsonWriter(OutputWriter):
         super().__init__(file_path, include_header)
         self._count = 0
         try:
-            self._file = open(file_path, "w", encoding="utf-8")
+            self._file = open_private(file_path, "w")
             # Write the opening of the JSON structure; findings will be appended.
             self._file.write('{"metadata": null, "findings": [\n')
         except OSError as e:
@@ -232,7 +231,7 @@ class StreamingJsonWriter(OutputWriter):
                     '"metadata": ' + json.dumps(metadata, ensure_ascii=False),
                     1,
                 )
-                with open(self.file_path, "w", encoding="utf-8") as f:
+                with open_private(self.file_path, "w") as f:
                     f.write(content)
         except OSError as e:
             raise OutputError(f"Failed to write streaming JSON output: {e}")
@@ -257,7 +256,7 @@ class JsonlWriter(OutputWriter):
     def __init__(self, file_path: str, include_header: bool = True):
         super().__init__(file_path, include_header)
         try:
-            self._file: TextIO | None = open(file_path, "w", encoding="utf-8")
+            self._file: TextIO | None = open_private(file_path, "w")
         except OSError as e:
             raise OutputError(f"Failed to open output file: {e}")
 
@@ -341,6 +340,7 @@ class XlsxWriter(OutputWriter):
                 ws_meta.append([k, v])
 
         try:
+            create_private(self.file_path)
             self._wb.save(self.file_path)
         except OSError as e:
             raise OutputError(f"Failed to save Excel file: {e}")
@@ -400,7 +400,7 @@ class PrivacyStatisticsWriter(OutputWriter):
         }
 
         try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            with open_private(self.file_path, "w") as f:
                 json.dump(output_data, f, indent=2, ensure_ascii=False)
         except OSError as e:
             raise OutputError(f"Failed to write statistics JSON output: {e}")
@@ -569,7 +569,7 @@ function filterSev(s){{document.getElementById('sevFilter').value=s;applyFilters
 </script></body></html>"""
 
         try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            with open_private(self.file_path, "w") as f:
                 f.write(page)
         except OSError as e:
             raise OutputError(f"Failed to write HTML output: {e}")
@@ -648,7 +648,7 @@ class SarifWriter(OutputWriter):
         }
 
         try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            with open_private(self.file_path, "w") as f:
                 json.dump(sarif, f, indent=2, ensure_ascii=False)
         except OSError as e:
             raise OutputError(f"Failed to write SARIF output: {e}")

@@ -285,6 +285,14 @@ Directory for output files (default: `./output/`).
 pbd-toolkit scan /data --regex --output-dir ./results/
 ```
 
+On Linux and macOS, only the user who runs the scan can read new files: findings, log and
+statistics, the copies made by `--redact` and `--pseudonymize`, and the analytics database
+get mode `0600`. To share a result, change its mode, for example `chmod 640 results/*`. A
+file that already exists keeps its mode. On Windows, the permissions of the directory apply.
+
+In Docker, the files belong to the user in the container (UID 1000). If your user ID is
+different, add `--user "$(id -u):$(id -g)"` so that you can read them.
+
 ### `--format`
 
 Output format for findings (default: `csv`).

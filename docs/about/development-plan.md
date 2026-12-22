@@ -117,7 +117,7 @@ Size: S = one small pull request, M = a few, L = a series.
 
 ### Milestone 1: trustworthy and safe (first)
 
-Status (2026-12-22): **1.1 to 1.6 are done.**
+Status (2026-12-22): **all items are done.**
 
 - **1.3 was worse than S1 describes.** With `--multimodal`, *text* from an Ollama scan also
   went to OpenAI, because the image option replaced the text provider. Both are fixed in
@@ -141,6 +141,9 @@ Status (2026-12-22): **1.1 to 1.6 are done.**
   SQLite tables and columns with names such as `e-mail`. All are now reported, not yet read.
   Still not detected: images and embedded files in Office documents, numbers in JSON files
   and numeric columns in SQLite. The API and the analytics database do not store coverage.
+- **1.7** also covers redacted and pseudonymised copies and the analytics database. Files that
+  already exist keep their mode. Behaviour change: other users, including members of the same
+  group, can no longer read new results until the owner allows it.
 
 | Order | Work | Size | Fixes |
 |---|---|---|---|

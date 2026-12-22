@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from core.matches import PiiMatch
+from core.private_files import open_private
 
 
 def redact_text(text: str, matches: list[PiiMatch]) -> str:
@@ -126,7 +127,7 @@ def redact_files(
 
                 redacted = redact_text(content, file_matches)
 
-                with open(out_path, "w", encoding="utf-8") as f:
+                with open_private(out_path) as f:
                     f.write(redacted)
             else:
                 # For binary files, create a redacted text summary
@@ -140,7 +141,7 @@ def redact_files(
                         f"[REDACTED:{m.type}] (was: {len(m.text)} chars, engine: {m.engine})"
                     )
 
-                with open(out_path, "w", encoding="utf-8") as f:
+                with open_private(out_path) as f:
                     f.write("\n".join(lines) + "\n")
 
             output_paths[file_path] = out_path

@@ -27,6 +27,7 @@ import secrets
 from pathlib import Path
 
 from core.matches import PiiMatch
+from core.private_files import open_private
 
 _logger = logging.getLogger(__name__)
 
@@ -412,7 +413,7 @@ def pseudonymize_files(
 
                 pseudonymized = pseudonymizer.pseudonymize_text(content, file_matches)
 
-                with open(out_path, "w", encoding="utf-8") as f:
+                with open_private(out_path) as f:
                     f.write(pseudonymized)
             else:
                 lines = [
@@ -426,7 +427,7 @@ def pseudonymize_files(
                         f"[PSEUDONYMIZED:{m.type}] → {fake}  (engine: {m.engine})"
                     )
 
-                with open(out_path, "w", encoding="utf-8") as f:
+                with open_private(out_path) as f:
                     f.write("\n".join(lines) + "\n")
 
             output_paths[file_path] = out_path
