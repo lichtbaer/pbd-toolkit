@@ -38,8 +38,10 @@ def test_api_reports_the_version(tmp_path):
 
 
 def test_release_notes_are_one_section_of_the_changelog():
-    result = _release_notes("Unreleased")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    # "Unreleased", or the version while a release is prepared.
+    latest = changelog.split("\n## [", 1)[1].split("]", 1)[0]
+    result = _release_notes(latest)
     assert result.returncode == 0
     assert result.stdout.strip() in changelog
     assert "\n## " not in result.stdout
