@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 08:21+0000\n"
+"POT-Creation-Date: 2026-12-22 09:17+0000\n"
 "PO-Revision-Date: 2026-07-21 20:48+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: de\n"
@@ -220,6 +220,10 @@ msgstr "Fehler: Suchtext als Positionsargument oder über --query / -q angeben"
 
 msgid "Error: sentence-transformers is not installed."
 msgstr "Fehler: sentence-transformers ist nicht installiert."
+
+#, python-brace-format
+msgid "Error: the index could not be loaded: {}"
+msgstr "Fehler: Der Index konnte nicht geladen werden: {}"
 
 #, python-brace-format
 msgid "Error: {}"

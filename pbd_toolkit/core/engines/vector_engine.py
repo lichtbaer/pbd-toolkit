@@ -37,7 +37,7 @@ import threading
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.engines.base import DetectionResult
 from pbd_toolkit.core.exceptions import EngineError
-from pbd_toolkit.core.indexer.document_indexer import DocumentIndexer
+from pbd_toolkit.core.indexer.document_indexer import DocumentIndexer, faiss_available
 
 
 class VectorEngine:
@@ -176,6 +176,15 @@ class VectorEngine:
                     "[vector] sentence-transformers is not installed. "
                     "Install with: pip install sentence-transformers\n"
                     "  or: pip install 'pbd-toolkit[vector]'"
+                )
+            elif not faiss_available() and (
+                self.config.vector_save_index or self.config.vector_load_index
+            ):
+                # Otherwise the missing index is only noticed after the scan.
+                self._available = False
+                self.config.logger.warning(
+                    "[vector] Saving or loading an index needs faiss-cpu. "
+                    "Install with: pip install 'pbd-toolkit[vector]'"
                 )
             else:
                 try:

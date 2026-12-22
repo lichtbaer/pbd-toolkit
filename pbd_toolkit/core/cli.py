@@ -1089,6 +1089,14 @@ def query(
     except Exception as exc:
         typer.echo(translate_func("Error querying index: {}").format(exc), err=True)
         raise typer.Exit(code=constants.EXIT_GENERAL_ERROR)
+    if indexer.load_error:
+        typer.echo(
+            translate_func("Error: the index could not be loaded: {}").format(
+                indexer.load_error
+            ),
+            err=True,
+        )
+        raise typer.Exit(code=constants.EXIT_GENERAL_ERROR)
 
     num_indexed = indexer.num_indexed_chunks
 

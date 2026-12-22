@@ -34,7 +34,10 @@ import types
 
 import numpy as np
 import pytest
+from typer.testing import CliRunner
 
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.cli import app
 from pbd_toolkit.core.indexer.document_indexer import (
     CategoryMatch,
     DocumentIndexer,
@@ -1137,3 +1140,98 @@ class TestResolveEmbedding:
         np.testing.assert_array_equal(
             indexer._resolve_embedding(1, chunk), axis_vector(5)
         )
+
+
+# ---------------------------------------------------------------------------
+# pbd-toolkit scan --vector-save-index, then pbd-toolkit query
+# ---------------------------------------------------------------------------
+
+
+class TestScanThenQuery:
+    """The two commands together. ``query`` once ignored the saved index and found
+    nothing, which no test of a single command could notice."""
+
+    ADDRESS = "Erika Mustermann, Musterweg 1"
+    OTHER = "Hausanschrift von Max"
+    RECIPE = "200 g Mehl und zwei Eier"
+
+    @pytest.fixture
+    def index(self, fake_st, fake_faiss, tmp_path):
+        fake_st.vectors[self.ADDRESS] = pii_vector(CATEGORIES[0])
+        # Similarity 0.8 to the category, 0.72 to the query.
+        other = 0.8 * axis_vector(0) + 0.6 * axis_vector(SPARE_AXIS)
+        fake_st.vectors[self.OTHER] = other
+        fake_st.vectors[self.RECIPE] = axis_vector(SPARE_AXIS)
+        fake_st.vectors["Wo wohnt sie?"] = pii_vector(CATEGORIES[0], 0.9)
+        data = tmp_path / "data"
+        data.mkdir()
+        (data / "a.txt").write_text(self.ADDRESS)
+        (data / "b.txt").write_text(self.RECIPE)
+        return str(tmp_path / "index")
+
+    def _scan(self, index, *options, expect=0):
+        root = os.path.dirname(index)
+        arguments = ["scan", f"{root}/data", "--vector-search", "--quiet"]
+        arguments += ["--vector-save-index", index, "--output-dir", f"{root}/out"]
+        result = CliRunner().invoke(app, [*arguments, *options])
+        assert result.exit_code == expect, result.output
+        return result
+
+    def _query(self, index, *options, expect=0):
+        # As in a new process: nothing may come from the memory of the scan.
+        DocumentIndexer._model_cache.clear()
+        result = CliRunner().invoke(app, ["query", index, "Wo wohnt sie?", *options])
+        assert result.exit_code == expect, result.output
+        return result
+
+    def test_json(self, index):
+        self._scan(index)
+        payload = json.loads(self._query(index, "--format", "json").stdout)
+        assert payload["index_size"] == 1  # Only text with PII is indexed.
+        [hit] = payload["results"]
+        assert hit["file"].endswith("a.txt")
+        assert hit["text"] == self.ADDRESS
+        assert hit["score"] == pytest.approx(0.9, abs=1e-3)
+
+    def test_human_output_and_top_k(self, index):
+        with open(os.path.join(os.path.dirname(index), "data", "c.txt"), "w") as f:
+            f.write(self.OTHER)
+        self._scan(index)
+        output = self._query(index).output
+        assert "Found 2 result(s)" in output
+        assert output.index(self.ADDRESS) < output.index(self.OTHER)
+        output = self._query(index, "--top-k", "1").output
+        assert "Found 1 result(s)" in output
+        assert self.OTHER not in output
+
+    def test_index_without_text(self, index):
+        self._scan(index, "--vector-index-no-text")
+        with open(f"{index}.meta", encoding="utf-8") as f:
+            assert "Mustermann" not in f.read()
+        output = self._query(index).output
+        assert "a.txt" in output
+        assert "text not stored in index" in output
+
+    def test_nothing_above_the_threshold(self, index):
+        self._scan(index)
+        assert "No results found" in self._query(index, "--threshold", "0.99").output
+
+    def test_scan_does_not_start_without_faiss(self, index, monkeypatch):
+        monkeypatch.setitem(sys.modules, "faiss", None)
+        result = self._scan(index, expect=constants.EXIT_CONFIGURATION_ERROR)
+        assert "The scan was not started" in result.output
+
+    def test_query_without_faiss_is_an_error(self, index, monkeypatch):
+        self._scan(index)
+        monkeypatch.setitem(sys.modules, "faiss", None)
+        result = self._query(index, expect=constants.EXIT_GENERAL_ERROR)
+        assert "could not be loaded: faiss-cpu is not installed" in result.output
+        assert "No results found" not in result.output
+
+    @pytest.mark.parametrize("suffix", [".faiss", ".meta"])
+    def test_query_with_a_damaged_index_is_an_error(self, index, suffix):
+        self._scan(index)
+        with open(index + suffix, "w", encoding="utf-8") as f:
+            f.write("damaged")
+        result = self._query(index, expect=constants.EXIT_GENERAL_ERROR)
+        assert "No results found" not in result.output

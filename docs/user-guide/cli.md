@@ -172,7 +172,7 @@ pbd-toolkit scan /data --vector-search --vector-save-index ./output/my_index
 !!! warning "A saved index contains your documents"
     `--vector-save-index` writes two files. `<index>.faiss` holds the embeddings; `<index>.meta` holds the **raw text of every indexed chunk**, i.e. the PII the scan found, in plain JSON. Both are written with mode `0600`, and a warning is logged on save. Treat them like scan output. Pass `--vector-index-no-text` to keep only file path, chunk index and file hash in `.meta`; `pbd-toolkit query` then reports scores and file locations but no text previews.
 
-**Installation**: `pip install sentence-transformers` (or `pip install "pbd-toolkit[vector]"`)
+**Installation**: `pip install "pbd-toolkit[vector]"`
 
 **Triage mode** makes the vector engine act as a cheap gate: chunks without a semantic PII signal are never forwarded to NER or LLM engines. On typical document collections this reduces LLM API calls by 70–90 %.
 
@@ -670,7 +670,10 @@ Query: "patient medical record"  threshold=0.70
 ]
 ```
 
-**Requirements**: `pip install sentence-transformers faiss-cpu`
+The index contains only text in which the scan found PII. If it cannot be loaded, the command
+ends with exit code 1.
+
+**Requirements**: `pip install "pbd-toolkit[vector]"`
 
 ## Doctor
 

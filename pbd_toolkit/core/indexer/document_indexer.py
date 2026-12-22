@@ -34,6 +34,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def faiss_available() -> bool:
+    """Return True if saved indexes can be written and read."""
+    try:
+        import faiss  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def _restrict_permissions(path: str) -> None:
     """Best-effort chmod 0600: index files may contain scanned document text."""
     try:
@@ -134,6 +143,8 @@ class DocumentIndexer:
         self._exemplar_embeddings: np.ndarray | None = None
         self._exemplar_categories: list[str] = []
         self._exemplar_texts: list[str] = []
+        # Why the index at ``load_index_path`` could not be read.
+        self.load_error: str | None = None
 
         # Full-document index (optional, FAISS-backed)
         self._chunks: list[IndexedChunk] = []
@@ -547,10 +558,13 @@ class DocumentIndexer:
     def save_index(self, path: str | None = None) -> None:
         """Save the document index to *path* (FAISS + metadata JSON).
 
-        Silently skipped if no chunks have been indexed or FAISS is unavailable.
+        Skipped with a warning if no chunk was indexed or FAISS is unavailable.
         """
         target = path or self.save_index_path
-        if not target or not self._chunks:
+        if not target:
+            return
+        if not self._chunks:
+            logger.warning("[vector] No text with PII found; %s was not saved.", target)
             return
         try:
             import faiss
@@ -625,10 +639,13 @@ class DocumentIndexer:
                     f"[vector] Loaded index from {path} ({len(self._chunks)} chunks)"
                 )
         except FileNotFoundError:
+            self.load_error = "index files not found"
             logger.warning(f"[vector] Index files not found at {path}; starting fresh.")
         except ImportError:
+            self.load_error = "faiss-cpu is not installed"
             logger.warning("[vector] faiss-cpu not installed; cannot load index.")
         except Exception as exc:
+            self.load_error = str(exc)
             logger.warning(f"[vector] Failed to load index: {exc}")
 
     def _resolve_embedding(self, position: int, chunk: IndexedChunk) -> np.ndarray:

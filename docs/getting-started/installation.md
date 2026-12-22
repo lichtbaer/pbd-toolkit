@@ -65,7 +65,7 @@ pip install -r requirements.txt
 The vector search engine uses sentence-transformers for local semantic similarity detection.
 
 ```bash
-pip install sentence-transformers
+pip install "pbd-toolkit[vector]"
 ```
 
 The default model (`all-MiniLM-L6-v2`, ~80 MB) is downloaded automatically from HuggingFace on first use and cached in `~/.cache/huggingface/`.
@@ -77,13 +77,8 @@ pbd-toolkit scan /data --vector-search \
     --vector-model paraphrase-multilingual-MiniLM-L12-v2
 ```
 
-**Optional: FAISS index persistence** (`--vector-save-index` / `--vector-load-index`):
-
-```bash
-pip install faiss-cpu
-```
-
-FAISS is not required for the standard inline detection mode. It is only needed if you want to persist the document index to disk for cross-document analysis.
+This also installs `faiss-cpu`, which `--vector-save-index`, `--vector-load-index` and
+`pbd-toolkit query` need.
 
 ### Magic Number Detection
 

@@ -655,8 +655,6 @@ pbd-toolkit scan /data \
 
 ```bash
 pip install "pbd-toolkit[vector]"
-# For FAISS index persistence (--vector-save-index / --vector-load-index):
-pip install faiss-cpu
 ```
 
 **Configuration**:
