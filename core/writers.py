@@ -410,6 +410,30 @@ class PrivacyStatisticsWriter(OutputWriter):
         return False
 
 
+def _coverage_html(coverage: dict | None) -> str:
+    """Render how much was read, so that an empty report is not misread as clean."""
+    if not coverage:
+        return ""
+    counts = ", ".join(
+        f"{html.escape(name.replace('_', ' '))}: {count}"
+        for name, count in coverage["files"].items()
+        if count
+    )
+    unsupported = ", ".join(
+        f"{html.escape(ext)}: {count}"
+        for ext, count in coverage["unsupported_by_extension"].items()
+    )
+    parts = [f"<strong>Coverage (files):</strong> {counts or 'none'}"]
+    if unsupported:
+        parts.append(f"Unsupported types: {unsupported}")
+    if not coverage["complete"]:
+        parts.append(
+            "Not everything was read, so there may be findings that are not reported."
+        )
+    css = "coverage" if coverage["complete"] else "coverage incomplete"
+    return f'<div class="{css}">{"<br>".join(parts)}</div>\n'
+
+
 class HtmlWriter(OutputWriter):
     """Writes findings to a self-contained HTML report with interactive dashboard."""
 
@@ -432,8 +456,14 @@ class HtmlWriter(OutputWriter):
     def finalize(self, metadata: dict | None = None) -> None:
         meta = metadata or {}
         start_time = html.escape(str(meta.get("start_time", "N/A")))
-        duration = html.escape(str(meta.get("duration", "N/A")))
-        files_scanned = html.escape(str(meta.get("files_scanned", "N/A")))
+        seconds = meta.get("duration_seconds")
+        duration = html.escape(
+            str(meta.get("duration", "N/A" if seconds is None else f"{seconds:.1f} s"))
+        )
+        files_scanned = html.escape(
+            str(meta.get("files_scanned", meta.get("total_files", "N/A")))
+        )
+        coverage_html = _coverage_html(meta.get("coverage"))
         total_findings = len(self.matches)
 
         sev_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
@@ -483,6 +513,8 @@ tr:hover{{background:#f0f4ff}}
 .badge{{padding:3px 10px;border-radius:12px;font-size:.75rem;cursor:pointer;color:#fff;display:inline-block}}
 .sev-CRITICAL{{background:#d32f2f}} .sev-HIGH{{background:#ef6c00}}
 .sev-MEDIUM{{background:#f9a825;color:#333}} .sev-LOW{{background:#388e3c}}
+.coverage{{background:#fff;border-left:6px solid #388e3c;border-radius:8px;padding:14px 18px;margin-bottom:20px;font-size:.9rem}}
+.coverage.incomplete{{border-color:#d32f2f}}
 .match-text{{font-family:monospace;font-size:.8rem}}
 </style></head><body>
 <div class="header">
@@ -493,7 +525,7 @@ tr:hover{{background:#f0f4ff}}
 <span>Files scanned: {files_scanned}</span>
 <span>Total findings: {total_findings}</span>
 </div></div>
-<div class="cards">
+{coverage_html}<div class="cards">
 <div class="card bg-crit"><div class="count">{sev_counts["CRITICAL"]}</div><div class="label">CRITICAL</div></div>
 <div class="card bg-high"><div class="count">{sev_counts["HIGH"]}</div><div class="label">HIGH</div></div>
 <div class="card bg-med"><div class="count">{sev_counts["MEDIUM"]}</div><div class="label">MEDIUM</div></div>
@@ -610,6 +642,7 @@ class SarifWriter(OutputWriter):
                         }
                     },
                     "results": results,
+                    "properties": {"coverage": (metadata or {}).get("coverage")},
                 }
             ],
         }

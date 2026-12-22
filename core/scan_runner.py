@@ -29,6 +29,7 @@ import typer
 from core import constants, scan_reporting
 from core.config import Config
 from core.context import ApplicationContext
+from core.coverage import FileOutcome, FileStatus, ScanCoverage
 from core.exceptions import ModelError
 from core.llm_endpoints import remote_destinations
 from core.matches import PiiMatch, PiiMatchContainer
@@ -96,6 +97,7 @@ class ScanRequest:
 
     # CI/CD gate decision data.
     fail_on_severity: str | None = None
+    fail_on_incomplete: bool = False
 
     # Registry injection (issue #78): pin the processor/engine set for this scan
     # instead of reading whatever the process-global registries look like at the
@@ -142,6 +144,9 @@ class ScanRunResult:
     # Live objects for caller-side presentation / persistence.
     context: ApplicationContext
     statistics: Statistics
+
+    # What was and was not read.
+    coverage: ScanCoverage = field(default_factory=ScanCoverage)
 
 
 class ScanRunner:
@@ -258,6 +263,8 @@ class ScanRunner:
         # --- Analysis header logging (informational, mirrors legacy CLI) ------
         self._log_analysis_start(context, request.output_dir)
 
+        coverage = context.coverage
+
         # --- Error tracking ----------------------------------------------------
         errors: dict[str, list[str]] = {}
         _error_lock = threading.Lock()
@@ -328,9 +335,10 @@ class ScanRunner:
                     )
                 with _stats_lock:
                     statistics.files_unchanged += 1
+                outcome = FileOutcome(FileStatus.UNCHANGED)
             else:
                 state = scan_cache.file_state(file_info.path) if scan_cache else None
-                complete = text_processor.process_file(
+                outcome = text_processor.analyse_file(
                     file_info, error_callback=add_error
                 )
                 # Files with findings are scanned again next time, so that every
@@ -338,12 +346,14 @@ class ScanRunner:
                 if (
                     scan_cache is not None
                     and state is not None
-                    and complete
+                    and outcome.status is FileStatus.COMPLETE
                     and not pmc.has_matches(file_info.path)
                 ):
                     scan_cache.mark_scanned(file_info.path, state)
 
-            if statistics_aggregator:
+            coverage.record(file_info.path, file_info.extension, outcome)
+
+            if statistics_aggregator and outcome.status is not FileStatus.UNSUPPORTED:
                 with _stats_lock:
                     statistics_aggregator.add_file_scanned(
                         file_info.path, was_analyzed=True
@@ -398,9 +408,23 @@ class ScanRunner:
         # --- Post-scan finalisation -------------------------------------------
         text_processor.finalize()
 
+        # The scanner also passes on images that no selected engine can analyse.
+        files_processed = scan_result.files_processed - coverage.count(
+            FileStatus.UNSUPPORTED
+        )
+        coverage.add_unsupported(scan_result.unsupported_extensions.items())
+        coverage.add_count(FileStatus.EXCLUDED, scan_result.excluded_files)
+        coverage.unreadable_directories = scan_result.unreadable_directories
+        coverage.stopped_early = scan_result.stopped_early
+        # Files the scanner rejected or whose processing crashed. Errors of files that
+        # were processed are not in this list; they were recorded above.
+        failed_paths = {p for paths in scan_result.errors.values() for p in paths}
+        failed_paths.difference_update(scan_result.unreadable_directories)
+        coverage.add_count(FileStatus.FAILED, len(failed_paths))
+
         statistics.update_from_scan_result(
             total_files=scan_result.total_files_found,
-            files_processed=scan_result.files_processed,
+            files_processed=files_processed,
             extension_counts=scan_result.extension_counts,
             errors=scan_result.errors,
         )
@@ -485,6 +509,8 @@ class ScanRunner:
             exit_code = write_error_code
         elif findings_above_threshold:
             exit_code = constants.EXIT_FINDINGS_ABOVE_THRESHOLD
+        elif request.fail_on_incomplete and not coverage.is_complete:
+            exit_code = constants.EXIT_SCAN_INCOMPLETE
         else:
             exit_code = constants.EXIT_SUCCESS
 
@@ -505,4 +531,5 @@ class ScanRunner:
             exit_code=exit_code,
             context=context,
             statistics=statistics,
+            coverage=coverage,
         )

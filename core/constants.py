@@ -53,3 +53,4 @@ EXIT_INVALID_ARGUMENTS = 2
 EXIT_FILE_ACCESS_ERROR = 3
 EXIT_CONFIGURATION_ERROR = 4
 EXIT_FINDINGS_ABOVE_THRESHOLD = 5  # findings at or above --fail-on-severity level found
+EXIT_SCAN_INCOMPLETE = 6  # content was not read and --fail-on-incomplete is set

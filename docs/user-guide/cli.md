@@ -441,6 +441,22 @@ pbd-toolkit scan ./src --regex --fail-on-severity HIGH --quiet
 
 The `ci` and `credentials` profiles set `fail_on_severity: HIGH`.
 
+### `--fail-on-incomplete`
+
+Exit with code `6` (`EXIT_SCAN_INCOMPLETE`) if any content was not read. This covers files
+of an unsupported type, files that failed or were only partly read, files without text (such
+as scanned PDFs without OCR), unreadable directories, and a scan that ended at `--stop-count`.
+
+Use `--exclude` for files that do not matter, so that every file is either read or left out
+on purpose:
+
+```bash
+pbd-toolkit scan /data --regex --fail-on-incomplete --exclude "*.exe" --exclude "*.mp4"
+```
+
+Without the option, the summary and the output metadata still show what was not read. If
+`--fail-on-severity` also applies, its exit code `5` takes precedence.
+
 ### `--incremental`
 
 Skip files that were scanned completely before, had no finding and have not changed.
@@ -576,6 +592,7 @@ The tool uses standardized exit codes for automation and scripting:
 - `3` (`EXIT_FILE_ACCESS_ERROR`): File access error (reserved for future use)
 - `4` (`EXIT_CONFIGURATION_ERROR`): Configuration error, or a requested detection engine is not available (the scan is not started)
 - `5` (`EXIT_FINDINGS_ABOVE_THRESHOLD`): Scan succeeded, but findings at or above the `--fail-on-severity` level were found
+- `6` (`EXIT_SCAN_INCOMPLETE`): Scan succeeded, but content was not read and `--fail-on-incomplete` is set
 
 See [Exit Codes Documentation](../EXIT_CODES.md) for detailed information and usage examples.
 

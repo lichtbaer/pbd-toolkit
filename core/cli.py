@@ -413,6 +413,11 @@ def scan(
         help="Exit with code 5 if any finding at or above this severity is found (for CI/CD pipelines): LOW, MEDIUM, HIGH, CRITICAL",
         case_sensitive=False,
     ),
+    fail_on_incomplete: bool = typer.Option(
+        False,
+        "--fail-on-incomplete",
+        help="Exit with code 6 if any content was not read: unsupported, failed or partly read files, files without text. Use --exclude for files that do not matter.",
+    ),
     # Path exclusion
     exclude: list[str] = typer.Option(
         [],
@@ -526,6 +531,7 @@ def scan(
         "analytics_db": analytics_db,
         "min_severity": min_severity.upper() if min_severity else None,
         "fail_on_severity": fail_on_severity.upper() if fail_on_severity else None,
+        "fail_on_incomplete": fail_on_incomplete,
         "exclude": list(exclude),
         "profile": profile,
     }
@@ -850,6 +856,7 @@ def scan(
                 analytics_session_id=analytics_session_id,
                 finalize_analytics_session=True,
                 fail_on_severity=getattr(args, "fail_on_severity", None),
+                fail_on_incomplete=bool(getattr(args, "fail_on_incomplete", False)),
             )
         )
     except ModelError as exc:
@@ -878,6 +885,7 @@ def scan(
     if run_result.exit_code not in (
         constants.EXIT_SUCCESS,
         constants.EXIT_FINDINGS_ABOVE_THRESHOLD,
+        constants.EXIT_SCAN_INCOMPLETE,
     ):
         raise typer.Exit(code=run_result.exit_code)
 
@@ -975,6 +983,17 @@ def scan(
                 err=True,
             )
         raise typer.Exit(code=constants.EXIT_FINDINGS_ABOVE_THRESHOLD)
+
+    if run_result.exit_code == constants.EXIT_SCAN_INCOMPLETE:
+        if not _quiet:
+            typer.echo(
+                "\n"
+                + translate_func(
+                    "[fail-on-incomplete] Not all content was read. Exiting with code {}."
+                ).format(constants.EXIT_SCAN_INCOMPLETE),
+                err=True,
+            )
+        raise typer.Exit(code=constants.EXIT_SCAN_INCOMPLETE)
 
 
 @app.command()

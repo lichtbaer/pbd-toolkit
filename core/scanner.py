@@ -33,6 +33,18 @@ class ScanResult:
     # Skipped files grouped by reason (e.g., "password_protected", "too_large", "corrupt")
     skipped_files: dict[str, list[str]] = field(default_factory=dict)
 
+    # Files without a reader, per extension
+    unsupported_extensions: dict[str, int] = field(default_factory=dict)
+
+    # Files matching an exclude pattern (files in excluded directories are not counted)
+    excluded_files: int = 0
+
+    # Directories whose content could not be listed
+    unreadable_directories: list[str] = field(default_factory=list)
+
+    # True if the scan ended because of stop_count
+    stopped_early: bool = False
+
     def record_skipped(self, reason: str, file_path: str) -> None:
         """Record a skipped file with the reason it was skipped.
 
@@ -160,6 +172,19 @@ class FileScanner:
         # "Processed" counts only files that are eligible for processing, i.e.
         # supported by a registered file processor (extension/mime-type based).
         files_processed = 0
+        excluded_files = 0
+        unsupported_extensions: dict[str, int] = {}
+        unreadable_directories: list[str] = []
+        stopped_early = False
+
+        def on_walk_error(error: OSError) -> None:
+            # os.walk ignores such directories silently by default.
+            directory = str(error.filename or path)
+            unreadable_directories.append(directory)
+            error_msg = "Directory not readable"
+            self.runtime_config.logger.warning(f"{error_msg}: {directory}")
+            self._add_error(error_msg, directory)
+
         pending_futures: list[concurrent.futures.Future] = []
         future_to_path: dict[concurrent.futures.Future, str] = {}
         # Prevent unbounded growth of pending futures when scanning large trees.
@@ -200,7 +225,7 @@ class FileScanner:
 
         try:
             # Walk all files and subdirectories
-            for root, dirs, files in os.walk(path):
+            for root, dirs, files in os.walk(path, onerror=on_walk_error):
                 # Prune excluded subdirectories in-place (prevents descent)
                 dirs[:] = [
                     d for d in dirs if not self._is_excluded(os.path.join(root, d))
@@ -213,6 +238,7 @@ class FileScanner:
 
                     # Skip files matching exclude patterns
                     if self._is_excluded(full_path):
+                        excluded_files += 1
                         continue
 
                     ext = os.path.splitext(full_path)[1].lower()
@@ -288,6 +314,9 @@ class FileScanner:
                     )
                     if processor is None:
                         # Unsupported file type: skip processing (but keep extension counts).
+                        unsupported_extensions[ext] = (
+                            unsupported_extensions.get(ext, 0) + 1
+                        )
                         continue
 
                     # Log file processing in verbose mode
@@ -374,10 +403,11 @@ class FileScanner:
 
                     # Check stop count
                     if stop_count and files_processed >= stop_count:
+                        stopped_early = True
                         break
 
                 # Check stop count (break outer loop)
-                if stop_count and files_processed >= stop_count:
+                if stopped_early:
                     break
 
         finally:
@@ -421,6 +451,10 @@ class FileScanner:
             files_processed=files_processed,
             extension_counts=self._extension_counts.copy(),
             errors=self._errors.copy(),
+            unsupported_extensions=unsupported_extensions,
+            excluded_files=excluded_files,
+            unreadable_directories=unreadable_directories,
+            stopped_early=stopped_early,
         )
 
     def _add_error(self, msg: str, path: str) -> None:

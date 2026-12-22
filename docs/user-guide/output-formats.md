@@ -62,6 +62,25 @@ pbd-toolkit scan /data --regex --format json
     "analyzed_files": 567,
     "matches_found": 89,
     "error_count": 12,
+    "coverage": {
+      "complete": false,
+      "files": {
+        "scanned_completely": 540,
+        "partly_scanned": 4,
+        "no_text_found": 11,
+        "unsupported_type": 655,
+        "failed": 12,
+        "unchanged": 0,
+        "excluded": 12
+      },
+      "unsupported_by_extension": {".exe": 401, ".doc": 254},
+      "unreadable_directories": [],
+      "stopped_early": false,
+      "partly_scanned_files": [
+        {"file": "/data/backup.zip", "reasons": ["zip_entry_encrypted"]}
+      ],
+      "no_text_files": ["/data/scan.pdf"]
+    },
     "statistics": {
       "files_scanned": 1234,
       "files_analyzed": 567,
@@ -110,6 +129,11 @@ pbd-toolkit scan /data --regex --format json
   ]
 }
 ```
+
+`coverage` shows what was and was not read. Every file found has exactly one status, so the
+numbers under `files` add up to `total_files`. "No findings" says nothing about files that
+are not in `scanned_completely` or `unchanged`. All formats except CSV contain this section;
+CSV users find it in the console summary and the log.
 
 **Features**:
 - Structured data with metadata

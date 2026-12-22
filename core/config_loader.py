@@ -99,6 +99,7 @@ class ConfigLoader:
         "context_chars": 0,
         "min_severity": None,
         "fail_on_severity": None,
+        "fail_on_incomplete": False,
         # Incremental scanning
         "incremental": False,
         "cache_path": None,
@@ -185,6 +186,7 @@ class ConfigLoader:
         "context_chars": "context_chars",
         "min_severity": "min_severity",
         "fail_on_severity": "fail_on_severity",
+        "fail_on_incomplete": "fail_on_incomplete",
         # Incremental scanning
         "incremental": "incremental",
         "cache_path": "cache_path",

@@ -8,6 +8,7 @@ from email.policy import default
 
 from core import skip_counters
 from file_processors.base_processor import BaseFileProcessor
+from file_processors.image_processor import ImageProcessor
 
 _logger = logging.getLogger(__name__)
 
@@ -98,6 +99,8 @@ class EmlProcessor(BaseFileProcessor):
         PDFs, spreadsheets, documents, etc. are scanned for PII as well.
         """
         if depth >= _MAX_ATTACHMENT_DEPTH:
+            if any(part.get_filename() for part in msg.walk()):
+                skip_counters.record_skip("eml_attachment_too_deep")
             return []
 
         # Lazy import avoids a circular import (registry imports this module).
@@ -162,7 +165,8 @@ class EmlProcessor(BaseFileProcessor):
                 tmp_path = tmp.name
 
             processor = registry.get_processor(ext, tmp_path, content_type)
-            if processor is None:
+            if processor is None or isinstance(processor, ImageProcessor):
+                skip_counters.record_skip("eml_attachment_unsupported")
                 return ""
 
             # Nested .eml: pass recursion depth to enforce the depth limit.

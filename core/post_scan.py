@@ -149,6 +149,7 @@ class WebhookHandler:
             "duration_sec": result.duration_seconds,
             "severity_counts": dict(result.severity_counts),
             "output_file": result.output_file_path,
+            "coverage": result.coverage.summary(),
         }
 
 

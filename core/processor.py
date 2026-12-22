@@ -40,6 +40,7 @@ import docx.opc.exceptions
 
 from core import skip_counters
 from core.config import Config
+from core.coverage import FileOutcome, FileStatus
 from core.engines import EngineRegistry
 from core.engines.base import DetectionEngine
 from core.engines.registry import EngineRegistryLike
@@ -60,6 +61,15 @@ _ASCII_CONTROL_TRANSLATION = {
 
 # Reported when a file was only partly analysed (--max-processing-time).
 _TIMEOUT_ERROR = "Processing time limit reached"
+
+
+def _is_blank_file(path: str) -> bool:
+    """Return True if a file is empty or holds only whitespace."""
+    try:
+        with open(path, "rb") as file:
+            return not file.read(4096).strip()
+    except OSError:
+        return False
 
 
 class TextProcessor:
@@ -436,20 +446,27 @@ class TextProcessor:
         file_info: FileInfo,
         error_callback: Callable[[str, str], None] | None = None,
     ) -> bool:
-        """Process a single file: extract text and detect PII.
+        """Scan one file. Return True only if all of its content was analysed.
+
+        See :meth:`analyse_file` for the arguments and the reason of a False.
+        """
+        outcome = self.analyse_file(file_info, error_callback)
+        return outcome.status is FileStatus.COMPLETE
+
+    def analyse_file(
+        self,
+        file_info: FileInfo,
+        error_callback: Callable[[str, str], None] | None = None,
+    ) -> FileOutcome:
+        """Extract the text of a file, run all engines and report what was covered.
 
         Args:
-            file_info: FileInfo object with file path and metadata
+            file_info: FileInfo object containing file path and extension
             error_callback: Optional callback function for error reporting.
                           Receives (error_message, file_path)
-
-        Returns:
-            True if the whole file was analysed. False if the type is unsupported, an
-            error occurred or some content had to be skipped.
         """
-        complete = False
         try:
-            complete = self._process_file_content(file_info, error_callback)
+            status, reasons = self._analyse_content(file_info, error_callback)
         finally:
             # File processors and the LLM engine record content skipped during
             # extraction/detection (e.g. an undecodable BLOB, an unparseable
@@ -461,21 +478,31 @@ class TextProcessor:
                 with self._process_lock:
                     for reason, count in skipped.items():
                         self.statistics.add_skip(reason, count)
-        return complete and not skipped
+        if skipped and status is FileStatus.COMPLETE:
+            status = FileStatus.PARTIAL
+        return FileOutcome(status, (*reasons, *sorted(skipped)))
 
-    def _process_file_content(
+    def _analyse_content(
         self,
         file_info: FileInfo,
         error_callback: Callable[[str, str], None] | None,
-    ) -> bool:
-        """Do the work of :meth:`process_file`; skipped content is not considered."""
-        reported: set[str] = set()
+    ) -> FileOutcome:
+        """Do the work of :meth:`analyse_file`; skipped content is not considered."""
+        text_found = False
+        # An engine that is down fails once per page or chunk; list each error once.
+        reported: dict[str, None] = {}
 
         def report_error(msg: str, path: str) -> None:
-            # An engine that is down fails once per page or chunk; list it once.
             if msg not in reported:
-                reported.add(msg)
+                reported[msg] = None
                 self._add_error(msg, path, error_callback)
+
+        def outcome(status: FileStatus) -> FileOutcome:
+            return FileOutcome(status, tuple(reported))
+
+        def fail(msg: str) -> FileOutcome:
+            report_error(msg, full_path)
+            return outcome(FileStatus.PARTIAL if text_found else FileStatus.FAILED)
 
         # Ensure engines reflect current config flags
         self._ensure_engines_current()
@@ -514,7 +541,7 @@ class TextProcessor:
         if processor is None:
             if self.config.verbose:
                 self.config.logger.debug(f"Skipping unsupported file type: {full_path}")
-            return False
+            return outcome(FileStatus.UNSUPPORTED)
 
         file_start_time = time.monotonic()
         file_timeout = self.config.max_processing_time_seconds
@@ -551,7 +578,7 @@ class TextProcessor:
                                 e,
                                 error_callback=report_error,
                             )
-                            return False
+                            return outcome(FileStatus.FAILED)
                         if results:
                             with self._process_lock:
                                 self.match_container.add_detection_results(
@@ -561,6 +588,7 @@ class TextProcessor:
                             self.config.logger.debug(
                                 f"Processed image with PydanticAI engine: {full_path}"
                             )
+                        return outcome(FileStatus.COMPLETE)
                     else:
                         if self.config.verbose:
                             self.config.logger.debug(
@@ -571,7 +599,7 @@ class TextProcessor:
                         self.config.logger.debug(
                             f"Multimodal detection not enabled, skipping image: {full_path}"
                         )
-                return True
+                return outcome(FileStatus.UNSUPPORTED)
 
             # Calculate deadline for this file
             deadline = file_start_time + file_timeout if file_timeout > 0 else None
@@ -581,6 +609,7 @@ class TextProcessor:
             result = processor.extract_text(full_path)
             if isinstance(result, str):
                 if result.strip():
+                    text_found = True
                     self.process_text(
                         result,
                         full_path,
@@ -597,6 +626,7 @@ class TextProcessor:
                         report_error(_TIMEOUT_ERROR, full_path)
                         break
                     if text_chunk.strip():
+                        text_found = True
                         self.process_text(
                             text_chunk,
                             full_path,
@@ -607,35 +637,34 @@ class TextProcessor:
             if self.config.verbose and not reported:
                 self.config.logger.debug(f"Successfully processed: {full_path}")
 
-            return not reported
+            if reported:
+                return outcome(FileStatus.PARTIAL)
+            if not text_found and not _is_blank_file(full_path):
+                return outcome(FileStatus.NO_TEXT)
+            return outcome(FileStatus.COMPLETE)
 
         except docx.opc.exceptions.PackageNotFoundError:
             error_msg = "DOCX Empty Or Protected"
             self.config.logger.warning(f"{error_msg}: {full_path}")
-            self._add_error(error_msg, full_path, error_callback)
-            return False
+            return fail(error_msg)
         except UnicodeDecodeError:
             error_msg = "Unicode Decode Error"
             self.config.logger.warning(f"{error_msg}: {full_path}")
-            self._add_error(error_msg, full_path, error_callback)
-            return False
+            return fail(error_msg)
         except PermissionError:
             error_msg = "Permission denied"
             self.config.logger.warning(f"{error_msg}: {full_path}")
-            self._add_error(error_msg, full_path, error_callback)
-            return False
+            return fail(error_msg)
         except FileNotFoundError:
             error_msg = "File not found"
             self.config.logger.warning(f"{error_msg}: {full_path}")
-            self._add_error(error_msg, full_path, error_callback)
-            return False
+            return fail(error_msg)
         except Exception as excpt:
             error_msg = f"Unexpected error: {type(excpt).__name__}: {str(excpt)}"
             self.config.logger.error(
                 f"{error_msg}: {full_path}", exc_info=self.config.verbose
             )
-            self._add_error(error_msg, full_path, error_callback)
-            return False
+            return fail(error_msg)
 
     def _vector_triage_pass(self, text: str) -> bool:
         """Return True if the vector engine detects a PII signal in *text*.

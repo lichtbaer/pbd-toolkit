@@ -2,6 +2,7 @@
 
 import re
 
+from core import skip_counters
 from file_processors.base_processor import BaseFileProcessor
 
 try:
@@ -108,6 +109,8 @@ class MsgProcessor(BaseFileProcessor):
             # Extract attachment metadata (filenames may contain PII)
             if hasattr(msg, "attachments") and msg.attachments:
                 for attachment in msg.attachments:
+                    # Only the name is read, not the content.
+                    skip_counters.record_skip("msg_attachment_not_read")
                     # Extract attachment filename
                     if hasattr(attachment, "longFilename") and attachment.longFilename:
                         text_parts.append(attachment.longFilename)

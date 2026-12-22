@@ -117,7 +117,7 @@ Size: S = one small pull request, M = a few, L = a series.
 
 ### Milestone 1: trustworthy and safe (first)
 
-Status (2026-12-22): **1.1 to 1.5 are done.**
+Status (2026-12-22): **1.1 to 1.6 are done.**
 
 - **1.3 was worse than S1 describes.** With `--multimodal`, *text* from an Ollama scan also
   went to OpenAI, because the image option replaced the text provider. Both are fixed in
@@ -131,12 +131,16 @@ Status (2026-12-22): **1.1 to 1.5 are done.**
 - **1.4** also reports files that hit the processing time limit, stores the full error count
   in the analytics database, and makes `--pydantic-ai-base-url` work for the `ollama`
   provider. Behaviour change: a requested engine that is not available now exits with code 4.
-  Runtime failures are listed as errors but leave the exit code at 0 until 1.6.
+  Runtime failures are listed as errors but leave the exit code at 0 unless `--fail-on-incomplete` is given.
 - **1.5 is solved differently from the plan below.** The cache remembers only files that were
   scanned completely and had no finding; all others are scanned again. This keeps the gate,
   reports and redaction complete without storing PII in another file. The cost: repeated
-  scans save less time where many files have findings. Content that an extractor skips
-  without recording it (R7) is still cached as complete until 1.6.
+  scans save less time where many files have findings.
+- **1.6** found more content that was skipped silently: directories without read permission,
+  attachments in MSG and MBOX files, PDF and Office files inside ZIP archives (3.4), and
+  SQLite tables and columns with names such as `e-mail`. All are now reported, not yet read.
+  Still not detected: images and embedded files in Office documents, numbers in JSON files
+  and numeric columns in SQLite. The API and the analytics database do not store coverage.
 
 | Order | Work | Size | Fixes |
 |---|---|---|---|

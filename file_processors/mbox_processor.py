@@ -158,6 +158,8 @@ class MboxProcessor(BaseFileProcessor):
                                 _logger.debug(
                                     "Failed to decode text/html part: %s", exc
                                 )
+                    elif not part.is_multipart():
+                        skip_counters.record_skip("mbox_attachment_not_read")
             else:
                 # Single part message
                 payload = msg.get_payload(decode=True)

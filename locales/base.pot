@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 03:31+0000\n"
+"POT-Creation-Date: 2026-12-22 03:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -107,8 +107,14 @@ msgstr ""
 msgid "Configuration file error: {}"
 msgstr ""
 
+msgid "Coverage (files):"
+msgstr ""
+
 #, python-brace-format
 msgid "Dataset:   {}  ({} documents)"
+msgstr ""
+
+msgid "Directories not readable:"
 msgstr ""
 
 #, python-brace-format
@@ -216,6 +222,9 @@ msgstr ""
 msgid "Errors:"
 msgstr ""
 
+msgid "Excluded:"
+msgstr ""
+
 #, python-brace-format
 msgid "Extraction gate FAILED: recall {:.4f} < --fail-under {}"
 msgstr ""
@@ -232,6 +241,9 @@ msgid "FAILED"
 msgstr ""
 
 msgid "FORBIDDEN LEAKED:"
+msgstr ""
+
+msgid "Failed:"
 msgstr ""
 
 msgid "File Risk Assessment:"
@@ -337,6 +349,12 @@ msgstr ""
 msgid "No scan sessions found."
 msgstr ""
 
+msgid "No text found:"
+msgstr ""
+
+msgid "Not everything was read, so there may be findings that are not reported."
+msgstr ""
+
 #, python-brace-format
 msgid ""
 "Note: secret fields were not exported ({}). Pass them via CLI flags or "
@@ -376,6 +394,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "Query:     {!r}"
+msgstr ""
+
+msgid "Read completely:"
+msgstr ""
+
+msgid "Read partly:"
 msgstr ""
 
 msgid "Reading from stdin … (pass --text to provide text directly)"
@@ -447,6 +471,9 @@ msgstr ""
 msgid "The hook will scan staged files with: {}"
 msgstr ""
 
+msgid "The scan stopped at --stop-count."
+msgstr ""
+
 #, python-brace-format
 msgid "Threshold: {}   Top-k: {}\n"
 msgstr ""
@@ -459,6 +486,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Total NER processing time: {:.2f}s"
+msgstr ""
+
+msgid "Type not supported:"
 msgstr ""
 
 msgid "Unchanged, no findings before:"
@@ -504,6 +534,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Whitelist file not found: {}"
+msgstr ""
+
+#, python-brace-format
+msgid "[fail-on-incomplete] Not all content was read. Exiting with code {}."
 msgstr ""
 
 #, python-brace-format

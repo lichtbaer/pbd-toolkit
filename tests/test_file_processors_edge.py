@@ -1444,7 +1444,9 @@ class TestEmlProcessorEdge:
         assert "[Attachment:" not in text
         assert skip_counters.drain() == {"eml_attachment_unreadable": 1}
 
-    def test_attachment_without_processor_is_ignored(self, tmp_path, drained_skips):
+    def test_attachment_without_processor_is_recorded_as_skipped(
+        self, tmp_path, drained_skips
+    ):
         path = _eml_with_attachments(
             tmp_path / "unknown.eml",
             [
@@ -1459,7 +1461,7 @@ class TestEmlProcessorEdge:
         text = EmlProcessor().extract_text(path)
         assert "hidden@example.com" not in text
         assert "[Attachment:" not in text
-        assert skip_counters.drain() == {}
+        assert skip_counters.drain() == {"eml_attachment_unsupported": 1}
 
     def test_inline_parts_and_text_attachments_are_not_double_extracted(self, tmp_path):
         msg = EmailMessage()

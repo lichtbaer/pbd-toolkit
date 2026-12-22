@@ -12,6 +12,7 @@ The pbD Toolkit uses standardized exit codes to indicate the result of execution
 | 3 | `EXIT_FILE_ACCESS_ERROR` | File access error - Cannot access files or directories |
 | 4 | `EXIT_CONFIGURATION_ERROR` | Configuration error - Configuration is invalid or a requested detection engine is not available |
 | 5 | `EXIT_FINDINGS_ABOVE_THRESHOLD` | Findings gate - at least one finding at or above the `--fail-on-severity` level was found (the scan itself succeeded) |
+| 6 | `EXIT_SCAN_INCOMPLETE` | Incomplete scan - content was not read and `--fail-on-incomplete` is set |
 
 ## Usage Examples
 
@@ -27,6 +28,7 @@ case $? in
     3) echo "File access error" ;;
     4) echo "Configuration error" ;;
     5) echo "Findings at or above the severity threshold" ;;
+    6) echo "Not all content was read" ;;
 esac
 ```
 
@@ -57,7 +59,8 @@ else:
 - Analysis completed successfully
 - All files processed (or stopped at stop-count)
 - Files that failed, or that an engine could only partly analyse, do **not** change the exit
-  code. They are listed as errors in the summary, the log and the output metadata
+  code, unless `--fail-on-incomplete` is given. They are listed in the summary, the log and
+  the output metadata
 - Output files written successfully
 
 ### EXIT_GENERAL_ERROR (1)
@@ -87,6 +90,13 @@ else:
 - The scan completed and output was written, but at least one finding has severity `LEVEL` or higher
 - Intended as a CI/CD gate: treat it as "PII found", not as a tool failure
 
+### EXIT_SCAN_INCOMPLETE (6)
+- Only when `--fail-on-incomplete` is given
+- Output was written, but some content was not read: unsupported types, failed or partly read
+  files, files without text, unreadable directories, or a scan that ended at `--stop-count`
+- Files left out with `--exclude` do not count
+- If the findings gate also applies, code 5 is returned
+
 ## Implementation
 
 Exit codes are defined in `core/constants.py`:
@@ -98,6 +108,7 @@ EXIT_INVALID_ARGUMENTS = 2
 EXIT_FILE_ACCESS_ERROR = 3
 EXIT_CONFIGURATION_ERROR = 4
 EXIT_FINDINGS_ABOVE_THRESHOLD = 5
+EXIT_SCAN_INCOMPLETE = 6
 ```
 
 And used in `core/cli.py` via Typer:

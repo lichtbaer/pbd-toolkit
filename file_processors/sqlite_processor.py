@@ -53,6 +53,7 @@ class SqliteProcessor(BaseFileProcessor):
                             continue
                         # Ensure table name contains only safe characters (alphanumeric, underscore)
                         if not all(c.isalnum() or c == "_" for c in table_name):
+                            skip_counters.record_skip("sqlite_table_name_unsupported")
                             continue
 
                         # Get column names for this table
@@ -68,6 +69,9 @@ class SqliteProcessor(BaseFileProcessor):
                             if not col_name or not isinstance(col_name, str):
                                 continue
                             if not all(c.isalnum() or c == "_" for c in col_name):
+                                skip_counters.record_skip(
+                                    "sqlite_column_name_unsupported"
+                                )
                                 continue
                             col_type = col[2].upper() if col[2] else ""
                             # Include TEXT, VARCHAR, CHAR, BLOB columns and columns

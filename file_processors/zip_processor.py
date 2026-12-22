@@ -5,6 +5,7 @@ import os
 import zipfile
 from collections.abc import Iterator
 
+from core import skip_counters
 from file_processors.base_processor import BaseFileProcessor, decode_with_fallback
 
 _logger = logging.getLogger(__name__)
@@ -47,6 +48,11 @@ def _read_bounded(stream, limit: int) -> bytes | None:
     return b"".join(chunks)
 
 
+def _is_binary(content: bytes) -> bool:
+    """Return True for content that needs a reader of its own (PDF, Office, image, …)."""
+    return b"\0" in content or content.startswith(b"%PDF-")
+
+
 class ZipProcessor(BaseFileProcessor):
     """Processor for ZIP archive files.
 
@@ -84,7 +90,10 @@ class ZipProcessor(BaseFileProcessor):
                         continue
 
                     # Skip hidden files and system files
-                    if os.path.basename(filename).startswith("."):
+                    basename = os.path.basename(filename)
+                    if basename.startswith("."):
+                        if basename != ".DS_Store" and not basename.startswith("._"):
+                            skip_counters.record_skip("zip_entry_hidden")
                         continue
 
                     # Guard against ZIP bombs: check declared uncompressed size
@@ -102,6 +111,7 @@ class ZipProcessor(BaseFileProcessor):
                             file_path,
                             filename,
                         )
+                        skip_counters.record_skip("zip_entry_too_large")
                         continue
 
                     # Detect ZIP bombs via suspicious compression ratio.
@@ -115,6 +125,7 @@ class ZipProcessor(BaseFileProcessor):
                             file_path,
                             filename,
                         )
+                        skip_counters.record_skip("zip_entry_suspicious_ratio")
                         continue
 
                     # Cheap pre-check on the declared size; the authoritative
@@ -125,6 +136,7 @@ class ZipProcessor(BaseFileProcessor):
                             _MAX_UNCOMPRESSED_BYTES // (1024 * 1024),
                             file_path,
                         )
+                        skip_counters.record_skip("zip_size_limit_reached")
                         break
 
                     try:
@@ -144,6 +156,7 @@ class ZipProcessor(BaseFileProcessor):
                                         file_path,
                                         filename,
                                     )
+                                    skip_counters.record_skip("zip_entry_too_large")
                                     # Anything over budget counts against the
                                     # archive total so a series of liars cannot
                                     # keep the loop busy.
@@ -152,6 +165,9 @@ class ZipProcessor(BaseFileProcessor):
                                         break
                                     continue
                                 total_uncompressed += len(content)
+                                if _is_binary(content):
+                                    # Decoded below like text, which finds little.
+                                    skip_counters.record_skip("zip_entry_binary")
                                 try:
                                     text = decode_with_fallback(content)
                                 except UnicodeDecodeError:
@@ -160,6 +176,7 @@ class ZipProcessor(BaseFileProcessor):
                                         file_path,
                                         filename,
                                     )
+                                    skip_counters.record_skip("zip_entry_unreadable")
                                     continue
 
                                 # Yield text with filename context
@@ -172,9 +189,11 @@ class ZipProcessor(BaseFileProcessor):
                                     filename,
                                     exc,
                                 )
+                                skip_counters.record_skip("zip_entry_unreadable")
                                 continue
                     except zipfile.BadZipFile:
                         # Skip corrupted files in archive
+                        skip_counters.record_skip("zip_entry_unreadable")
                         continue
                     except RuntimeError:
                         # Password-protected file
@@ -183,6 +202,7 @@ class ZipProcessor(BaseFileProcessor):
                             file_path,
                             filename,
                         )
+                        skip_counters.record_skip("zip_entry_encrypted")
                         continue
                     except Exception as exc:
                         # Other errors, skip this file
@@ -192,6 +212,7 @@ class ZipProcessor(BaseFileProcessor):
                             filename,
                             exc,
                         )
+                        skip_counters.record_skip("zip_entry_unreadable")
                         continue
         except zipfile.BadZipFile:
             raise
