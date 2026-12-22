@@ -33,17 +33,22 @@ def client(tmp_path):
 def seeded_client(tmp_path):
     """Provide a TestClient with pre-seeded analytics data."""
     from pbd_toolkit.analytics.store import AnalyticsStore
+    from tests.test_analytics_queries import finding
 
     db_path = str(tmp_path / "test_api_seeded.db")
     store = AnalyticsStore(db_path=db_path)
 
     sid = store.create_session(scan_path="/data", config_summary={"engines": ["regex"]})
-    store.record_finding(sid, "/data/a.pdf", "REGEX_EMAIL", "regex", "MEDIUM", 0.9)
-    store.record_finding(sid, "/data/b.docx", "REGEX_IBAN", "regex", "HIGH", 0.95)
-    store.record_engine_stats(sid, "regex", matches_found=2, files_processed=5)
-    store.record_file_type_stats(sid, ".pdf", files_scanned=3, matches_found=1)
     store.complete_session(
-        sid, total_files=5, files_processed=5, total_matches=2, duration_sec=1.5
+        sid,
+        total_files=5,
+        files_processed=5,
+        duration_sec=1.5,
+        findings=[
+            finding("/data/a.pdf", "REGEX_EMAIL", "MEDIUM", 0.9),
+            finding("/data/b.docx", "REGEX_IBAN", "HIGH", 0.95),
+        ],
+        files_by_extension={".pdf": 3},
     )
     store.close()
 

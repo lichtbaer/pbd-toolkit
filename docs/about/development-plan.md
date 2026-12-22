@@ -161,7 +161,8 @@ CI audit passes with only the dated exception; five random seeds pass.
 ### Milestone 2: first release
 
 Status (2026-12-22): **2.1 is done.** The wheel installs only `pbd_toolkit` and contains the
-translations. The evaluation data stays in `eval/datasets/` and is not installed.
+translations. **2.4 is done**, see section 2 of the [Dashboard Plan](dashboard-plan.md).
+The evaluation data stays in `eval/datasets/` and is not installed.
 Paths in section 2 use the new layout. `python -m core.cli` is now `python -m pbd_toolkit`.
 
 | Order | Work | Size |

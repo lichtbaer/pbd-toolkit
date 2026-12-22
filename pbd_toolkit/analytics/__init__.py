@@ -10,7 +10,6 @@ Usage::
 
     store = AnalyticsStore()
     session_id = store.create_session(scan_path="/data", config_summary={...})
-    store.record_finding(session_id, match)
-    store.complete_session(session_id, statistics)
+    store.complete_session(session_id, total_files=10, findings=matches)
     store.close()
 """
