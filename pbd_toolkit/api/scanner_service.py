@@ -261,9 +261,8 @@ class ScannerService:
             # Delegate to the shared ScanRunner so the API and the CLI exercise
             # one orchestration path (issue #76). The API runs each scan inside
             # its own ThreadPoolExecutor, so the runner stays single-threaded
-            # (worker_count=1). The analytics store is shared and long-lived, so
-            # the API — not the runner — owns session completion/close.
-            run_result = ScanRunner().run(
+            # (worker_count=1). The runner stores the result in the shared store.
+            ScanRunner().run(
                 ScanRequest(
                     config=config_obj,
                     logger=scan_logger,
@@ -275,44 +274,15 @@ class ScannerService:
                     worker_count=1,
                     analytics_store=self._store,
                     analytics_session_id=session_id,
-                    finalize_analytics_session=False,
                     file_processor_registry=self._file_processor_registry,
                     engine_registry=self._engine_registry,
                 )
             )
 
-            statistics = run_result.statistics
-
-            # Complete session
-            self._store.complete_session(
-                session_id=session_id,
-                total_files=statistics.total_files_found,
-                files_processed=statistics.files_processed,
-                total_matches=statistics.matches_found,
-                total_errors=statistics.total_errors,
-                duration_sec=statistics.duration_seconds,
-            )
-
-            # Record per-engine stats
-            for engine_name, match_count in statistics.matches_by_engine.items():
-                self._store.record_engine_stats(
-                    session_id=session_id,
-                    engine=engine_name,
-                    matches_found=match_count,
-                )
-
-            # Record per-file-type stats
-            for ext, ext_count in statistics.extension_counts.items():
-                self._store.record_file_type_stats(
-                    session_id=session_id,
-                    extension=ext,
-                    files_scanned=ext_count,
-                )
-
         except Exception as exc:
             logger.error("Scan %s failed: %s", session_id[:8], exc, exc_info=True)
             try:
-                self._store.fail_session(session_id, str(exc))
+                self._store.record_exception(session_id, exc)
             except Exception as inner_exc:
                 logger.error(
                     "Failed to mark session %s as failed: %s",

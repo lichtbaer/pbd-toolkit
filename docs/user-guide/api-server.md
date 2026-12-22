@@ -71,6 +71,26 @@ The worker count defaults to 2 and is configurable with `--scan-workers` or
 the `PBD_SCAN_WORKERS` environment variable — raise it if you expect many
 concurrent scan requests, keeping in mind each scan is itself CPU/IO bound.
 
+## Analytics data
+
+`GET /api/v1/analytics/...` answers from the analytics database, which the API and
+`pbd-toolkit scan --analytics` fill.
+
+- **With `session_id`**, the numbers are those of one scan.
+- **Without it**, they cover the *latest completed scan of every scan path*. Repeated scans
+  do not add up. If scan paths overlap (`/data` and `/data/hr`), their common files count
+  for both.
+- **`/trends`** gives the number of known findings at the end of each day, week or month
+  (UTC) in which a scan was completed.
+- **`/density`** lists the directories with the most findings. `density_score` is the number
+  of findings per file with findings.
+
+Each scan in `GET /api/v1/scans` has a `status`: `running`, `completed`, `failed` (see
+`error`) or `interrupted`. A scan whose process was killed is shown as interrupted after
+five minutes. Only completed scans have findings. `coverage` says whether all content was
+read; it is `null` for scans stored by an older version. **Do not read "0 findings" as
+"clean" unless `coverage.complete` is true.**
+
 ## Options reference
 
 | Flag | Env var | Default | Purpose |

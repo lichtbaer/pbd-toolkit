@@ -104,6 +104,7 @@ def test_time_limit_is_an_error(make_config, scan_dir, monkeypatch):
 
 
 def test_analytics_session_stores_the_error_count(make_config, scan_dir, tmp_path):
+    from pbd_toolkit.analytics.queries import AnalyticsQueries
     from pbd_toolkit.analytics.store import AnalyticsStore
 
     def fail(text):
@@ -113,16 +114,17 @@ def test_analytics_session_stores_the_error_count(make_config, scan_dir, tmp_pat
     session = store.create_session(
         scan_path=str(scan_dir), config_summary={}, source="cli"
     )
-    seen = {}
-    complete = store.complete_session
-    store.complete_session = lambda *a, **k: (seen.update(k), complete(*a, **k))
     _run(
         _config(make_config, scan_dir),
         _spacy_engine(fail),
         analytics_store=store,
         analytics_session_id=session,
     )
-    assert seen["total_errors"] == 1
+    detail = AnalyticsQueries(store._db).get_session_detail(session)
+    store.close()
+    assert detail["total_errors"] == 1
+    errors = {s["engine"]: s["errors"] for s in detail["engine_stats"]}
+    assert errors["spacy-ner"] == 1
 
 
 def _scan(scan_dir, out, engine, *options):

@@ -854,7 +854,6 @@ def scan(
                 statistics_output=getattr(args, "statistics_output", None),
                 analytics_store=analytics_store,
                 analytics_session_id=analytics_session_id,
-                finalize_analytics_session=True,
                 fail_on_severity=getattr(args, "fail_on_severity", None),
                 fail_on_incomplete=bool(getattr(args, "fail_on_incomplete", False)),
             )
@@ -865,13 +864,19 @@ def scan(
         with contextlib.suppress(OSError):
             os.remove(output_file_path)
         if analytics_store is not None and analytics_session_id is not None:
-            analytics_store.fail_session(analytics_session_id, str(exc))
-            analytics_store.close()
+            analytics_store.record_exception(analytics_session_id, exc)
         logger.error("%s", exc)
         typer.echo(
             translate_func("{}. The scan was not started.").format(exc), err=True
         )
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR) from exc
+    except BaseException as exc:  # Also Ctrl+C
+        if analytics_store is not None and analytics_session_id is not None:
+            analytics_store.record_exception(analytics_session_id, exc)
+        raise
+    finally:
+        if analytics_store is not None:
+            analytics_store.close()
 
     # Bind result objects for the CLI-owned post-scan side effects below.
     context = run_result.context
@@ -1566,28 +1571,37 @@ def report(
         for s in sessions:
             started = (s.get("started_at") or "")[:16]
             scan_path = s.get("scan_path") or "?"
-            total_findings = s.get("total_findings") or 0
-            critical = s.get("critical_findings") or 0
-            high = s.get("high_findings") or 0
-            duration = s.get("duration_seconds")
+            severities = s["severity_counts"]
+            duration = s.get("duration_sec")
             dur_str = f"{duration:.1f}s" if duration is not None else "?"
-            typer.echo(
-                f"  {started}  {scan_path:<30}  "
-                f"{total_findings:>4} findings  "
-                f"({critical} CRITICAL, {high} HIGH)  {dur_str}"
+            line = translate_func("{} findings ({} CRITICAL, {} HIGH)").format(
+                f"{s['total_matches'] or 0:>4}",
+                severities.get("CRITICAL", 0),
+                severities.get("HIGH", 0),
             )
+            if s["status"] == "failed":
+                line = translate_func("failed: {}").format(s["error"] or "?")
+            elif s["status"] == "interrupted":
+                line = translate_func("interrupted, no result stored")
+            elif s["status"] == "running":
+                line = translate_func("still running")
+            elif s["coverage"] is None:
+                line += "  " + translate_func("[completeness unknown]")
+            elif not s["coverage"]["complete"]:
+                line += "  " + translate_func("[INCOMPLETE: not all content was read]")
+            typer.echo(f"  {started}  {scan_path:<30}  {line}  {dur_str}")
 
     if severity_overall:
         typer.echo()
         typer.echo(
-            "  " + translate_func("Overall severity distribution (all sessions):")
+            "  " + translate_func("Severity distribution (latest scan of each path):")
         )
         for row in severity_overall:
             typer.echo(f"    {row['severity']:<10} {row['count']:>6}")
 
     if top_types:
         typer.echo()
-        typer.echo("  " + translate_func("Top PII types (all sessions):"))
+        typer.echo("  " + translate_func("Top PII types (latest scan of each path):"))
         for row in top_types:
             typer.echo(f"    {row['pii_type']:<35} {row['count']:>6}")
 

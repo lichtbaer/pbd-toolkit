@@ -12,14 +12,12 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 from pbd_toolkit.core.private_files import create_private
 
 _DEFAULT_DB_PATH = ".pbd_analytics.db"
-
-# Current schema version – bump when adding migrations.
-_SCHEMA_VERSION = 1
 
 _SCHEMA_V1 = """
 -- Scan sessions
@@ -86,6 +84,30 @@ CREATE INDEX IF NOT EXISTS idx_sessions_started    ON scan_sessions(started_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_status     ON scan_sessions(status);
 """
 
+_SCHEMA_V2 = """
+-- JSON of ScanCoverage.summary(); NULL means unknown (scan stored by version 1)
+ALTER TABLE scan_sessions ADD COLUMN coverage TEXT;
+-- Why a scan failed
+ALTER TABLE scan_sessions ADD COLUMN error TEXT;
+-- Refreshed while the scan runs, to recognise scans that were killed
+ALTER TABLE scan_sessions ADD COLUMN heartbeat_at TEXT;
+"""
+
+# Position in the tuple + 1 = schema version. Append only; never change an entry.
+_MIGRATIONS = (_SCHEMA_V1, _SCHEMA_V2)
+
+
+def _split_statements(script: str) -> Iterator[str]:
+    """Split a script. ``executescript`` would commit the open transaction."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            yield statement
+            statement = ""
+    if statement.strip():
+        yield statement
+
 
 class AnalyticsDatabase:
     """Low-level SQLite connection manager for the analytics database.
@@ -133,14 +155,26 @@ class AnalyticsDatabase:
         if self._conn is None:
             return
 
-        cur = self._conn.execute("PRAGMA user_version;")
-        current_version = cur.fetchone()[0]
+        if self._schema_version() >= len(_MIGRATIONS):
+            return
 
-        if current_version < 1:
-            self._conn.executescript(_SCHEMA_V1)
-            self._conn.execute(f"PRAGMA user_version = {_SCHEMA_VERSION};")
+        # One transaction with a write lock: another process may open the same
+        # database, and a half-applied migration must not remain.
+        self._conn.execute("BEGIN IMMEDIATE;")
+        try:
+            for version in range(self._schema_version() + 1, len(_MIGRATIONS) + 1):
+                for statement in _split_statements(_MIGRATIONS[version - 1]):
+                    self._conn.execute(statement)
+                self._conn.execute(f"PRAGMA user_version = {version};")
+                self._logger.debug("AnalyticsDatabase: applied schema v%d", version)
             self._conn.commit()
-            self._logger.debug("AnalyticsDatabase: applied schema v%d", _SCHEMA_VERSION)
+        except Exception:
+            self._conn.rollback()
+            raise
+
+    def _schema_version(self) -> int:
+        assert self._conn is not None
+        return self._conn.execute("PRAGMA user_version;").fetchone()[0]
 
     def close(self) -> None:
         """Close the database connection."""

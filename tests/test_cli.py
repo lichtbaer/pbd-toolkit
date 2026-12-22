@@ -380,31 +380,28 @@ class TestCliReport:
 
     def test_report_human_output_with_seeded_db(self, temp_dir):
         from pbd_toolkit.analytics.store import AnalyticsStore
+        from tests.test_analytics_queries import finding
 
         db_path = os.path.join(temp_dir, "analytics.db")
         store = AnalyticsStore(db_path=db_path)
         sid = store.create_session(scan_path=temp_dir)
         store.complete_session(
-            session_id=sid,
+            sid,
             total_files=5,
             files_processed=5,
-            total_matches=2,
-            total_errors=0,
             duration_sec=1.2,
-        )
-        store.record_finding(
-            session_id=sid,
-            file_path=os.path.join(temp_dir, "f.txt"),
-            pii_type="REGEX_EMAIL",
-            engine="regex",
-            severity="MEDIUM",
-            confidence=0.9,
+            findings=[
+                finding(os.path.join(temp_dir, "f.txt"), "REGEX_EMAIL"),
+                finding(os.path.join(temp_dir, "f.txt"), "REGEX_IBAN", "HIGH"),
+            ],
         )
         store.close()
 
         result = runner.invoke(app, ["report", "--db", db_path], catch_exceptions=False)
         assert result.exit_code == 0
         assert "analytics report" in result.output.lower()
+        assert "2 findings (0 CRITICAL, 1 HIGH)" in result.output
+        assert "1.2s" in result.output
 
     def test_report_json_output_with_seeded_db(self, temp_dir):
         from pbd_toolkit.analytics.store import AnalyticsStore

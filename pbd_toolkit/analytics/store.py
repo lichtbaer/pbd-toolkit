@@ -9,21 +9,26 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import threading
 import uuid
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol
 
 from pbd_toolkit.analytics.database import AnalyticsDatabase
+from pbd_toolkit.core.exceptions import ModelError
 from pbd_toolkit.core.privacy_dimensions import get_dimension
+from pbd_toolkit.core.statistics import EngineUsage
+
+# How often a running scan shows that it is alive. AnalyticsQueries treats a scan
+# as interrupted after several missed signals.
+_HEARTBEAT_SECONDS = 30.0
 
 
-@runtime_checkable
 class PiiMatchLike(Protocol):
-    """Protocol for PII match objects accepted by the analytics store.
-
-    Avoids importing ``matches.PiiMatch`` directly (which would
-    create a circular dependency) while providing type safety.
-    """
+    """What the store needs from a finding (see ``pbd_toolkit.core.matches.PiiMatch``)."""
 
     file: str
     type: str
@@ -32,18 +37,22 @@ class PiiMatchLike(Protocol):
     ner_score: float | None
 
 
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
 class AnalyticsStore:
     """Persistent store for scan sessions and their findings.
 
-    Thread-safe – uses the underlying ``AnalyticsDatabase`` lock for all
-    write operations.
+    The result of a scan is written in one transaction when the scan ends, so the
+    database never contains part of a result. Thread-safe. Database problems are
+    logged and never stop a scan.
 
     Usage::
 
         store = AnalyticsStore(db_path=".pbd_analytics.db")
         sid = store.create_session("/data", {"engines": ["regex"]})
-        store.record_finding(sid, pii_match)
-        store.complete_session(sid, statistics)
+        store.complete_session(sid, total_files=10, findings=matches)
         store.close()
     """
 
@@ -54,6 +63,10 @@ class AnalyticsStore:
     ) -> None:
         self._db = AnalyticsDatabase(db_path=db_path, logger=logger)
         self._logger = logger or logging.getLogger(__name__)
+        self._running: set[str] = set()
+        self._running_lock = threading.Lock()
+        self._closing = threading.Event()
+        self._heartbeat: threading.Thread | None = None
 
     # ------------------------------------------------------------------
     # Session lifecycle
@@ -68,7 +81,8 @@ class AnalyticsStore:
         """Create a new scan session and return its ID.
 
         Args:
-            scan_path: Root path being scanned.
+            scan_path: Root path being scanned. Stored as an absolute path, because
+                scans of the same path are treated as repetitions of one scan.
             config_summary: Optional dict describing the scan configuration
                 (engines, profile, options).  Serialised as JSON.
             source: Origin of the scan – ``"cli"`` or ``"api"``.
@@ -77,7 +91,7 @@ class AnalyticsStore:
             UUID string identifying the session.
         """
         session_id = uuid.uuid4().hex
-        now = datetime.now(UTC).isoformat()
+        now = _now()
         config_json = (
             json.dumps(config_summary, default=str) if config_summary else None
         )
@@ -87,202 +101,201 @@ class AnalyticsStore:
             return session_id
 
         try:
-            with self._db.lock:
+            with self._db.lock, conn:
                 conn.execute(
                     """INSERT INTO scan_sessions
-                       (id, started_at, status, scan_path, config_summary, source)
-                       VALUES (?, ?, 'running', ?, ?, ?)""",
-                    (session_id, now, scan_path, config_json, source),
+                       (id, started_at, heartbeat_at, status, scan_path,
+                        config_summary, source)
+                       VALUES (?, ?, ?, 'running', ?, ?, ?)""",
+                    (
+                        session_id,
+                        now,
+                        now,
+                        os.path.abspath(scan_path),
+                        config_json,
+                        source,
+                    ),
                 )
-                conn.commit()
         except Exception as exc:
             self._logger.warning("AnalyticsStore: create_session failed: %s", exc)
+            return session_id
 
+        self._start_heartbeat(session_id)
         return session_id
 
     def complete_session(
         self,
         session_id: str,
+        *,
         total_files: int = 0,
         files_processed: int = 0,
-        total_matches: int = 0,
         total_errors: int = 0,
         duration_sec: float = 0.0,
+        findings: Iterable[PiiMatchLike] = (),
+        files_by_extension: Mapping[str, int] | None = None,
+        engine_usage: Mapping[str, EngineUsage] | None = None,
+        coverage: Mapping[str, Any] | None = None,
     ) -> None:
-        """Mark a session as completed and record final statistics."""
+        """Store the result of a scan and mark its session as completed.
+
+        Args:
+            session_id: Session returned by :meth:`create_session`.
+            total_files: Number of files found.
+            files_processed: Number of files analysed.
+            total_errors: Number of errors.
+            duration_sec: Duration of the scan.
+            findings: All findings of the scan; their text is not stored.
+            files_by_extension: Number of files found per file extension.
+            engine_usage: Time and errors of every engine that ran.
+            coverage: Result of ``ScanCoverage.summary()``.
+        """
+        self._stop_heartbeat(session_id)
         conn = self._db.connection
         if conn is None:
             return
 
-        now = datetime.now(UTC).isoformat()
+        findings = list(findings)
+        by_engine = Counter(f.engine or "unknown" for f in findings)
+        by_extension = Counter(os.path.splitext(f.file)[1].lower() for f in findings)
+        usage = engine_usage or {}
+        files = files_by_extension or {}
+
         try:
-            with self._db.lock:
-                conn.execute(
+            with self._db.lock, conn:
+                cur = conn.execute(
                     """UPDATE scan_sessions
                        SET finished_at = ?, status = 'completed',
                            total_files = ?, files_processed = ?,
                            total_matches = ?, total_errors = ?,
-                           duration_sec = ?
+                           duration_sec = ?, coverage = ?
                        WHERE id = ?""",
                     (
-                        now,
+                        _now(),
                         total_files,
                         files_processed,
-                        total_matches,
+                        len(findings),
                         total_errors,
                         duration_sec,
+                        json.dumps(coverage) if coverage is not None else None,
                         session_id,
                     ),
                 )
-                conn.commit()
-        except Exception as exc:
-            self._logger.warning("AnalyticsStore: complete_session failed: %s", exc)
-
-    def fail_session(self, session_id: str, error_msg: str | None = None) -> None:
-        """Mark a session as failed."""
-        conn = self._db.connection
-        if conn is None:
-            return
-
-        now = datetime.now(UTC).isoformat()
-        try:
-            with self._db.lock:
-                conn.execute(
-                    """UPDATE scan_sessions
-                       SET finished_at = ?, status = 'failed'
-                       WHERE id = ?""",
-                    (now, session_id),
-                )
-                conn.commit()
-        except Exception as exc:
-            self._logger.warning("AnalyticsStore: fail_session failed: %s", exc)
-
-    # ------------------------------------------------------------------
-    # Finding recording
-    # ------------------------------------------------------------------
-
-    def record_finding(
-        self,
-        session_id: str,
-        file_path: str,
-        pii_type: str,
-        engine: str,
-        severity: str | None = None,
-        confidence: float | None = None,
-    ) -> None:
-        """Record a single PII finding (metadata only, no PII text).
-
-        Args:
-            session_id: Session this finding belongs to.
-            file_path: Path of the file where PII was detected.
-            pii_type: Detection type label (e.g. ``"REGEX_EMAIL"``).
-            engine: Name of the engine that detected it.
-            severity: Severity classification (``LOW`` / ``MEDIUM`` / ``HIGH`` / ``CRITICAL``).
-            confidence: Confidence score (0.0 – 1.0), if available.
-        """
-        conn = self._db.connection
-        if conn is None:
-            return
-
-        dimension = get_dimension(pii_type)
-
-        try:
-            with self._db.lock:
-                conn.execute(
+                if cur.rowcount == 0:
+                    return  # Deleted while the scan was running.
+                conn.executemany(
                     """INSERT INTO findings
                        (session_id, file_path, pii_type, engine, severity, confidence, dimension)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (
-                        session_id,
-                        file_path,
-                        pii_type,
-                        engine,
-                        severity,
-                        confidence,
-                        dimension,
+                        (
+                            session_id,
+                            os.path.abspath(f.file),
+                            f.type,
+                            f.engine or "unknown",
+                            f.severity,
+                            f.ner_score,
+                            get_dimension(f.type),
+                        )
+                        for f in findings
                     ),
                 )
-                conn.commit()
-        except Exception as exc:
-            self._logger.warning("AnalyticsStore: record_finding failed: %s", exc)
-
-    def record_finding_from_match(self, session_id: str, match: PiiMatchLike) -> None:
-        """Convenience wrapper that accepts a ``PiiMatch``-like object.
-
-        Uses the ``PiiMatchLike`` protocol to provide type safety while
-        avoiding direct imports of ``matches.PiiMatch`` (circular dependency).
-        """
-        self.record_finding(
-            session_id=session_id,
-            file_path=match.file,
-            pii_type=match.type,
-            engine=match.engine or "unknown",
-            severity=match.severity,
-            confidence=match.ner_score,
-        )
-
-    # ------------------------------------------------------------------
-    # Engine / file-type statistics
-    # ------------------------------------------------------------------
-
-    def record_engine_stats(
-        self,
-        session_id: str,
-        engine: str,
-        matches_found: int = 0,
-        files_processed: int = 0,
-        processing_time: float | None = None,
-        errors: int = 0,
-    ) -> None:
-        """Record per-engine statistics for a session."""
-        conn = self._db.connection
-        if conn is None:
-            return
-
-        try:
-            with self._db.lock:
-                conn.execute(
-                    """INSERT OR REPLACE INTO engine_stats
-                       (session_id, engine, matches_found, files_processed, processing_time, errors)
-                       VALUES (?, ?, ?, ?, ?, ?)""",
+                conn.executemany(
+                    """INSERT INTO engine_stats
+                       (session_id, engine, matches_found, processing_time, errors)
+                       VALUES (?, ?, ?, ?, ?)""",
                     (
-                        session_id,
-                        engine,
-                        matches_found,
-                        files_processed,
-                        processing_time,
-                        errors,
+                        (
+                            session_id,
+                            engine,
+                            by_engine[engine],
+                            usage[engine].seconds if engine in usage else None,
+                            usage[engine].errors if engine in usage else 0,
+                        )
+                        for engine in sorted(by_engine.keys() | usage.keys())
                     ),
                 )
-                conn.commit()
-        except Exception as exc:
-            self._logger.warning("AnalyticsStore: record_engine_stats failed: %s", exc)
-
-    def record_file_type_stats(
-        self,
-        session_id: str,
-        extension: str,
-        files_scanned: int = 0,
-        matches_found: int = 0,
-    ) -> None:
-        """Record per-file-type statistics for a session."""
-        conn = self._db.connection
-        if conn is None:
-            return
-
-        try:
-            with self._db.lock:
-                conn.execute(
-                    """INSERT OR REPLACE INTO file_type_stats
+                conn.executemany(
+                    """INSERT INTO file_type_stats
                        (session_id, extension, files_scanned, matches_found)
                        VALUES (?, ?, ?, ?)""",
-                    (session_id, extension, files_scanned, matches_found),
+                    (
+                        (session_id, ext, files.get(ext, 0), by_extension[ext])
+                        for ext in sorted(by_extension.keys() | files.keys())
+                    ),
                 )
-                conn.commit()
         except Exception as exc:
-            self._logger.warning(
-                "AnalyticsStore: record_file_type_stats failed: %s", exc
+            self._logger.warning("AnalyticsStore: complete_session failed: %s", exc)
+
+    def fail_session(
+        self, session_id: str, reason: str | None = None, status: str = "failed"
+    ) -> None:
+        """Mark a running session as failed. A stored result is not changed."""
+        self._stop_heartbeat(session_id)
+        conn = self._db.connection
+        if conn is None:
+            return
+
+        try:
+            with self._db.lock, conn:
+                conn.execute(
+                    """UPDATE scan_sessions
+                       SET finished_at = ?, status = ?, error = ?
+                       WHERE id = ? AND status = 'running'""",
+                    (_now(), status, reason, session_id),
+                )
+        except Exception as exc:
+            self._logger.warning("AnalyticsStore: fail_session failed: %s", exc)
+
+    def record_exception(self, session_id: str, exc: BaseException) -> None:
+        """Mark a running session as failed, or as interrupted, because of *exc*.
+
+        API clients can read the reason. The message of an unexpected exception may
+        contain internal details, so only its type is stored.
+        """
+        if isinstance(exc, KeyboardInterrupt):
+            self.fail_session(session_id, "Stopped by the user", status="interrupted")
+        elif isinstance(exc, ModelError):
+            self.fail_session(session_id, str(exc))
+        else:
+            self.fail_session(
+                session_id, f"Unexpected error ({type(exc).__name__}), see the log"
             )
+
+    # ------------------------------------------------------------------
+    # Heartbeat
+    # ------------------------------------------------------------------
+
+    def _start_heartbeat(self, session_id: str) -> None:
+        with self._running_lock:
+            self._running.add(session_id)
+            if self._heartbeat is None:
+                self._heartbeat = threading.Thread(
+                    target=self._send_heartbeats,
+                    name="analytics-heartbeat",
+                    daemon=True,
+                )
+                self._heartbeat.start()
+
+    def _stop_heartbeat(self, session_id: str) -> None:
+        with self._running_lock:
+            self._running.discard(session_id)
+
+    def _send_heartbeats(self) -> None:
+        """Refresh ``heartbeat_at`` of all running sessions until the store closes."""
+        while not self._closing.wait(_HEARTBEAT_SECONDS):
+            with self._running_lock:
+                running = [(_now(), session_id) for session_id in self._running]
+            conn = self._db.connection
+            if not running or conn is None:
+                continue
+            try:
+                with self._db.lock, conn:
+                    conn.executemany(
+                        "UPDATE scan_sessions SET heartbeat_at = ? WHERE id = ?",
+                        running,
+                    )
+            except Exception as exc:
+                self._logger.debug("AnalyticsStore: heartbeat failed: %s", exc)
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -290,6 +303,9 @@ class AnalyticsStore:
 
     def close(self) -> None:
         """Close the underlying database connection."""
+        self._closing.set()
+        if self._heartbeat is not None:
+            self._heartbeat.join(timeout=5)
         self._db.close()
 
     @property

@@ -76,6 +76,7 @@ def test_run_scan_invalid_path_marks_session_failed(tmp_path):
 
     assert session is not None
     assert session["status"] == "failed"
+    assert session["error"] == f"Path is not a directory: {missing}"
 
 
 def test_statistics_maps_scan_result_fields():
@@ -110,8 +111,6 @@ def test_run_scan_applies_profile_values(tmp_path, monkeypatch):
     runner must carry it.  Explicit request values (deduplicate=True) must survive
     the merge.
     """
-    from types import SimpleNamespace
-
     from pbd_toolkit.core.scan_runner import ScanRunner
 
     scan_dir = tmp_path / "data"
@@ -122,27 +121,16 @@ def test_run_scan_applies_profile_values(tmp_path, monkeypatch):
 
     def fake_run(self, request):
         captured["request"] = request
-        stats = SimpleNamespace(
-            total_files_found=0,
-            files_processed=0,
-            matches_found=0,
-            total_errors=0,
-            duration_seconds=0.0,
-            matches_by_engine={},
-            extension_counts={},
-        )
-        return SimpleNamespace(statistics=stats)
 
     monkeypatch.setattr(ScanRunner, "run", fake_run)
 
     store = AnalyticsStore(db_path=str(tmp_path / "analytics.db"))
     service = ScannerService(store, allowed_scan_roots=[str(scan_dir)])
     try:
-        session_id = service.start_scan(
+        service.start_scan(
             str(scan_dir), engines=["regex"], profile="ci", deduplicate=True
         )
         service.shutdown()
-        session = AnalyticsQueries(store._db).get_session_detail(session_id)
     finally:
         store.close()
 
@@ -150,7 +138,6 @@ def test_run_scan_applies_profile_values(tmp_path, monkeypatch):
     assert request.fail_on_severity == "HIGH"
     assert request.config.fail_on_severity == "HIGH"
     assert request.enable_deduplication is True
-    assert session is not None and session["status"] == "completed"
 
 
 def test_start_scan_uses_the_resolved_path(tmp_path):

@@ -1,4 +1,8 @@
-"""Analytics query endpoints for dashboard consumption."""
+"""Analytics query endpoints for dashboard consumption.
+
+Without a ``session_id``, findings are those of the latest completed scan of every
+scan path.
+"""
 
 from __future__ import annotations
 
@@ -23,7 +27,7 @@ router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
 
 @router.get("/dashboard", response_model=DashboardSummary)
 def dashboard_summary(request: Request) -> DashboardSummary:
-    """Aggregated dashboard summary across all sessions."""
+    """Aggregated summary of the latest scan of every scan path."""
     queries = request.app.state.analytics_queries
     data = queries.get_dashboard_summary()
     return DashboardSummary(**data)
@@ -35,7 +39,7 @@ def trends(
     days: int = Query(30, ge=1, le=365),
     group_by: Literal["day", "week", "month"] = Query("day"),
 ) -> list[dict[str, Any]]:
-    """Findings trend over time."""
+    """Known findings at the end of each period with a completed scan."""
     queries = request.app.state.analytics_queries
     return queries.get_trend_over_time(days=days, group_by=group_by)
 
@@ -113,10 +117,9 @@ def pii_density(
     session_id: str | None = Query(None),
     top_n: int = Query(20, ge=1, le=100),
 ) -> list[dict[str, Any]]:
-    """PII density score per directory (findings / files_scanned).
+    """Directories with the most findings.
 
-    Higher scores indicate directories with a higher concentration of PII,
-    useful for prioritising remediation efforts.
+    ``density_score`` is the number of findings per file with findings.
     """
     _validate_optional_session_id(session_id)
     queries = request.app.state.analytics_queries

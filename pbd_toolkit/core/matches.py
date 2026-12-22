@@ -42,7 +42,7 @@ from pbd_toolkit.core.severity import classify as _classify_severity
 if TYPE_CHECKING:
     import _csv
 
-    from pbd_toolkit.core.protocols import AnalyticsStoreProtocol, OutputWriterProtocol
+    from pbd_toolkit.core.protocols import OutputWriterProtocol
 
 # FIFO cap prevents unbounded memory growth during large directory scans.
 # At ~400 bytes per key tuple, 500 k entries ≈ 200 MB worst-case overhead.
@@ -191,11 +191,6 @@ class PiiMatchContainer:
     _output_writer: OutputWriterProtocol | None = field(
         default=None, init=False, repr=False
     )
-    # Optional analytics store (implements AnalyticsStoreProtocol).
-    _analytics_store: AnalyticsStoreProtocol | None = field(
-        default=None, init=False, repr=False
-    )
-    _analytics_session_id: str | None = field(default=None, init=False, repr=False)
     # Internal lock for thread-safe match aggregation / streaming writes
     _lock: threading.Lock = field(
         default_factory=threading.Lock, init=False, repr=False
@@ -239,17 +234,6 @@ class PiiMatchContainer:
         """
         with self._lock:
             self._output_format = output_format
-
-    def set_analytics_store(
-        self, store: AnalyticsStoreProtocol | None, session_id: str | None = None
-    ) -> None:
-        """Set an analytics store for persisting findings.
-
-        The store must implement :class:`~pbd_toolkit.core.protocols.AnalyticsStoreProtocol`.
-        """
-        with self._lock:
-            self._analytics_store = store
-            self._analytics_session_id = session_id
 
     def set_output_writer(self, output_writer: OutputWriterProtocol | None) -> None:
         """Set an output writer for streaming formats.
@@ -381,13 +365,7 @@ class PiiMatchContainer:
         """Internal entry point for all match additions; enforces all filtering rules.
 
         Caller does NOT need to hold ``_lock`` – this method acquires it internally.
-        The analytics store write is intentionally done *outside* the lock to avoid
-        blocking other threads while waiting on I/O.
         """
-        pm: PiiMatch | None = None
-        analytics_store = None
-        analytics_session_id = None
-
         with self._lock:
             whitelisted: bool = False
 
@@ -502,23 +480,6 @@ class PiiMatchContainer:
                     write_match = getattr(self._output_writer, "write_match", None)
                     if callable(write_match):
                         write_match(pm)
-
-            # Capture analytics references while holding lock
-            analytics_store = self._analytics_store
-            analytics_session_id = self._analytics_session_id
-
-        # Persist finding to analytics database outside the lock (if configured).
-        if pm is not None and analytics_store is not None and analytics_session_id:
-            try:
-                record = getattr(analytics_store, "record_finding_from_match", None)
-                if callable(record):
-                    record(analytics_session_id, pm)
-            except Exception:
-                import logging
-
-                logging.getLogger("pbd-toolkit").debug(
-                    "Analytics recording failed", exc_info=True
-                )
 
     def add_matches_regex(self, matches: re.Match | None, path: str) -> None:
         """Add a match from the combined regex engine.

@@ -6,6 +6,8 @@ import pytest
 
 from pbd_toolkit.analytics.database import AnalyticsDatabase
 from pbd_toolkit.analytics.store import AnalyticsStore
+from pbd_toolkit.core.statistics import EngineUsage
+from tests.test_analytics_queries import finding
 
 
 @pytest.fixture
@@ -35,7 +37,7 @@ class TestAnalyticsDatabase:
         assert db.is_available
         cur = db.connection.execute("PRAGMA user_version;")
         version = cur.fetchone()[0]
-        assert version == 1
+        assert version == 2
         db.close()
 
     def test_tables_created(self, tmp_db):
@@ -76,9 +78,9 @@ class TestAnalyticsStore:
             session_id=sid,
             total_files=100,
             files_processed=95,
-            total_matches=42,
             total_errors=5,
             duration_sec=12.5,
+            findings=[finding("/data/a.txt", "REGEX_EMAIL")] * 42,
         )
         # Verify via raw query
         conn = store._db.connection
@@ -93,62 +95,50 @@ class TestAnalyticsStore:
         sid = store.create_session(scan_path="/data")
         store.fail_session(sid, "something broke")
         conn = store._db.connection
-        cur = conn.execute("SELECT status FROM scan_sessions WHERE id = ?", (sid,))
-        assert cur.fetchone()["status"] == "failed"
-
-    def test_record_finding(self, store):
-        sid = store.create_session(scan_path="/data")
-        store.record_finding(
-            session_id=sid,
-            file_path="/data/file.pdf",
-            pii_type="REGEX_EMAIL",
-            engine="regex",
-            severity="MEDIUM",
-            confidence=0.95,
-        )
-        conn = store._db.connection
-        cur = conn.execute("SELECT * FROM findings WHERE session_id = ?", (sid,))
-        row = cur.fetchone()
-        assert row["pii_type"] == "REGEX_EMAIL"
-        assert row["engine"] == "regex"
-        assert row["dimension"] == "contact_information"
-
-    def test_record_finding_from_match(self, store):
-        """Test duck-typed match recording."""
-
-        class FakeMatch:
-            file = "/data/test.txt"
-            type = "REGEX_IBAN"
-            engine = "regex"
-            severity = "HIGH"
-            ner_score = None
-
-        sid = store.create_session(scan_path="/data")
-        store.record_finding_from_match(sid, FakeMatch())
-        conn = store._db.connection
         cur = conn.execute(
-            "SELECT pii_type, dimension FROM findings WHERE session_id = ?", (sid,)
+            "SELECT status, error FROM scan_sessions WHERE id = ?", (sid,)
         )
-        row = cur.fetchone()
-        assert row["pii_type"] == "REGEX_IBAN"
-        assert row["dimension"] == "financial"
+        assert tuple(cur.fetchone()) == ("failed", "something broke")
 
-    def test_record_engine_stats(self, store):
+    def test_findings_are_stored_without_their_text(self, store):
         sid = store.create_session(scan_path="/data")
-        store.record_engine_stats(sid, "regex", matches_found=10, files_processed=50)
-        conn = store._db.connection
-        cur = conn.execute("SELECT * FROM engine_stats WHERE session_id = ?", (sid,))
-        row = cur.fetchone()
-        assert row["matches_found"] == 10
+        store.complete_session(
+            sid,
+            findings=[
+                finding("/data/file.pdf", "REGEX_EMAIL"),
+                finding("/data/file.pdf", "REGEX_IBAN"),
+            ],
+        )
+        rows = store._db.connection.execute("SELECT * FROM findings").fetchall()
+        assert [(r["pii_type"], r["dimension"]) for r in rows] == [
+            ("REGEX_EMAIL", "contact_information"),
+            ("REGEX_IBAN", "financial"),
+        ]
+        assert not any("secret" in map(str, tuple(row)) for row in rows)
 
-    def test_record_file_type_stats(self, store):
+    def test_engine_and_file_type_stats(self, store):
         sid = store.create_session(scan_path="/data")
-        store.record_file_type_stats(sid, ".pdf", files_scanned=20, matches_found=5)
+        store.complete_session(
+            sid,
+            findings=[finding("/data/A.PDF", "REGEX_EMAIL")] * 3,
+            files_by_extension={".pdf": 20, ".txt": 1},
+            engine_usage={
+                "regex": EngineUsage(seconds=1.5),
+                "gliner": EngineUsage(seconds=2.0, errors=4),
+            },
+        )
         conn = store._db.connection
-        cur = conn.execute("SELECT * FROM file_type_stats WHERE session_id = ?", (sid,))
-        row = cur.fetchone()
-        assert row["extension"] == ".pdf"
-        assert row["matches_found"] == 5
+        engines = conn.execute(
+            "SELECT engine, matches_found, processing_time, errors FROM engine_stats"
+        )
+        assert [tuple(r) for r in engines] == [
+            ("gliner", 0, 2.0, 4),
+            ("regex", 3, 1.5, 0),
+        ]
+        types = conn.execute(
+            "SELECT extension, files_scanned, matches_found FROM file_type_stats"
+        )
+        assert [tuple(r) for r in types] == [(".pdf", 20, 3), (".txt", 1, 0)]
 
     def test_is_available(self, store):
         assert store.is_available

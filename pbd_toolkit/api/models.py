@@ -91,6 +91,10 @@ class ScanStatusResponse(BaseModel):
     duration_sec: float | None = None
     started_at: str | None = None
     finished_at: str | None = None
+    # What was and was not read; null for scans stored by an older version.
+    coverage: dict[str, Any] | None = None
+    # Why the scan failed.
+    error: str | None = None
 
 
 # ------------------------------------------------------------------
@@ -151,8 +155,7 @@ class EnginePerformance(BaseModel):
 
     engine: str
     total_matches: int = 0
-    total_files: int = 0
-    avg_processing_time: float | None = None
+    processing_time: float | None = None
     total_errors: int = 0
 
 
@@ -161,6 +164,7 @@ class DashboardSummary(BaseModel):
 
     total_sessions: int = 0
     completed_sessions: int = 0
+    targets: int = 0
     total_findings: int = 0
     unique_files_with_findings: int = 0
     recent_sessions: list[dict[str, Any]] = Field(default_factory=list)
