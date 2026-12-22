@@ -42,7 +42,7 @@ This roadmap reflects the current direction of this fork. Items are grouped by t
 - Expanded file format coverage and improved robustness/security hardening
 - GitHub Actions CI (tests + lint + security checks, blocking)
 - `--version` / `-V` CLI support
-- Packaging/docs consistency: Python 3.10+ baseline (code/packaging/docs aligned)
+- Packaging/docs consistency: Python 3.11+ baseline (code/packaging/docs aligned)
 - Performance hardening:
   - Bounded pending futures during scanning (avoid unbounded memory growth on large trees)
   - Per-engine concurrency limits (avoid overwhelming local LLM servers)

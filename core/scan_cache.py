@@ -31,7 +31,7 @@ import logging
 import os
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 _DEFAULT_CACHE_FILENAME = ".pbd_scan_cache.db"
@@ -176,7 +176,7 @@ class ScanCache:
         if digest is None:
             return
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         try:
             with self._lock:
                 self._conn.execute(

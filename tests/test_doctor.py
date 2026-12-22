@@ -245,14 +245,14 @@ class TestRunDoctorConfigValidation:
         self, cfg, monkeypatch, no_optional_deps, no_network
     ):
         VersionInfo = namedtuple("VersionInfo", "major minor micro")
-        monkeypatch.setattr(sys, "version_info", VersionInfo(3, 9, 7))
+        monkeypatch.setattr(sys, "version_info", VersionInfo(3, 10, 18))
 
         report = run_doctor()
 
-        assert "Python 3.9.7 is too old. Python 3.10+ is required." in _msgs(
+        assert "Python 3.10.18 is too old. Python 3.11+ is required." in _msgs(
             report, "error"
         )
-        assert report.details["python_version"] == "3.9.7"
+        assert report.details["python_version"] == "3.10.18"
         assert report.ok is False
 
     def test_multimodal_hint_always_present(self, cfg, no_optional_deps, no_network):
