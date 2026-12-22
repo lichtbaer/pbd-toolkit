@@ -176,6 +176,10 @@ This moves the package layout ahead of the option-schema refactoring, which reve
 Quality Plan. The cost is touching some imports twice; the benefit is a stable install
 name from the first release.
 
+**2.2 is done** (2026-12-22): `pyproject.toml` is the only source of the version, a tag `vX.Y.Z`
+creates a draft release (see [Contributing](contributing.md#releasing)), and CI tests the
+installed wheel. Publishing to PyPI is not decided.
+
 **Done when:** `pip install <wheel>` in a clean environment gives a working German CLI
 and exactly one top-level package.
 

@@ -181,7 +181,7 @@ class HealthResponse(BaseModel):
     """Health check response."""
 
     status: str = "ok"
-    version: str = "1.0.0"
+    version: str
 
 
 class EngineInfo(BaseModel):

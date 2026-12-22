@@ -135,6 +135,27 @@ If adding new features:
 3. Add examples if applicable
 4. Update `README.md` if needed
 
+5. Add a line to `CHANGELOG.md` under "Unreleased" if users will notice the change
+
+## Releasing
+
+The version is defined only in `pyproject.toml`. Versions follow
+[Semantic Versioning](https://semver.org/).
+
+1. In a pull request: set `version` in `pyproject.toml`, run `uv lock`, and rename
+   "Unreleased" in `CHANGELOG.md` to `[X.Y.Z] - YYYY-MM-DD`.
+2. After the merge, tag that commit on `main` and push the tag:
+
+   ```bash
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
+
+3. The `Release` workflow checks the tag, the changelog and all CI jobs. It then creates a
+   **draft** release with the tested wheel and source distribution.
+4. Read the draft on GitHub and publish it. Nothing is uploaded to PyPI.
+
+If the workflow fails, nothing was released. Delete the tag, fix the problem and tag again.
+
 ## Code Review
 
 All contributions will be reviewed. Please:
