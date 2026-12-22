@@ -72,6 +72,23 @@ def test_multimodal_does_not_redirect_ollama_text(make_config):
     assert engine.api_key is None
 
 
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({**OLLAMA, "pydantic_ai_base_url": "http://gpu:11434"}, "http://gpu:11434"),
+        # The engine appends "/v1", so a given suffix must not be doubled.
+        (
+            {**OLLAMA, "pydantic_ai_base_url": "http://gpu:11434/v1/"},
+            "http://gpu:11434",
+        ),
+        (OLLAMA, "http://localhost:11434"),
+        ({"use_ollama": True, "ollama_base_url": "http://x:1"}, "http://x:1"),
+    ],
+)
+def test_ollama_provider_honours_the_base_url(make_config, options, expected):
+    assert text_base_url(make_config(**options)) == expected
+
+
 def test_multimodal_does_not_redirect_openai_compatible_text(make_config):
     engine = PydanticAIEngine(
         make_config(

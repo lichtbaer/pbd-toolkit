@@ -8,6 +8,7 @@ from core.config import Config
 from core.engines import EngineRegistry
 from core.engines.gliner_engine import GLiNEREngine
 from core.engines.regex_engine import RegexEngine
+from core.exceptions import EngineError
 
 
 class TestEngineRegistry:
@@ -402,10 +403,8 @@ class TestGLiNEREngine:
         mock_config.ner_model.predict_entities.side_effect = Exception("Model error")
 
         engine = GLiNEREngine(mock_config)
-        results = engine.detect("test")
-
-        assert len(results) == 0
-        mock_config.logger.warning.assert_called()
+        with pytest.raises(EngineError, match="Model error"):
+            engine.detect("test")
 
 
 class TestSpacyNEREngine:

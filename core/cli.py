@@ -1,6 +1,7 @@
 """CLI interface using Typer for modern command-line argument parsing."""
 
 import argparse
+import contextlib
 import os
 import re
 from pathlib import Path
@@ -819,36 +820,51 @@ def scan(
 
     # --- Delegate the scan pipeline to the shared ScanRunner -------------------
     from core import scan_reporting
+    from core.exceptions import ModelError
     from core.scan_runner import ScanRequest, ScanRunner
 
-    run_result = ScanRunner().run(
-        ScanRequest(
-            config=config_obj,
-            logger=logger,
-            translate_func=translate_func,
-            output_writer=output_writer,
-            output_format=output_format,
-            output_file_path=output_file_path,
-            output_dir=output_dir,
-            outslug=outslug,
-            csv_writer=csv_writer,
-            csv_file_handle=csv_file_handle,
-            enable_deduplication=_dedup_enabled,
-            enable_confidence_fusion=_fusion_enabled,
-            validate_structured_findings=_structured_validation,
-            min_confidence=_min_conf_val,
-            worker_count=worker_count,
-            incremental=bool(getattr(args, "incremental", False)),
-            cache_path=getattr(args, "cache_path", None),
-            statistics_mode=_statistics_mode,
-            statistics_strict=_statistics_strict,
-            statistics_output=getattr(args, "statistics_output", None),
-            analytics_store=analytics_store,
-            analytics_session_id=analytics_session_id,
-            finalize_analytics_session=True,
-            fail_on_severity=getattr(args, "fail_on_severity", None),
+    try:
+        run_result = ScanRunner().run(
+            ScanRequest(
+                config=config_obj,
+                logger=logger,
+                translate_func=translate_func,
+                output_writer=output_writer,
+                output_format=output_format,
+                output_file_path=output_file_path,
+                output_dir=output_dir,
+                outslug=outslug,
+                csv_writer=csv_writer,
+                csv_file_handle=csv_file_handle,
+                enable_deduplication=_dedup_enabled,
+                enable_confidence_fusion=_fusion_enabled,
+                validate_structured_findings=_structured_validation,
+                min_confidence=_min_conf_val,
+                worker_count=worker_count,
+                incremental=bool(getattr(args, "incremental", False)),
+                cache_path=getattr(args, "cache_path", None),
+                statistics_mode=_statistics_mode,
+                statistics_strict=_statistics_strict,
+                statistics_output=getattr(args, "statistics_output", None),
+                analytics_store=analytics_store,
+                analytics_session_id=analytics_session_id,
+                finalize_analytics_session=True,
+                fail_on_severity=getattr(args, "fail_on_severity", None),
+            )
         )
-    )
+    except ModelError as exc:
+        # No scan took place: leave no empty findings file that looks like a result.
+        output_writer.finalize()
+        with contextlib.suppress(OSError):
+            os.remove(output_file_path)
+        if analytics_store is not None and analytics_session_id is not None:
+            analytics_store.fail_session(analytics_session_id, str(exc))
+            analytics_store.close()
+        logger.error("%s", exc)
+        typer.echo(
+            translate_func("{}. The scan was not started.").format(exc), err=True
+        )
+        raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR) from exc
 
     # Bind result objects for the CLI-owned post-scan side effects below.
     context = run_result.context
@@ -1893,6 +1909,7 @@ def test_pattern(
         )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
+    from core.exceptions import EngineError
     from core.matches import PiiMatchContainer
 
     container = PiiMatchContainer()
@@ -1909,7 +1926,11 @@ def test_pattern(
         cfg_obj._load_regex_pattern()
         engine = RegexEngine(cfg_obj)
         if engine.is_available():
-            results = engine.detect(text)
+            try:
+                results = engine.detect(text)
+            except EngineError as exc:
+                typer.echo(str(exc), err=True)
+                raise typer.Exit(code=constants.EXIT_GENERAL_ERROR) from exc
             container.add_detection_results(results, "<test-input>")
 
     if ner:
@@ -1921,7 +1942,11 @@ def test_pattern(
             )()
             engine_ner = GLiNEREngine(cfg_obj)
             if engine_ner.is_available():
-                results_ner = engine_ner.detect(text)
+                try:
+                    results_ner = engine_ner.detect(text)
+                except EngineError as exc:
+                    typer.echo(str(exc), err=True)
+                    raise typer.Exit(code=constants.EXIT_GENERAL_ERROR) from exc
                 container.add_detection_results(results_ner, "<test-input>")
         except ImportError:
             typer.echo(

@@ -36,6 +36,7 @@ import threading
 
 from core.config import Config
 from core.engines.base import DetectionResult
+from core.exceptions import EngineError
 from core.indexer.document_indexer import DocumentIndexer
 
 
@@ -123,10 +124,7 @@ class VectorEngine:
         try:
             matches = self._indexer.detect(text)
         except Exception as exc:
-            self.config.logger.warning(f"[vector] Detection failed: {exc}")
-            if self.config.verbose:
-                self.config.logger.debug("[vector] Error detail:", exc_info=True)
-            return []
+            raise EngineError(f"Vector detection failed: {exc}") from exc
 
         if not matches:
             return []
@@ -168,17 +166,23 @@ class VectorEngine:
         return results
 
     def is_available(self) -> bool:
-        """Return True when the engine is enabled and sentence-transformers is installed."""
+        """Return True when the engine is enabled and its model can be loaded."""
         if not self.enabled:
             return False
         if self._available is None:
             self._available = self._indexer.is_available()
-            if not self._available and self.config.verbose:
+            if not self._available:
                 self.config.logger.warning(
                     "[vector] sentence-transformers is not installed. "
                     "Install with: pip install sentence-transformers\n"
                     "  or: pip install 'pbd-toolkit[vector]'"
                 )
+            else:
+                try:
+                    self._indexer.prepare()
+                except Exception as exc:
+                    self._available = False
+                    self.config.logger.warning(f"[vector] {exc}")
         return self._available
 
     # ------------------------------------------------------------------

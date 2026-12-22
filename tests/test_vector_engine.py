@@ -34,6 +34,7 @@ import pytest
 from core.config import Config
 from core.engines.base import DetectionResult
 from core.engines.vector_engine import VectorEngine
+from core.exceptions import EngineError
 from core.indexer.document_indexer import CategoryMatch, DocumentIndexer
 from core.indexer.pii_queries import PII_EXEMPLARS
 
@@ -125,6 +126,9 @@ class StubIndexer:
         self.add_error: Exception | None = None
         self.save_error: Exception | None = None
         self.available = True
+
+    def prepare(self):
+        pass
 
     def detect(self, text):
         self.detect_calls.append(text)
@@ -276,10 +280,9 @@ class TestAvailability:
         engine = _engine()
         assert engine.is_available() is False
         assert engine._available is False
-        engine.config.logger.warning.assert_not_called()  # not verbose
 
-    def test_missing_dependency_warns_once_when_verbose(self, no_st):
-        engine = _engine(verbose=True)
+    def test_missing_dependency_warns_once(self, no_st):
+        engine = _engine()
         assert engine.is_available() is False
         assert engine.is_available() is False
         engine.config.logger.warning.assert_called_once()
@@ -361,24 +364,10 @@ class TestDetectWithStub:
         assert second.metadata["similarity"] == 0.7778
         assert second.text == text
 
-    def test_indexer_error_is_logged_and_swallowed(self):
-        stub = StubIndexer(error=RuntimeError("model exploded"))
-        engine = _engine(stub)
-        assert engine.detect("some text") == []
-        logger = engine.config.logger
-        logger.warning.assert_called_once()
-        assert "model exploded" in logger.warning.call_args.args[0]
-        assert "[vector] Detection failed" in logger.warning.call_args.args[0]
-        logger.debug.assert_not_called()
-
-    def test_indexer_error_adds_traceback_when_verbose(self):
-        stub = StubIndexer(error=ValueError("bad input"))
-        engine = _engine(stub, verbose=True)
-        assert engine.detect("some text") == []
-        logger = engine.config.logger
-        logger.warning.assert_called_once()
-        logger.debug.assert_called_once()
-        assert logger.debug.call_args.kwargs.get("exc_info") is True
+    def test_indexer_error_is_raised_not_reported_as_no_findings(self):
+        engine = _engine(StubIndexer(error=RuntimeError("model exploded")))
+        with pytest.raises(EngineError, match="model exploded"):
+            engine.detect("some text")
 
 
 class TestChunkIndexing:
@@ -634,7 +623,7 @@ class TestEndToEnd:
             if r.name == "core.indexer.document_indexer"
         )
 
-    def test_model_load_failure_surfaces_as_warning(self, fake_st, monkeypatch):
+    def test_model_load_failure_makes_engine_unavailable(self, fake_st, monkeypatch):
         def broken(model_name, **kwargs):
             raise OSError("no cached model and network disabled")
 
@@ -642,8 +631,7 @@ class TestEndToEnd:
             sys.modules["sentence_transformers"], "SentenceTransformer", broken
         )
         engine = _engine()
-        assert engine.is_available() is True  # module importable ...
-        assert engine.detect("anything") == []  # ... but loading fails gracefully
+        assert engine.is_available() is False  # although the module is importable
         message = engine.config.logger.warning.call_args.args[0]
         assert "Failed to load embedding model" in message
         assert MODEL in message

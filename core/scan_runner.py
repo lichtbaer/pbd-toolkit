@@ -29,6 +29,7 @@ import typer
 from core import constants, scan_reporting
 from core.config import Config
 from core.context import ApplicationContext
+from core.exceptions import ModelError
 from core.llm_endpoints import remote_destinations
 from core.matches import PiiMatch, PiiMatchContainer
 from core.processor import TextProcessor
@@ -192,7 +193,11 @@ class ScanRunner:
         logger.info("\n")
 
     def run(self, request: ScanRequest) -> ScanRunResult:
-        """Execute a complete scan and return decision data (never raises ``typer.Exit``)."""
+        """Execute a complete scan and return decision data (never raises ``typer.Exit``).
+
+        Raises:
+            ModelError: If a requested detection engine is not available.
+        """
         config = request.config
         logger = request.logger
 
@@ -285,6 +290,15 @@ class ScanRunner:
             file_processor_registry=request.file_processor_registry,
             engine_registry=request.engine_registry,
         )
+        if text_processor.unavailable_engines:
+            # Scanning without a requested engine would report its data types as
+            # absent. The registry has already logged the reason for each engine.
+            if scan_cache is not None:
+                scan_cache.close()
+            raise ModelError(
+                "Requested detection engine(s) not available: "
+                + ", ".join(text_processor.unavailable_engines)
+            )
         scanner = FileScanner(
             config, file_processor_registry=request.file_processor_registry
         )
@@ -370,6 +384,8 @@ class ScanRunner:
         for error_type, file_list in scan_result.errors.items():
             errors.setdefault(error_type, []).extend(file_list)
 
+        # Before the analytics session is finalised, so that it stores this count.
+        statistics.total_errors = sum(len(v) for v in errors.values())
         statistics.matches_found = len(pmc.pii_matches)
 
         file_risk_scores, matches_by_file = scan_reporting.compute_file_risk_scores(pmc)
@@ -387,9 +403,6 @@ class ScanRunner:
                 context,
                 logger,
             )
-
-        total_errors = sum(len(v) for v in errors.values())
-        statistics.total_errors = total_errors
 
         scan_reporting.log_scan_results(context, errors, scan_result=scan_result)
 

@@ -63,22 +63,22 @@ def _instantiate_engine(
     verbose = bool(getattr(config, "verbose", False))
 
     if name not in engines:
-        if verbose and logger:
-            logger.debug(f"Engine '{name}' is not registered")
+        if logger:
+            logger.warning(f"Engine '{name}' is not installed")
         return None
 
     try:
         engine = engines[name](config)
         if engine.is_available():
             return engine
-        if verbose and logger:
-            logger.debug(f"Engine '{name}' is registered but not available")
+        if logger:
+            logger.warning(f"Engine '{name}' is not available")
         return None
     except Exception as e:
-        if verbose and logger:
-            logger.debug(
+        if logger:
+            logger.warning(
                 f"Failed to initialize engine '{name}': {type(e).__name__}: {e}",
-                exc_info=True,
+                exc_info=verbose,
             )
         return None
 

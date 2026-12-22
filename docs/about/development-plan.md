@@ -117,7 +117,7 @@ Size: S = one small pull request, M = a few, L = a series.
 
 ### Milestone 1: trustworthy and safe (first)
 
-Status (2026-12-22): **1.1, 1.2 and 1.3 are done.**
+Status (2026-12-22): **1.1 to 1.4 are done.**
 
 - **1.3 was worse than S1 describes.** With `--multimodal`, *text* from an Ollama scan also
   went to OpenAI, because the image option replaced the text provider. Both are fixed in
@@ -128,8 +128,10 @@ Status (2026-12-22): **1.1, 1.2 and 1.3 are done.**
   and other fixed releases need 3.11, so the locked set for 3.10 keeps 48 advisories (43 in
   Pillow). The CI audit runs on 3.12 and does not show them. See section 5.
 - Still open for 1.1: closing the superseded Dependabot pull requests after the merge.
-- Found on the way: `--pydantic-ai-base-url` is ignored for the `ollama` provider, which
-  always uses `--ollama-url`. Add this to 1.4.
+- **1.4** also reports files that hit the processing time limit, stores the full error count
+  in the analytics database, and makes `--pydantic-ai-base-url` work for the `ollama`
+  provider. Behaviour change: a requested engine that is not available now exits with code 4.
+  Runtime failures are listed as errors but leave the exit code at 0 until 1.6.
 
 | Order | Work | Size | Fixes |
 |---|---|---|---|

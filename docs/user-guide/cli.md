@@ -93,7 +93,7 @@ pbd-toolkit scan /data --pydantic-ai --pydantic-ai-provider openai \
 - `--pydantic-ai-provider`: `ollama`, `openai`, `anthropic` (default: `openai`)
 - `--pydantic-ai-model`: Model name (optional; provider default is used if omitted)
 - `--pydantic-ai-api-key`: API key (or use provider-specific environment variables)
-- `--pydantic-ai-base-url`: Base URL (for custom endpoints)
+- `--pydantic-ai-base-url`: Base URL (for custom endpoints; with the `ollama` provider, default `http://localhost:11434`)
 
 ### `--multimodal` (images)
 
@@ -554,7 +554,7 @@ The tool uses standardized exit codes for automation and scripting:
 - `1` (`EXIT_GENERAL_ERROR`): General error occurred
 - `2` (`EXIT_INVALID_ARGUMENTS`): Invalid command-line arguments
 - `3` (`EXIT_FILE_ACCESS_ERROR`): File access error (reserved for future use)
-- `4` (`EXIT_CONFIGURATION_ERROR`): Configuration error or NER model loading failed
+- `4` (`EXIT_CONFIGURATION_ERROR`): Configuration error, or a requested detection engine is not available (the scan is not started)
 - `5` (`EXIT_FINDINGS_ABOVE_THRESHOLD`): Scan succeeded, but findings at or above the `--fail-on-severity` level were found
 
 See [Exit Codes Documentation](../EXIT_CODES.md) for detailed information and usage examples.

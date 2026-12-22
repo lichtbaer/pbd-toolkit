@@ -43,6 +43,7 @@ from core.config import Config
 from core.engines import EngineRegistry
 from core.engines.base import DetectionEngine
 from core.engines.registry import EngineRegistryLike
+from core.exceptions import EngineError
 from core.matches import PiiMatchContainer
 from core.scanner import FileInfo
 from core.statistics import Statistics
@@ -56,6 +57,9 @@ _ASCII_CONTROL_TRANSLATION = {
     i: None
     for i in list(range(0x00, 0x09)) + [0x0B, 0x0C] + list(range(0x0E, 0x20)) + [0x7F]
 }
+
+# Reported when a file was only partly analysed (--max-processing-time).
+_TIMEOUT_ERROR = "Processing time limit reached"
 
 
 class TextProcessor:
@@ -120,6 +124,8 @@ class TextProcessor:
     def _init_engines(self) -> None:
         """(Re)initialize engines and per-engine locks from current config."""
         self.engines = []
+        # Requested engines that cannot run; the scan must not start without them.
+        self.unavailable_engines: list[str] = []
         enabled_engines = self._get_enabled_engines()
         self._enabled_engine_names = enabled_engines
 
@@ -131,6 +137,8 @@ class TextProcessor:
                     self.config.logger.debug(
                         f"Engine '{engine_name}' loaded and enabled"
                     )
+            else:
+                self.unavailable_engines.append(engine_name)
 
         # Only create locks for engines that are *not* thread-safe (e.g. spaCy, GLiNER).
         # Thread-safe engines (regex, vector search) run without serialisation so that
@@ -196,9 +204,14 @@ class TextProcessor:
             )
 
     def _handle_engine_error(
-        self, engine_name: str, file_path: str, error: Exception, level: str = "warning"
+        self,
+        engine_name: str,
+        file_path: str,
+        error: Exception,
+        level: str = "warning",
+        error_callback: Callable[[str, str], None] | None = None,
     ) -> None:
-        """Record an engine processing error in stats and logs."""
+        """Record an engine processing error in stats, logs and the error list."""
         if engine_name in ("gliner", "spacy-ner", "pydantic-ai"):
             with self._process_lock:
                 self.config.ner_stats.errors += 1
@@ -207,7 +220,9 @@ class TextProcessor:
         msg = f"Engine '{engine_name}' error for {file_path}: {type(error).__name__}: {error}"
         log_fn = getattr(self.config.logger, level, self.config.logger.warning)
         log_fn(msg, exc_info=self.config.verbose)
-        self._add_error(f"{engine_name} error: {type(error).__name__}", file_path)
+        cause = error.__cause__ if isinstance(error, EngineError) else None
+        kind = type(cause or error).__name__
+        self._add_error(f"{engine_name} error: {kind}", file_path, error_callback)
 
     @staticmethod
     def _split_into_chunks(text: str, chunk_size: int, overlap: int) -> list[str]:
@@ -260,7 +275,12 @@ class TextProcessor:
         return chunks
 
     def process_text(
-        self, text: str, file_path: str, *, _deadline: float | None = None
+        self,
+        text: str,
+        file_path: str,
+        *,
+        _deadline: float | None = None,
+        error_callback: Callable[[str, str], None] | None = None,
     ) -> None:
         """Process text content with all enabled detection engines.
 
@@ -268,6 +288,7 @@ class TextProcessor:
             text: Text content to analyze
             file_path: Path to the file containing the text
             _deadline: Optional monotonic deadline (internal, set by process_file)
+            error_callback: Optional callback for engine errors: (message, file_path)
         """
         if not text.strip():
             return
@@ -312,51 +333,59 @@ class TextProcessor:
                 self.config.logger.warning(
                     f"Per-file timeout reached for {file_path}, skipping remaining engines"
                 )
+                self._add_error(_TIMEOUT_ERROR, file_path, error_callback)
                 break
 
             start_time = time.time()
-            try:
-                results = []
-                for chunk, base_offset in text_chunks:
+            results = []
+            for chunk, base_offset in text_chunks:
+                try:
                     chunk_results = self._run_engine_detect(
                         engine, chunk, labels=self.config.ner_labels
                     )
-                    # Translate chunk-local offsets to document-global offsets so the
-                    # match container's context extraction and gating use source_text
-                    # (the full pre-chunk text) consistently.
-                    if base_offset:
-                        for r in chunk_results:
-                            if getattr(r, "offset", None) is not None:
-                                r.offset += base_offset
-                    results.extend(chunk_results)
+                except Exception as e:
+                    # Keep what this engine found so far and report the gap.
+                    self._handle_engine_error(
+                        engine.name,
+                        file_path,
+                        e,
+                        "warning"
+                        if isinstance(e, (EngineError, RuntimeError))
+                        else "error",
+                        error_callback,
+                    )
+                    if not isinstance(e, EngineError):
+                        break  # e.g. out of memory: do not retry chunk by chunk
+                    chunk_results = e.partial_results
+                # Translate chunk-local offsets to document-global offsets so the
+                # match container's context extraction and gating use source_text
+                # (the full pre-chunk text) consistently.
+                if base_offset:
+                    for r in chunk_results:
+                        if getattr(r, "offset", None) is not None:
+                            r.offset += base_offset
+                results.extend(chunk_results)
 
-                processing_time = time.time() - start_time
-                all_results.extend(results)
+            processing_time = time.time() - start_time
+            all_results.extend(results)
 
-                # Update statistics for all AI/NER engines
-                if engine.name in [
-                    "gliner",
-                    "spacy-ner",
-                    "ollama",
-                    "openai-compatible",
-                    "multimodal",
-                    "pydantic-ai",
-                ]:
-                    with self._process_lock:
+            # Update statistics for all AI/NER engines
+            if engine.name in [
+                "gliner",
+                "spacy-ner",
+                "ollama",
+                "openai-compatible",
+                "multimodal",
+                "pydantic-ai",
+            ]:
+                with self._process_lock:
+                    self._update_ner_stats(
+                        self.config.ner_stats, processing_time, results
+                    )
+                    if self.statistics:
                         self._update_ner_stats(
-                            self.config.ner_stats, processing_time, results
+                            self.statistics.ner_stats, processing_time, results
                         )
-                        if self.statistics:
-                            self._update_ner_stats(
-                                self.statistics.ner_stats, processing_time, results
-                            )
-
-            except RuntimeError as e:
-                self._handle_engine_error(engine.name, file_path, e, "warning")
-            except MemoryError as e:
-                self._handle_engine_error(engine.name, file_path, e, "error")
-            except Exception as e:
-                self._handle_engine_error(engine.name, file_path, e, "error")
 
         # Add all results to match container and update per-engine statistics
         if all_results:
@@ -415,8 +444,16 @@ class TextProcessor:
                           Receives (error_message, file_path)
 
         Returns:
-            True if file was processed successfully, False otherwise
+            True if the file was analysed without errors, False otherwise
         """
+        reported: set[str] = set()
+
+        def report_error(msg: str, path: str) -> None:
+            # An engine that is down fails once per page or chunk; list it once.
+            if msg not in reported:
+                reported.add(msg)
+                self._add_error(msg, path, error_callback)
+
         # Ensure engines reflect current config flags
         self._ensure_engines_current()
 
@@ -477,12 +514,21 @@ class TextProcessor:
 
                     if pydantic_ai_engine:
                         # Process image with PydanticAI engine
-                        results = self._run_engine_detect(
-                            pydantic_ai_engine,
-                            "",
-                            labels=self.config.ner_labels,
-                            image_path=full_path,
-                        )
+                        try:
+                            results = self._run_engine_detect(
+                                pydantic_ai_engine,
+                                "",
+                                labels=self.config.ner_labels,
+                                image_path=full_path,
+                            )
+                        except EngineError as e:
+                            self._handle_engine_error(
+                                pydantic_ai_engine.name,
+                                full_path,
+                                e,
+                                error_callback=report_error,
+                            )
+                            return False
                         if results:
                             with self._process_lock:
                                 self.match_container.add_detection_results(
@@ -512,7 +558,12 @@ class TextProcessor:
             result = processor.extract_text(full_path)
             if isinstance(result, str):
                 if result.strip():
-                    self.process_text(result, full_path, _deadline=deadline)
+                    self.process_text(
+                        result,
+                        full_path,
+                        _deadline=deadline,
+                        error_callback=report_error,
+                    )
             else:
                 # Iterator-based processor (PDF, SQLite, MBOX, ZIP)
                 for text_chunk in result:
@@ -520,14 +571,20 @@ class TextProcessor:
                         self.config.logger.warning(
                             f"Per-file timeout ({file_timeout}s) reached during text extraction: {full_path}"
                         )
+                        report_error(_TIMEOUT_ERROR, full_path)
                         break
                     if text_chunk.strip():
-                        self.process_text(text_chunk, full_path, _deadline=deadline)
+                        self.process_text(
+                            text_chunk,
+                            full_path,
+                            _deadline=deadline,
+                            error_callback=report_error,
+                        )
 
-            if self.config.verbose:
+            if self.config.verbose and not reported:
                 self.config.logger.debug(f"Successfully processed: {full_path}")
 
-            return True
+            return not reported
 
         except docx.opc.exceptions.PackageNotFoundError:
             error_msg = "DOCX Empty Or Protected"

@@ -18,6 +18,7 @@ from core.engines.pydantic_ai_engine import (
     PIIDetectionResponse,
     PydanticAIEngine,
 )
+from core.exceptions import EngineError
 
 
 @pytest.fixture()
@@ -215,9 +216,7 @@ class TestDetectTextPath:
         assert len(results) == 1
         assert results[0].text == "Berlin"
 
-    def test_detect_malformed_dict_output_records_skip_and_returns_empty(
-        self, base_config
-    ):
+    def test_detect_malformed_dict_output_records_skip_and_raises(self, base_config):
         from core import skip_counters
 
         skip_counters.drain()
@@ -228,9 +227,9 @@ class TestDetectTextPath:
             lambda prompt: SimpleNamespace(output={"entities": "not-a-list"}),
         )
 
-        results = engine.detect("some text")
+        with pytest.raises(EngineError, match="no usable result"):
+            engine.detect("some text")
 
-        assert results == []
         assert skip_counters.drain() == {"llm_response_parse_failed": 1}
 
     def test_detect_string_output_with_embedded_json(self, base_config):
@@ -246,7 +245,7 @@ class TestDetectTextPath:
         assert len(results) == 1
         assert results[0].text == "Alice"
 
-    def test_detect_string_output_unparseable_records_skip(self, base_config):
+    def test_detect_string_output_without_json_raises(self, base_config):
         from core import skip_counters
 
         skip_counters.drain()
@@ -254,33 +253,27 @@ class TestDetectTextPath:
             base_config, lambda prompt: SimpleNamespace(output="no json here at all")
         )
 
-        results = engine.detect("some text")
+        with pytest.raises(EngineError, match="no usable result"):
+            engine.detect("some text")
 
-        assert results == []
         assert skip_counters.drain() == {}
 
-    def test_detect_unexpected_output_type_logs_warning_and_returns_empty(
-        self, base_config
-    ):
+    def test_detect_unexpected_output_type_raises(self, base_config):
         engine = self._engine_with_fake_agent(
             base_config, lambda prompt: SimpleNamespace(output=12345)
         )
 
-        results = engine.detect("some text")
+        with pytest.raises(EngineError, match="no usable result"):
+            engine.detect("some text")
 
-        assert results == []
-        assert base_config.logger.warning.called
-
-    def test_detect_exception_from_agent_is_caught_and_logged(self, base_config):
+    def test_detect_exception_from_agent_raises_engine_error(self, base_config):
         def raise_error(prompt):
             raise RuntimeError("connection refused")
 
         engine = self._engine_with_fake_agent(base_config, raise_error)
 
-        results = engine.detect("some text")
-
-        assert results == []
-        assert base_config.logger.warning.called
+        with pytest.raises(EngineError, match="connection refused"):
+            engine.detect("some text")
 
     def test_detect_retries_transient_error_then_succeeds(
         self, base_config, monkeypatch
@@ -305,7 +298,7 @@ class TestDetectTextPath:
         assert len(results) == 1
         assert results[0].text == "Retry Person"
 
-    def test_detect_exhausts_retries_returns_empty_not_raises(
+    def test_detect_exhausted_retries_raise_engine_error(
         self, base_config, monkeypatch
     ):
         monkeypatch.setattr("core.engines.llm_retry.time.sleep", lambda _s: None)
@@ -316,8 +309,5 @@ class TestDetectTextPath:
 
         engine = self._engine_with_fake_agent(base_config, always_fails)
 
-        results = engine.detect("some text")
-
-        # detect() catches all exceptions (including retry exhaustion) and
-        # degrades to an empty result rather than propagating.
-        assert results == []
+        with pytest.raises(EngineError, match="timeout"):
+            engine.detect("some text")

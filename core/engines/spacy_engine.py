@@ -2,6 +2,7 @@
 
 from core.config import Config
 from core.engines.base import DetectionResult
+from core.exceptions import EngineError
 
 
 class SpacyNEREngine:
@@ -116,8 +117,7 @@ class SpacyNEREngine:
 
             return results
         except Exception as e:
-            self.config.logger.warning(f"spaCy detection error: {e}")
-            return []
+            raise EngineError(f"spaCy detection failed: {e}") from e
 
     def is_available(self) -> bool:
         """Check if spaCy engine is available.

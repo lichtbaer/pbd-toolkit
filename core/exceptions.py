@@ -40,6 +40,21 @@ class OutputError(PiiToolkitError):
 
 
 class ModelError(PiiToolkitError):
-    """Raised when NER model operations fail."""
+    """Raised when a model or a requested detection engine cannot be used."""
 
     pass
+
+
+class EngineError(PiiToolkitError):
+    """Raised by an engine that could not (fully) analyse a text or image.
+
+    Engines must raise this instead of returning an empty list: an empty list
+    means "analysed, nothing found".
+
+    Attributes:
+        partial_results: Findings from the part that was analysed.
+    """
+
+    def __init__(self, message: str, partial_results: list | None = None):
+        super().__init__(message)
+        self.partial_results = partial_results or []

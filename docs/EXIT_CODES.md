@@ -10,7 +10,7 @@ The pbD Toolkit uses standardized exit codes to indicate the result of execution
 | 1 | `EXIT_GENERAL_ERROR` | General error - Unspecified error occurred |
 | 2 | `EXIT_INVALID_ARGUMENTS` | Invalid arguments - Command-line arguments are invalid or missing |
 | 3 | `EXIT_FILE_ACCESS_ERROR` | File access error - Cannot access files or directories |
-| 4 | `EXIT_CONFIGURATION_ERROR` | Configuration error - Configuration is invalid or NER model failed to load |
+| 4 | `EXIT_CONFIGURATION_ERROR` | Configuration error - Configuration is invalid or a requested detection engine is not available |
 | 5 | `EXIT_FINDINGS_ABOVE_THRESHOLD` | Findings gate - at least one finding at or above the `--fail-on-severity` level was found (the scan itself succeeded) |
 
 ## Usage Examples
@@ -56,6 +56,8 @@ else:
 ### EXIT_SUCCESS (0)
 - Analysis completed successfully
 - All files processed (or stopped at stop-count)
+- Files that failed, or that an engine could only partly analyse, do **not** change the exit
+  code. They are listed as errors in the summary, the log and the output metadata
 - Output files written successfully
 
 ### EXIT_GENERAL_ERROR (1)
@@ -74,7 +76,8 @@ else:
 - Could be used for permission errors, file corruption, etc.
 
 ### EXIT_CONFIGURATION_ERROR (4)
-- NER model failed to load
+- A requested detection engine is not available, e.g. its package or model is missing. The
+  scan is not started, because it would report the data types of that engine as absent
 - Configuration file parsing failed
 - Invalid configuration settings
 - Missing required dependencies

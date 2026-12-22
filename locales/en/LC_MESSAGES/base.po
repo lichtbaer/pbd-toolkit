@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-06 07:08+0000\n"
+"POT-Creation-Date: 2026-12-22 03:27+0000\n"
 "PO-Revision-Date: 2026-07-21 20:48+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -17,7 +17,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 msgid "           or: pip install 'pbd-toolkit[vector]'"
 msgstr "           or: pip install 'pbd-toolkit[vector]'"
@@ -546,4 +546,8 @@ msgstr "files with HIGH risk - review recommended"
 
 msgid "files/sec"
 msgstr "files/sec"
+
+#, python-brace-format
+msgid "{}. The scan was not started."
+msgstr "{}. The scan was not started."
 

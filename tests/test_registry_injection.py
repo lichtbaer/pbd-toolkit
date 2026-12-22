@@ -17,9 +17,12 @@ from __future__ import annotations
 import argparse
 import logging
 
+import pytest
+
 from core.config import Config
 from core.engines.base import DetectionEngine
 from core.engines.registry import EngineRegistry, EngineRegistrySnapshot
+from core.exceptions import ModelError
 from core.matches import PiiMatchContainer
 from core.processor import TextProcessor
 from core.scan_runner import ScanRequest, ScanRunner
@@ -203,7 +206,7 @@ class TestScanRunnerRegistryInjection:
         assert result.matches_found == 0
 
     def test_empty_engine_registry_reaches_the_processor(self, tmp_path):
-        """An empty engine registry means the file is read but nothing detects PII."""
+        """The injected registry lacks the requested engine, so the scan is refused."""
         scan_dir = tmp_path / "data"
         scan_dir.mkdir()
         (scan_dir / "sample.txt").write_text(
@@ -211,17 +214,14 @@ class TestScanRunnerRegistryInjection:
         )
         logger = logging.getLogger("test.registry_injection")
 
-        result = ScanRunner().run(
-            ScanRequest(
-                config=_make_regex_config(str(scan_dir), logger),
-                logger=logger,
-                engine_registry=_empty_engine_registry(),
+        with pytest.raises(ModelError, match="regex"):
+            ScanRunner().run(
+                ScanRequest(
+                    config=_make_regex_config(str(scan_dir), logger),
+                    logger=logger,
+                    engine_registry=_empty_engine_registry(),
+                )
             )
-        )
-
-        # The file is still dispatched to a processor -- only detection is empty.
-        assert result.files_processed == 1
-        assert result.matches_found == 0
 
     def test_default_registries_still_detect(self, tmp_path):
         """Control: the same scan without injection finds PII."""
