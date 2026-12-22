@@ -228,14 +228,15 @@ Markdown documentation files.
 ZIP archive files.
 
 **Processor**: `ZipProcessor`
-- Extracts and processes all files within ZIP archives
-- Recursively scans archive contents
-- Handles nested archives
-- Skips binary files and password-protected entries
+- Reads documents, emails and databases in the archive with the processor for their type
+- Reads archives inside archives, up to three levels
+- Reads all other text files as plain text, whatever their extension
 
-**Limitations**:
-- Password-protected archives are skipped
-- Very large archives may take time to process
+**Limitations** (the report lists what was not read, and why):
+- Images, password-protected entries and hidden files are not read
+- Files of unsupported types, such as `.doc`, are only searched for readable strings
+- At most 100 MB per file and 512 MB per archive, including the archives in it, are unpacked
+- Entries compressed by more than 100:1 are skipped as possible ZIP bombs
 
 ## Database Formats
 

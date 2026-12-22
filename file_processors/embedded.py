@@ -12,6 +12,7 @@ import os
 import tempfile
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from core import skip_counters
@@ -26,16 +27,39 @@ _MAX_ATTACHMENTS = 50  # per message
 _MAX_DEPTH = 3  # attachment of an attachment of an attachment
 
 
+@dataclass
+class UnpackedBytes:
+    """How much data the archives in one file have produced so far."""
+
+    total: int = 0
+
+
+@dataclass(frozen=True)
+class Nesting:
+    """Position of a container inside other containers."""
+
+    depth: int = 0
+    # Shared by all levels: with a limit per archive, archives in archives could still
+    # unpack to almost any size.
+    unpacked: UnpackedBytes = field(default_factory=UnpackedBytes)
+
+    def inner(self) -> Nesting:
+        """Return the position of a container inside this one."""
+        return Nesting(self.depth + 1, self.unpacked)
+
+
 class ContainerProcessor(BaseFileProcessor):
     """Base class for formats that contain other files."""
 
     @abstractmethod
-    def extract_text(self, file_path: str, *, depth: int = 0) -> str | Iterator[str]:
+    def extract_text(
+        self, file_path: str, *, nesting: Nesting | None = None
+    ) -> str | Iterator[str]:
         """Extract the text of the file and of the files in it.
 
         Args:
             file_path: Path of the container
-            depth: How many containers surround this one
+            nesting: Set if the container is itself embedded in another one
         """
 
 
@@ -47,23 +71,23 @@ class Attachment(NamedTuple):
     content_type: str = ""
 
 
-def may_descend(depth: int, label: str) -> bool:
-    """Return whether containers at *depth* may be opened; record a skip if not."""
-    if depth < _MAX_DEPTH:
+def may_descend(nesting: Nesting, label: str) -> bool:
+    """Return whether files in this container may be read; record a skip if not."""
+    if nesting.depth < _MAX_DEPTH:
         return True
     skip_counters.record_skip(f"{label}_too_deep")
     return False
 
 
 def read_attachments(
-    attachments: Iterable[Attachment], label: str, depth: int
+    attachments: Iterable[Attachment], label: str, nesting: Nesting
 ) -> list[str]:
     """Return the text of each attachment of one message.
 
     Args:
         attachments: The attachments of the message
         label: Start of the reasons in ``skip_counters``, e.g. ``eml_attachment``
-        depth: How many containers surround the message
+        nesting: Position of the message
     """
     parts: list[str] = []
     for count, (payload, filename, content_type) in enumerate(attachments, start=1):
@@ -82,26 +106,30 @@ def read_attachments(
             )
             skip_counters.record_skip(f"{label}_oversized")
             continue
-        text = read_embedded(payload, filename, content_type, label, depth)
-        if text.strip():
+        text = read_embedded(payload, filename, content_type, label, nesting)
+        if text and text.strip():
             parts.append(f"[Attachment: {filename or 'unnamed'}]\n{text}")
     return parts
 
 
 def read_embedded(
-    payload: bytes, filename: str | None, content_type: str, label: str, depth: int
-) -> str:
-    """Return the text of one embedded file, or "" if it cannot be read.
+    payload: bytes,
+    filename: str | None,
+    content_type: str,
+    label: str,
+    nesting: Nesting,
+) -> str | None:
+    """Return the text of one embedded file, or None if it cannot be read.
 
     Args:
         payload: Content of the file
         filename: Name of the file; only its extension is used
         content_type: MIME type, for files without a known extension
         label: Start of the reasons in ``skip_counters``
-        depth: How many containers surround the one that holds the file
+        nesting: Position of the container that holds the file
     """
-    if not may_descend(depth, label):
-        return ""
+    if not may_descend(nesting, label):
+        return None
 
     # Lazy import: the registry imports the processors, which import this module.
     from file_processors.registry import FileProcessorRegistry
@@ -122,17 +150,17 @@ def read_embedded(
         ) or FileProcessorRegistry.get_processor(extension, tmp_path, content_type)
         if processor is None or isinstance(processor, ImageProcessor):
             skip_counters.record_skip(f"{label}_unsupported")
-            return ""
+            return None
 
         if isinstance(processor, ContainerProcessor):
-            result = processor.extract_text(tmp_path, depth=depth + 1)
+            result = processor.extract_text(tmp_path, nesting=nesting.inner())
         else:
             result = processor.extract_text(tmp_path)
         return result if isinstance(result, str) else "\n".join(result)
     except Exception as exc:
         _logger.debug("Skipping unreadable embedded file %s: %s", filename, exc)
         skip_counters.record_skip(f"{label}_unreadable")
-        return ""
+        return None
     finally:
         if tmp_path:
             try:

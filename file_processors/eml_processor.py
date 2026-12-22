@@ -10,6 +10,7 @@ from email.policy import default
 from file_processors.embedded import (
     Attachment,
     ContainerProcessor,
+    Nesting,
     read_attachments,
 )
 
@@ -104,12 +105,12 @@ class EmlProcessor(ContainerProcessor):
     is scanned for PII just like a standalone file).
     """
 
-    def extract_text(self, file_path: str, *, depth: int = 0) -> str:
+    def extract_text(self, file_path: str, *, nesting: Nesting | None = None) -> str:
         """Extract text from an EML file.
 
         Args:
             file_path: Path to the EML file
-            depth: How many containers surround this file
+            nesting: Set if the file is embedded in another one
 
         Returns:
             Extracted text content from headers, body and attachments
@@ -140,7 +141,9 @@ class EmlProcessor(ContainerProcessor):
 
             # Recursively extract text from attachments
             text_parts.extend(
-                read_attachments(iter_attachments(msg), "eml_attachment", depth)
+                read_attachments(
+                    iter_attachments(msg), "eml_attachment", nesting or Nesting()
+                )
             )
 
         except FileNotFoundError:

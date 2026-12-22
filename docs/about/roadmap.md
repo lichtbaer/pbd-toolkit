@@ -81,8 +81,8 @@ This roadmap reflects the current direction of this fork. Items are grouped by t
     with an optional OCR fallback for scanned pages (`pip install ".[ocr]"`, auto-enabled
     when installed).
   - ✅ A hermetic extraction-recall gate (`eval-extraction --fail-under`) guards this in CI.
-  - Remaining: OCR for standalone image files; recursive extraction of non-text files
-    nested inside ZIP archives (currently decoded as text only).
+  - ✅ Documents, emails and archives inside ZIP archives go to the processor for their type.
+  - Remaining: OCR for standalone image files.
 - **Detection quality (engines)**:
   - ✅ Confidence fusion uses weighted Noisy-OR (calibratable per-engine weights) instead
     of a flat corroboration bonus.

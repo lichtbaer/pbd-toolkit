@@ -8,6 +8,7 @@ from core import skip_counters
 from file_processors.embedded import (
     Attachment,
     ContainerProcessor,
+    Nesting,
     may_descend,
     read_attachments,
 )
@@ -29,7 +30,7 @@ class MsgProcessor(ContainerProcessor):
     and the names and content of attachments for PII detection.
     """
 
-    def extract_text(self, file_path: str, *, depth: int = 0) -> str:
+    def extract_text(self, file_path: str, *, nesting: Nesting | None = None) -> str:
         """Extract text from an MSG file.
 
         Extracts:
@@ -39,7 +40,7 @@ class MsgProcessor(ContainerProcessor):
 
         Args:
             file_path: Path to the MSG file
-            depth: How many containers surround this file
+            nesting: Set if the file is embedded in another one
 
         Returns:
             Extracted text content from headers, body, and attachments
@@ -68,7 +69,7 @@ class MsgProcessor(ContainerProcessor):
         try:
             msg = extract_msg.Message(file_path)
             try:
-                return self._message_text(msg, depth)
+                return self._message_text(msg, nesting or Nesting())
             finally:
                 msg.close()
         except (FileNotFoundError, PermissionError, ImportError):
@@ -77,7 +78,7 @@ class MsgProcessor(ContainerProcessor):
             # Re-raise with context
             raise Exception(f"Error processing MSG file: {str(e)}") from e
 
-    def _message_text(self, msg: Any, depth: int) -> str:
+    def _message_text(self, msg: Any, nesting: Nesting) -> str:
         """Return the text of an opened message and its attachments."""
         text_parts: list[str] = []
 
@@ -140,7 +141,7 @@ class MsgProcessor(ContainerProcessor):
                 if hasattr(attachment, "displayName") and attachment.displayName:
                     text_parts.append(attachment.displayName)
 
-            text_parts.extend(self._attachment_texts(msg.attachments, depth))
+            text_parts.extend(self._attachment_texts(msg.attachments, nesting))
 
         # Extract other properties that might contain PII
         # Email addresses from various properties
@@ -161,7 +162,7 @@ class MsgProcessor(ContainerProcessor):
 
         return " ".join(text_parts)
 
-    def _attachment_texts(self, attachments: list[Any], depth: int) -> list[str]:
+    def _attachment_texts(self, attachments: list[Any], nesting: Nesting) -> list[str]:
         """Return the text of files and messages attached to a message."""
         texts: list[str] = []
         files: list[Attachment] = []
@@ -169,9 +170,9 @@ class MsgProcessor(ContainerProcessor):
             data = getattr(attachment, "data", None)
             if hasattr(data, "attachments"):
                 # An attached Outlook item, already opened by extract-msg.
-                if may_descend(depth, "msg_attachment"):
+                if may_descend(nesting, "msg_attachment"):
                     try:
-                        texts.append(self._message_text(data, depth + 1))
+                        texts.append(self._message_text(data, nesting.inner()))
                     except Exception as exc:
                         _logger.debug("Skipping unreadable attached message: %s", exc)
                         skip_counters.record_skip("msg_attachment_unreadable")
@@ -186,7 +187,7 @@ class MsgProcessor(ContainerProcessor):
                     getattr(attachment, "mimetype", None) or "",
                 )
             )
-        return texts + read_attachments(files, "msg_attachment", depth)
+        return texts + read_attachments(files, "msg_attachment", nesting)
 
     def _extract_text_from_html(self, html_content: str) -> str:
         """Extract plain text from HTML content.

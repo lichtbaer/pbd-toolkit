@@ -1,16 +1,18 @@
 """ZIP archive processor for extracting and scanning contents."""
 
+import codecs
 import logging
 import os
 import zipfile
 from collections.abc import Iterator
 
 from core import skip_counters
-from file_processors.base_processor import BaseFileProcessor, decode_with_fallback
+from file_processors.base_processor import decode_with_fallback
+from file_processors.embedded import ContainerProcessor, Nesting, read_embedded
 
 _logger = logging.getLogger(__name__)
 
-# Maximum total uncompressed bytes to read from a single ZIP archive.
+# Maximum total uncompressed bytes to read from a ZIP archive and the archives in it.
 # This guards against ZIP bomb attacks (e.g. 42.zip) where a tiny
 # compressed file expands to gigabytes of data.
 _MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024  # 512 MB
@@ -48,26 +50,39 @@ def _read_bounded(stream, limit: int) -> bytes | None:
     return b"".join(chunks)
 
 
-def _is_binary(content: bytes) -> bool:
-    """Return True for content that needs a reader of its own (PDF, Office, image, …)."""
-    return b"\0" in content or content.startswith(b"%PDF-")
+_UTF16_BOMS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+
+# Text formats whose content is not readable as it is (base64, escape sequences).
+_ENCODED_TEXT_EXTENSIONS = (".eml", ".mbox", ".rtf")
 
 
-class ZipProcessor(BaseFileProcessor):
+def _needs_processor(filename: str, content: bytes) -> bool:
+    """Return True for content that is not plain text (PDF, Office, archive, …)."""
+    return (
+        b"\0" in content
+        or content.startswith(b"%PDF-")
+        or filename.lower().endswith(_ENCODED_TEXT_EXTENSIONS)
+    )
+
+
+class ZipProcessor(ContainerProcessor):
     """Processor for ZIP archive files.
 
-    Extracts the text of every decodable entry.  Entry names are only used as
-    labels in the yielded text, never as filesystem paths, so ``../`` names
-    cannot escape anywhere.  Nested archives are not recursed into: an inner
-    ZIP is binary and is skipped like any other undecodable entry.
+    Text entries are decoded directly. Documents, emails and nested archives go to the
+    processor for their type. The number of levels is limited, and all levels share one
+    limit for the unpacked data.  Of an entry name, only the extension is used outside
+    the yielded text, so ``../`` names cannot escape anywhere.
     Password-protected entries are skipped with a warning.
     """
 
-    def extract_text(self, file_path: str) -> Iterator[str]:
+    def extract_text(
+        self, file_path: str, *, nesting: Nesting | None = None
+    ) -> Iterator[str]:
         """Extract text from all files in ZIP archive.
 
         Args:
             file_path: Path to the ZIP file
+            nesting: Set if the archive is embedded in another file
 
         Yields:
             Text content from each file in the archive
@@ -82,7 +97,8 @@ class ZipProcessor(BaseFileProcessor):
                 # Get list of files in archive
                 file_list = zip_ref.namelist()
 
-                total_uncompressed = 0
+                position = nesting or Nesting()
+                unpacked = position.unpacked
 
                 for filename in file_list:
                     # Skip directories
@@ -130,7 +146,7 @@ class ZipProcessor(BaseFileProcessor):
 
                     # Cheap pre-check on the declared size; the authoritative
                     # accounting below uses the bytes actually read.
-                    if total_uncompressed + info.file_size > _MAX_UNCOMPRESSED_BYTES:
+                    if unpacked.total + info.file_size > _MAX_UNCOMPRESSED_BYTES:
                         _logger.warning(
                             "ZIP archive total uncompressed size exceeds %d MB limit, stopping: %s",
                             _MAX_UNCOMPRESSED_BYTES // (1024 * 1024),
@@ -146,7 +162,7 @@ class ZipProcessor(BaseFileProcessor):
                             try:
                                 remaining_budget = min(
                                     _MAX_SINGLE_FILE_BYTES,
-                                    _MAX_UNCOMPRESSED_BYTES - total_uncompressed,
+                                    _MAX_UNCOMPRESSED_BYTES - unpacked.total,
                                 )
                                 content = _read_bounded(file_in_zip, remaining_budget)
                                 if content is None:
@@ -160,16 +176,23 @@ class ZipProcessor(BaseFileProcessor):
                                     # Anything over budget counts against the
                                     # archive total so a series of liars cannot
                                     # keep the loop busy.
-                                    total_uncompressed += remaining_budget
-                                    if total_uncompressed >= _MAX_UNCOMPRESSED_BYTES:
+                                    unpacked.total += remaining_budget
+                                    if unpacked.total >= _MAX_UNCOMPRESSED_BYTES:
                                         break
                                     continue
-                                total_uncompressed += len(content)
-                                if _is_binary(content):
-                                    # Decoded below like text, which finds little.
-                                    skip_counters.record_skip("zip_entry_binary")
+                                unpacked.total += len(content)
+                                text = None
+                                if content.startswith(_UTF16_BOMS):
+                                    text = content.decode("utf-16", errors="replace")
+                                elif _needs_processor(filename, content):
+                                    text = read_embedded(
+                                        content, filename, "", "zip_entry", position
+                                    )
                                 try:
-                                    text = decode_with_fallback(content)
+                                    if text is None:
+                                        # Text, or a file that cannot be read properly
+                                        # but may contain some readable strings.
+                                        text = decode_with_fallback(content)
                                 except UnicodeDecodeError:
                                     _logger.debug(
                                         "Skipping binary/undecodable file in ZIP: %s/%s",

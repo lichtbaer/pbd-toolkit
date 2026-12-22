@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from email.policy import default
 
 from core import skip_counters
-from file_processors.embedded import ContainerProcessor, read_attachments
+from file_processors.embedded import ContainerProcessor, Nesting, read_attachments
 from file_processors.eml_processor import (
     EmlProcessor,
     header_text,
@@ -29,12 +29,14 @@ class MboxProcessor(ContainerProcessor):
     Used by Thunderbird, Gmail exports, and other mail clients.
     """
 
-    def extract_text(self, file_path: str, *, depth: int = 0) -> Iterator[str]:
+    def extract_text(
+        self, file_path: str, *, nesting: Nesting | None = None
+    ) -> Iterator[str]:
         """Extract text from MBOX mailbox file.
 
         Args:
             file_path: Path to the MBOX file
-            depth: How many containers surround this file
+            nesting: Set if the file is embedded in another one
 
         Yields:
             Text content from each email in the mailbox
@@ -61,7 +63,10 @@ class MboxProcessor(ContainerProcessor):
                     skip_counters.record_skip("mbox_message_too_large")
                     return None
                 try:
-                    return self._process_message(b"".join(current_message), depth)
+                    # The limit for unpacked data applies to each message of a mailbox.
+                    return self._process_message(
+                        b"".join(current_message), nesting or Nesting()
+                    )
                 except Exception as exc:
                     _logger.debug(
                         "Using raw text of unparseable message in MBOX: %s: %s",
@@ -110,7 +115,7 @@ class MboxProcessor(ContainerProcessor):
                 if msg_text:
                     yield msg_text
 
-    def _process_message(self, message_bytes: bytes, depth: int) -> str:
+    def _process_message(self, message_bytes: bytes, nesting: Nesting) -> str:
         """Return the text of a single message and its attachments."""
         msg = email.message_from_bytes(message_bytes, policy=default)
         headers = [
@@ -120,7 +125,7 @@ class MboxProcessor(ContainerProcessor):
         ]
         parts = [
             EmlProcessor().extract_body_text(msg),
-            *read_attachments(iter_attachments(msg), "mbox_attachment", depth),
+            *read_attachments(iter_attachments(msg), "mbox_attachment", nesting),
         ]
         return "\n".join(headers) + "\n\n" + "\n".join(p for p in parts if p)
 

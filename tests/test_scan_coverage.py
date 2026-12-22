@@ -79,7 +79,7 @@ def test_every_file_has_exactly_one_status(mixed, tmp_path):
         "(none)": 1,
     }
     assert coverage["partly_scanned_files"] == [
-        {"file": str(mixed / "mixed.zip"), "reasons": ["zip_entry_binary"]}
+        {"file": str(mixed / "mixed.zip"), "reasons": ["zip_entry_unreadable"]}
     ]
     assert coverage["no_text_files"] == [str(mixed / "scan.pdf")]
     # The image was not analysed, because no engine for images is selected.
@@ -211,7 +211,7 @@ def test_archive_records_unread_entries(tmp_path):
         archive.writestr("table.xlsx", b"PK\x03\x04\x00\x00")
     skip_counters.drain()
     list(ZipProcessor().extract_text(str(path)))
-    assert skip_counters.drain() == {"zip_entry_hidden": 1, "zip_entry_binary": 1}
+    assert skip_counters.drain() == {"zip_entry_hidden": 1, "zip_entry_unreadable": 1}
 
 
 def test_mbox_records_unread_attachments(tmp_path):
