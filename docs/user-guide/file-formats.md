@@ -246,11 +246,12 @@ SQLite database files.
 
 **Processor**: `SqliteProcessor`
 - Extracts text from all tables in the database
-- Processes text columns and BLOB fields (if text)
+- Reads text and BLOB values from all columns, whatever their name and declared type
 - Handles multiple tables and schemas
 
 **Limitations**:
 - Encrypted databases are reported as errors
+- Numbers are not read, for example phone numbers in an `INTEGER` column
 - Binary BLOB fields are skipped
 
 ## Contact Formats

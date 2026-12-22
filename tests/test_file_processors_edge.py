@@ -663,7 +663,7 @@ class TestSqliteProcessorEdge:
             "multi.db",
             [
                 'CREATE TABLE "my table" (name TEXT)',
-                "INSERT INTO \"my table\" VALUES ('skipped@example.com')",
+                "INSERT INTO \"my table\" VALUES ('spaced@example.com')",
                 "CREATE TABLE users (id INTEGER, name TEXT, email VARCHAR(100), "
                 'age REAL, note, "odd-col" TEXT, active BOOLEAN)',
                 "INSERT INTO users VALUES (1, 'Max', 'max@example.com', 42.0, "
@@ -681,15 +681,39 @@ class TestSqliteProcessorEdge:
         chunks = list(SqliteProcessor().extract_text(path))
         text = "".join(chunks)
 
-        assert "[Table: users]\nMax | max@example.com | untyped note\n" in chunks
+        assert (
+            "[Table: users]\nMax | max@example.com | untyped note | oddcol@example.com\n"
+            in chunks
+        )
         assert "[Table: zweite]\nzweite@example.com\n" in chunks
-        # Table with a space in its name and hyphenated column are skipped.
-        assert "skipped@example.com" not in text
-        assert "oddcol@example.com" not in text
+        assert "[Table: my table]\nspaced@example.com\n" in chunks
         # Numeric / boolean columns and NULL-only rows are not emitted.
         assert "42" not in text and "2.5" not in text and "numbers" not in text
         assert len([c for c in chunks if "[Table: users]" in c]) == 1
         assert "empty_table" not in text
+
+    def test_text_is_read_whatever_the_names_types_and_encoding(
+        self, tmp_path, drained_skips
+    ):
+        path = self._db(
+            tmp_path,
+            "odd.db",
+            [
+                'CREATE TABLE "a""b; DROP TABLE t--" ("x""y" CLOB, s STRING, j JSON)',
+                "INSERT INTO \"a\"\"b; DROP TABLE t--\" VALUES ('clob', 'string', '{}')",
+                "CREATE TABLE sqlitebackup (d DATE)",
+                "INSERT INTO sqlitebackup VALUES ('1980-05-17')",
+                "CREATE TABLE t (name TEXT)",
+                "INSERT INTO t VALUES (CAST(x'4DFC6C6C6572' AS TEXT))",  # cp1252
+            ],
+        )
+        chunks = list(SqliteProcessor().extract_text(path))
+        assert chunks == [
+            '[Table: a"b; DROP TABLE t--]\nclob | string | {}\n',
+            "[Table: sqlitebackup]\n1980-05-17\n",
+            "[Table: t]\nMüller\n",
+        ]
+        assert skip_counters.drain() == {}
 
     def test_blobs_decoded_utf8_then_latin1(self, tmp_path):
         path = self._db(tmp_path, "blob.db", ["CREATE TABLE b (payload BLOB)"])

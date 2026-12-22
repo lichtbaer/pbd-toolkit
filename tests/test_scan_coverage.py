@@ -2,7 +2,6 @@
 
 import json
 import mailbox
-import sqlite3
 import zipfile
 from email.message import EmailMessage
 
@@ -12,7 +11,6 @@ from typer.testing import CliRunner
 from core import constants, skip_counters
 from core.cli import app
 from file_processors.mbox_processor import MboxProcessor
-from file_processors.sqlite_processor import SqliteProcessor
 from file_processors.zip_processor import ZipProcessor
 
 EXPECTED = {
@@ -225,16 +223,3 @@ def test_mbox_records_unread_attachments(tmp_path):
     skip_counters.drain()
     list(MboxProcessor().extract_text(str(tmp_path / "a.mbox")))
     assert skip_counters.drain() == {"mbox_attachment_unsupported": 1}
-
-
-def test_sqlite_records_unread_columns_and_tables(tmp_path):
-    path = tmp_path / "a.db"
-    with sqlite3.connect(path) as conn:
-        conn.execute('CREATE TABLE people (name TEXT, "e-mail" TEXT)')
-        conn.execute('CREATE TABLE "old people" (name TEXT)')
-    skip_counters.drain()
-    list(SqliteProcessor().extract_text(str(path)))
-    assert skip_counters.drain() == {
-        "sqlite_column_name_unsupported": 1,
-        "sqlite_table_name_unsupported": 1,
-    }
