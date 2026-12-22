@@ -168,7 +168,8 @@ Paths in section 2 use the new layout. `python -m core.cli` is now `python -m pb
 |---|---|---|
 | 2.1 | Move everything into one `pbd_toolkit` package, including translations and `config_types.json`. Do this before the first release, because afterwards it breaks users. | M |
 | 2.2 | Take the version from one source. Add a changelog and a tag-triggered release workflow. Add a CI job that installs the wheel and runs a German and an English scan. | M |
-| 2.3 | Close finished issues, replace trackers #81 and #102 with these milestones, and decide what to do with #99. | S |
+| 2.3 | Close finished issues, replace trackers #81 and #102 with these milestones. | S |
+| 2.4 | Correct the analytics data: step A of the [Dashboard Plan](dashboard-plan.md). Do this before the first release, because it changes API responses. | M |
 
 This moves the package layout ahead of the option-schema refactoring, which reverses the
 Quality Plan. The cost is touching some imports twice; the benefit is a stable install
@@ -211,13 +212,17 @@ fixes; the 86 % coverage makes it safe to do later.
 3. Support resuming an interrupted large scan, built on the corrected cache (M).
 4. Add retention and deletion for the analytics database (S).
 
+### Milestone 6: dashboard (#99)
+
+Steps B to F of the [Dashboard Plan](dashboard-plan.md), after milestone 3. An earlier version
+of this plan listed the dashboard under "Not now". The maintainer decided to keep it.
+
 ## 4. Not now
 
-- **Analytics web UI (#99):** a new attack surface over sensitive data, with no known user.
 - **More engines or LLM providers:** the existing ones are unmeasured.
 - **OpenAI Responses API support:** no effect on the main use case.
-- **More API features:** keep the API secure and working, but do not extend it until
-  someone uses it.
+- **More API features** beyond what the dashboard needs: keep the API secure and working,
+  but do not extend it until someone uses it.
 - **A higher coverage target:** 86 % did not catch section 2.1. Tests for whole
   scenarios are worth more than additional lines.
 

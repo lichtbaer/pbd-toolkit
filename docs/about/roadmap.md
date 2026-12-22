@@ -62,6 +62,8 @@ This roadmap reflects the current direction of this fork. Items are grouped by t
 
 ## Later (mid-term)
 
+- **Dashboard** for scan history and findings (#99), see the [Dashboard Plan](dashboard-plan.md).
+  Correcting the analytics data comes first.
 - **Regex pattern quality** (surfaced by the evaluation harness):
   - ✅ `REGEX_CREDIT_CARD` now matches space/dash-separated card numbers (Luhn-validated),
     and `REGEX_PHONE` was constrained to international/national prefixes so it no longer
