@@ -25,23 +25,9 @@ app = typer.Typer(
 )
 
 
-def _get_cli_version() -> str:
-    """Best-effort version string for CLI output.
-
-    Prefers installed package metadata; falls back to constants.VERSION for
-    editable/dev runs where metadata may be unavailable.
-    """
-    try:
-        from importlib.metadata import version
-
-        return version("pbd-toolkit")
-    except Exception:
-        return getattr(constants, "VERSION", "unknown")
-
-
 def _version_callback(value: bool) -> None:
     if value:
-        typer.echo(f"pbd-toolkit {_get_cli_version()}")
+        typer.echo(f"pbd-toolkit {constants.VERSION}")
         raise typer.Exit()
 
 

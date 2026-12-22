@@ -1,0 +1,62 @@
+name: Release
+
+# Creates a draft release for a version tag. The steps are described in
+# docs/about/contributing.md. Nothing is uploaded to PyPI.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag matches the version and is on main
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in pyproject.toml"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not on main"
+            exit 1
+          fi
+
+      - name: The changelog describes the version
+        run: bash scripts/release_notes.sh "${GITHUB_REF_NAME#v}"
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Create the release.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the files that CI built and tested
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/release_notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+          (cd dist && sha256sum -- *) > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" dist/* SHA256SUMS --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md

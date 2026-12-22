@@ -14,6 +14,7 @@ from pbd_toolkit.analytics.queries import AnalyticsQueries
 from pbd_toolkit.analytics.store import AnalyticsStore
 from pbd_toolkit.api.middleware import APIKeyMiddleware, RateLimitMiddleware
 from pbd_toolkit.api.scanner_service import ScannerService
+from pbd_toolkit.core import constants
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def create_app(
     app = FastAPI(
         title="PBD Toolkit API",
         description="REST API for PII scanning and analytics",
-        version="1.0.0",
+        version=constants.VERSION,
         lifespan=lifespan,
     )
 

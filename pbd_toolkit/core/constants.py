@@ -1,7 +1,12 @@
 """Constants used throughout the application."""
 
-# Toolkit version (best-effort; CLI uses package metadata when installed).
-VERSION: str = "1.0.0"
+from importlib import metadata
+
+# The only place that defines the version is pyproject.toml.
+try:
+    VERSION: str = metadata.version("pbd-toolkit")
+except metadata.PackageNotFoundError:  # Source tree that was never installed
+    VERSION = "unknown"
 
 # PDFs with broken text embeddings (e.g. scanned without OCR, or print-to-PDF with
 # embedded fonts not mapped to Unicode) produce garbled strings of a few characters.

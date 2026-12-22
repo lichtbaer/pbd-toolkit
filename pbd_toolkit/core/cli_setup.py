@@ -51,7 +51,9 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
 
     # Version
-    parser.add_argument("--version", "-V", action="version", version="%(prog)s 1.0.0")
+    parser.add_argument(
+        "--version", "-V", action="version", version=f"%(prog)s {constants.VERSION}"
+    )
 
     # Required arguments
     parser.add_argument(

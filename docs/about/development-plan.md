@@ -160,7 +160,10 @@ CI audit passes with only the dated exception; five random seeds pass.
 
 ### Milestone 2: first release
 
-Status (2026-12-22): **2.1 is done.** The wheel installs only `pbd_toolkit` and contains the
+Status (2026-12-22): **2.2 is done**: `pyproject.toml` is the only source of the version, a tag
+`vX.Y.Z` creates a draft release (see [Contributing](contributing.md#releasing)), and CI tests
+the installed wheel. Publishing to PyPI is not decided.
+**2.1 is done.** The wheel installs only `pbd_toolkit` and contains the
 translations. The evaluation data stays in `eval/datasets/` and is not installed.
 Paths in section 2 use the new layout. `python -m core.cli` is now `python -m pbd_toolkit`.
 

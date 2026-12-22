@@ -375,7 +375,7 @@ class TestSetupArgs:
         with pytest.raises(SystemExit) as exc_info:
             setup_args(lambda s: s)
         assert exc_info.value.code == 0
-        assert "pbD Toolkit 1.0.0" in capsys.readouterr().out
+        assert f"pbD Toolkit {constants.VERSION}" in capsys.readouterr().out
 
     def test_config_file_fills_unset_values(self, monkeypatch, tmp_path):
         cfg = tmp_path / "cfg.json"
