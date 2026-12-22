@@ -461,8 +461,7 @@ class TestMsgProcessorEdge:
         assert "kundenliste_2024.csv" in text
         assert "Kundenliste Anhang" in text
         assert "KUNDEN~1.CSV" not in text
-        # Attachment *content* is deliberately not extracted (metadata only).
-        assert "DE02120300000000202051" not in text
+        assert "DE02120300000000202051" in text
 
     def test_real_msg_without_html_stream_uses_generated_html(self, tmp_path):
         """extract-msg synthesises an HTML body from the plain body when none is
@@ -1346,7 +1345,7 @@ class TestEmlProcessorEdge:
         assert IBAN in text
 
     def test_nested_eml_depth_limit(self, tmp_path, monkeypatch):
-        from file_processors import eml_processor
+        from file_processors import embedded
 
         level2 = EmailMessage()
         level2["From"] = "level2@example.com"
@@ -1365,7 +1364,7 @@ class TestEmlProcessorEdge:
             [(level1.as_bytes(), "application", "octet-stream", "l1.eml")],
         )
 
-        monkeypatch.setattr(eml_processor, "_MAX_ATTACHMENT_DEPTH", 1)
+        monkeypatch.setattr(embedded, "_MAX_DEPTH", 1)
         text = EmlProcessor().extract_text(path)
         # Depth 0 -> 1 is processed (headers of l1.eml), its own attachments are not.
         assert "level1@example.com" in text
@@ -1373,14 +1372,11 @@ class TestEmlProcessorEdge:
         assert "level2@example.com" not in text
         assert IBAN not in text
 
-        monkeypatch.setattr(eml_processor, "_MAX_ATTACHMENT_DEPTH", 3)
+        monkeypatch.setattr(embedded, "_MAX_DEPTH", 3)
         text = EmlProcessor().extract_text(path)
         assert "level2@example.com" in text and IBAN in text
 
-    def test_message_rfc822_part_is_not_extracted(self, tmp_path):
-        """Current behaviour: a properly typed ``message/rfc822`` attachment has no
-        bytes payload (``get_payload(decode=True)`` is None), so its content is
-        skipped rather than routed through the EML processor."""
+    def test_forwarded_message_is_extracted_with_headers(self, tmp_path):
         inner = EmailMessage()
         inner["From"] = "inner@example.com"
         inner.set_content("verschachtelt " + IBAN)
@@ -1391,18 +1387,15 @@ class TestEmlProcessorEdge:
         path = _write_eml(tmp_path / "fwd.eml", outer)
         text = EmlProcessor().extract_text(path)
         assert "outer@example.com" in text
-        # The nested text/plain body is still picked up by the body walk ...
         assert IBAN in text
-        # ... but the nested headers are not, and no attachment marker is emitted.
-        assert "inner@example.com" not in text
-        assert "[Attachment:" not in text
+        assert "inner@example.com" in text
 
     def test_oversized_attachment_is_skipped(
         self, tmp_path, monkeypatch, drained_skips
     ):
-        from file_processors import eml_processor
+        from file_processors import embedded
 
-        monkeypatch.setattr(eml_processor, "_MAX_ATTACHMENT_BYTES", 32)
+        monkeypatch.setattr(embedded, "_MAX_ATTACHMENT_BYTES", 32)
         big = ("name,iban\nAnna," + IBAN + "\n").encode() * 4
         small = b"name\nKlein Kurz\n"
         path = _eml_with_attachments(
@@ -1418,9 +1411,9 @@ class TestEmlProcessorEdge:
     def test_attachment_count_limit_stops_processing(
         self, tmp_path, monkeypatch, drained_skips
     ):
-        from file_processors import eml_processor
+        from file_processors import embedded
 
-        monkeypatch.setattr(eml_processor, "_MAX_ATTACHMENTS", 1)
+        monkeypatch.setattr(embedded, "_MAX_ATTACHMENTS", 1)
         path = _eml_with_attachments(
             tmp_path / "many.eml",
             [
@@ -1495,8 +1488,8 @@ class TestEmlProcessorEdge:
             leaked.append(target)
             raise OSError("busy")
 
-        mocker.patch("file_processors.eml_processor.os.unlink", failing_unlink)
-        with caplog.at_level(logging.DEBUG, logger="file_processors.eml_processor"):
+        mocker.patch("file_processors.embedded.os.unlink", failing_unlink)
+        with caplog.at_level(logging.DEBUG, logger="file_processors.embedded"):
             text = EmlProcessor().extract_text(path)
         for target in leaked:  # tidy up what the processor could not remove
             real_unlink(target)

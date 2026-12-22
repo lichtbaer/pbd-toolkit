@@ -218,13 +218,13 @@ def test_mbox_records_unread_attachments(tmp_path):
     message = EmailMessage()
     message["From"] = "a@example.com"
     message.set_content("body")
-    message.add_attachment(b"%PDF", maintype="application", subtype="pdf")
+    message.add_attachment(b"x", maintype="application", subtype="x-unknown")
     box = mailbox.mbox(tmp_path / "a.mbox")
     box.add(message)
     box.close()
     skip_counters.drain()
     list(MboxProcessor().extract_text(str(tmp_path / "a.mbox")))
-    assert skip_counters.drain() == {"mbox_attachment_not_read": 1}
+    assert skip_counters.drain() == {"mbox_attachment_unsupported": 1}
 
 
 def test_sqlite_records_unread_columns_and_tables(tmp_path):

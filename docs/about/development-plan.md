@@ -138,7 +138,8 @@ Status (2026-12-22): **all items are done.**
   scans save less time where many files have findings.
 - **1.6** found more content that was skipped silently: directories without read permission,
   attachments in MSG and MBOX files, PDF and Office files inside ZIP archives (3.4), and
-  SQLite tables and columns with names such as `e-mail`. All are now reported, not yet read.
+  SQLite tables and columns with names such as `e-mail`. All are now reported.
+  Attachments of all mail formats are now read by the processor for their type.
   Still not detected: images and embedded files in Office documents, numbers in JSON files
   and numeric columns in SQLite. The API and the analytics database do not store coverage.
 - **1.7** also covers redacted and pseudonymised copies and the analytics database. Files that

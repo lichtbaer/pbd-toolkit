@@ -136,7 +136,8 @@ Email message files (RFC 822 format).
 **Processor**: `EmlProcessor`
 - Extracts text from email body
 - Handles plain text and HTML emails
-- Extracts email headers (subject, from, to, etc.)
+- Extracts email headers (subject, from, to, etc.), also of forwarded emails
+- Reads attachments, see [Attachments](#attachments)
 
 ### MSG (`.msg`)
 
@@ -145,7 +146,8 @@ Microsoft Outlook message files.
 **Processor**: `MsgProcessor`
 - Extracts email content
 - Handles Outlook-specific format
-- Extracts attachments metadata
+- Extracts the names of attachments and reads their content, including attached Outlook
+  messages, see [Attachments](#attachments)
 
 ### MBOX (`.mbox`)
 
@@ -156,6 +158,14 @@ Unix mailbox format files.
 - Processes multiple emails in a single file
 - Used by Thunderbird, Gmail exports, and other mail clients
 - Extracts headers and body content from each email
+- Reads attachments, see [Attachments](#attachments)
+
+### Attachments
+
+An attachment is read like a file on disk, by the processor for its type. Limits: 50 MB per
+attachment, 50 attachments per email, and three levels of nesting. Attachments that are not
+read, such as images and unsupported types, make the email count as "partly scanned"; the
+report gives the reason.
 
 ## Calendar Formats
 
@@ -254,18 +264,6 @@ vCard contact files.
 - Handles vCard formatting and escaping
 
 **Note**: vCard files typically contain extensive personal information.
-
-## Email Formats (Additional)
-
-### MBOX (`.mbox`)
-
-Unix mailbox format files.
-
-**Processor**: `MboxProcessor`
-- Extracts emails from MBOX mailboxes
-- Processes multiple emails in a single file
-- Used by Thunderbird, Gmail exports, and other mail clients
-- Extracts headers and body content from each email
 
 ## Configuration Formats
 

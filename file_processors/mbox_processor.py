@@ -3,9 +3,15 @@
 import email
 import logging
 from collections.abc import Iterator
+from email.policy import default
 
 from core import skip_counters
-from file_processors.base_processor import BaseFileProcessor
+from file_processors.embedded import ContainerProcessor, read_attachments
+from file_processors.eml_processor import (
+    EmlProcessor,
+    header_text,
+    iter_attachments,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -16,18 +22,19 @@ _MAX_MESSAGE_BYTES = 50 * 1024 * 1024  # 50 MB per message
 _MAX_MESSAGES = 100_000  # per mailbox
 
 
-class MboxProcessor(BaseFileProcessor):
+class MboxProcessor(ContainerProcessor):
     """Processor for MBOX mailbox files.
 
-    Extracts emails from Unix mailbox format (MBOX).
+    Extracts emails and their attachments from Unix mailbox format (MBOX).
     Used by Thunderbird, Gmail exports, and other mail clients.
     """
 
-    def extract_text(self, file_path: str) -> Iterator[str]:
+    def extract_text(self, file_path: str, *, depth: int = 0) -> Iterator[str]:
         """Extract text from MBOX mailbox file.
 
         Args:
             file_path: Path to the MBOX file
+            depth: How many containers surround this file
 
         Yields:
             Text content from each email in the mailbox
@@ -54,16 +61,15 @@ class MboxProcessor(BaseFileProcessor):
                     skip_counters.record_skip("mbox_message_too_large")
                     return None
                 try:
-                    return self._process_message(b"".join(current_message))
+                    return self._process_message(b"".join(current_message), depth)
                 except Exception as exc:
-                    # Skip messages that can't be parsed
                     _logger.debug(
-                        "Skipping unparseable message in MBOX: %s: %s",
+                        "Using raw text of unparseable message in MBOX: %s: %s",
                         file_path,
                         exc,
                     )
                     skip_counters.record_skip("mbox_message_unparseable")
-                    return None
+                    return b"".join(current_message).decode("utf-8", errors="replace")
 
             for line in f:
                 # Check if this is a new message delimiter
@@ -104,87 +110,19 @@ class MboxProcessor(BaseFileProcessor):
                 if msg_text:
                     yield msg_text
 
-    def _process_message(self, message_bytes: bytes) -> str:
-        """Process a single email message.
-
-        Args:
-            message_bytes: Raw email message bytes
-
-        Returns:
-            Extracted text from email
-        """
-        try:
-            # Parse email message
-            msg = email.message_from_bytes(message_bytes)
-
-            # Extract headers
-            headers = []
-            for header in ["From", "To", "Cc", "Bcc", "Subject", "Date"]:
-                value = msg.get(header, "")
-                if value:
-                    headers.append(f"{header}: {value}")
-
-            # Extract body
-            body_parts = []
-
-            if msg.is_multipart():
-                for part in msg.walk():
-                    content_type = part.get_content_type()
-                    if content_type == "text/plain":
-                        payload = part.get_payload(decode=True)
-                        if isinstance(payload, bytes):
-                            try:
-                                charset = part.get_content_charset() or "utf-8"
-                                body_parts.append(
-                                    payload.decode(charset, errors="replace")
-                                )
-                            except Exception as exc:
-                                _logger.debug(
-                                    "Failed to decode text/plain part: %s", exc
-                                )
-                    elif content_type == "text/html":
-                        # Extract text from HTML (simple approach)
-                        payload = part.get_payload(decode=True)
-                        if isinstance(payload, bytes):
-                            try:
-                                charset = part.get_content_charset() or "utf-8"
-                                html_text = payload.decode(charset, errors="replace")
-                                # Simple HTML tag removal
-                                import re
-
-                                html_text = re.sub(r"<[^>]+>", "", html_text)
-                                body_parts.append(html_text)
-                            except Exception as exc:
-                                _logger.debug(
-                                    "Failed to decode text/html part: %s", exc
-                                )
-                    elif not part.is_multipart():
-                        skip_counters.record_skip("mbox_attachment_not_read")
-            else:
-                # Single part message
-                payload = msg.get_payload(decode=True)
-                if isinstance(payload, bytes):
-                    try:
-                        charset = msg.get_content_charset() or "utf-8"
-                        body_parts.append(payload.decode(charset, errors="replace"))
-                    except Exception as exc:
-                        _logger.debug(
-                            "Failed to decode single-part message body: %s", exc
-                        )
-
-            # Combine headers and body
-            result = "\n".join(headers)
-            if body_parts:
-                result += "\n\n" + "\n".join(body_parts)
-
-            return result
-        except Exception as exc:
-            # Return raw text if parsing fails
-            _logger.debug("Email message parse failed, using raw text: %s", exc)
-            try:
-                return message_bytes.decode("utf-8", errors="replace")
-            except Exception:
-                return message_bytes.decode("latin-1", errors="replace")
+    def _process_message(self, message_bytes: bytes, depth: int) -> str:
+        """Return the text of a single message and its attachments."""
+        msg = email.message_from_bytes(message_bytes, policy=default)
+        headers = [
+            f"{name}: {value}"
+            for name in ("From", "To", "Cc", "Bcc", "Subject", "Date")
+            if (value := header_text(msg, name))
+        ]
+        parts = [
+            EmlProcessor().extract_body_text(msg),
+            *read_attachments(iter_attachments(msg), "mbox_attachment", depth),
+        ]
+        return "\n".join(headers) + "\n\n" + "\n".join(p for p in parts if p)
 
     @staticmethod
     def can_process(extension: str, file_path: str = "", mime_type: str = "") -> bool:

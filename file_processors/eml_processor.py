@@ -2,24 +2,99 @@
 
 import email
 import logging
-import os
-import tempfile
+from collections.abc import Iterator
+from email.header import decode_header, make_header
+from email.message import Message
 from email.policy import default
 
-from core import skip_counters
-from file_processors.base_processor import BaseFileProcessor
-from file_processors.image_processor import ImageProcessor
+from file_processors.embedded import (
+    Attachment,
+    ContainerProcessor,
+    read_attachments,
+)
 
 _logger = logging.getLogger(__name__)
 
-# Limits for recursive attachment extraction (defence against decompression bombs
-# and message/rfc822 loops).
-_MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024  # 50 MB per attachment
-_MAX_ATTACHMENTS = 50  # per message
-_MAX_ATTACHMENT_DEPTH = 3  # nested .eml within .eml within .eml
+_PII_HEADERS = (
+    "From",
+    "To",
+    "Cc",
+    "Bcc",
+    "Reply-To",
+    "Subject",
+    "Return-Path",
+    "Sender",
+    "Received",
+)
+
+# Parts that only sign the message and hold no content of their own.
+_SIGNATURE_TYPES = (
+    "application/pgp-signature",
+    "application/pkcs7-signature",
+    "application/x-pkcs7-signature",
+)
 
 
-class EmlProcessor(BaseFileProcessor):
+def header_text(msg: Message, name: str) -> str:
+    """Return a header with encoded words decoded, or "" if it is missing."""
+    try:
+        return str(msg.get(name) or "")
+    except Exception as exc:
+        # The parser of the standard library fails on some malformed headers.
+        _logger.debug("Using undecoded %s header: %s", name, exc)
+        values = [v for key, v in msg.raw_items() if key.lower() == name.lower()]
+        return str(values[0]) if values else ""
+
+
+def _filename(part: Message) -> str | None:
+    name = part.get_filename()
+    if name and "=?" in name:
+        # Not allowed there by the standard, but common.
+        try:
+            return str(make_header(decode_header(name)))
+        except Exception as exc:
+            _logger.debug("Using undecoded attachment name: %s", exc)
+    return name
+
+
+def _nested_headers(part: Message) -> str:
+    """Return the headers inside a ``message/*`` part.
+
+    These are the headers of a forwarded message, or the addresses in a delivery status,
+    which consists of headers only.
+    """
+    forwarded = part.get_content_type() == "message/rfc822"
+    return "\n".join(
+        f"{name}: {header_text(inner, name)}"
+        for inner in part.get_payload()
+        if isinstance(inner, Message)
+        for name in (_PII_HEADERS if forwarded else dict.fromkeys(inner.keys()))
+        if name in inner
+    )
+
+
+def iter_attachments(msg: Message) -> Iterator[Attachment]:
+    """Yield everything in *msg* that ``extract_body_text`` does not cover.
+
+    That includes parts without a file name, such as invitations.
+    """
+    for part in msg.walk():
+        content_type = part.get_content_type()
+        if (
+            part.is_multipart()
+            or content_type in ("text/plain", "text/html")
+            or content_type in _SIGNATURE_TYPES
+        ):
+            continue
+        payload = part.get_payload(decode=True)
+        yield Attachment(
+            payload if isinstance(payload, bytes) else None,
+            _filename(part),
+            content_type,
+        )
+
+
+class EmlProcessor(ContainerProcessor):
     """Processor for EML (Email Message) files.
 
     Extracts text from EML files using Python's built-in email module.
@@ -29,12 +104,12 @@ class EmlProcessor(BaseFileProcessor):
     is scanned for PII just like a standalone file).
     """
 
-    def extract_text(self, file_path: str, *, _depth: int = 0) -> str:
+    def extract_text(self, file_path: str, *, depth: int = 0) -> str:
         """Extract text from an EML file.
 
         Args:
             file_path: Path to the EML file
-            _depth: Internal recursion depth for nested .eml attachments.
+            depth: How many containers surround this file
 
         Returns:
             Extracted text content from headers, body and attachments
@@ -53,30 +128,20 @@ class EmlProcessor(BaseFileProcessor):
                 msg = email.message_from_bytes(eml_file.read(), policy=default)
 
             # Extract headers (these often contain PII)
-            headers_to_extract = [
-                "From",
-                "To",
-                "Cc",
-                "Bcc",
-                "Reply-To",
-                "Subject",
-                "Return-Path",
-                "Sender",
-                "Received",
-            ]
-
-            for header_name in headers_to_extract:
-                header_value = msg.get(header_name)
-                if header_value:
-                    text_parts.append(str(header_value))
+            for name in _PII_HEADERS:
+                value = header_text(msg, name)
+                if value:
+                    text_parts.append(value)
 
             # Extract body content
-            body_text = self._extract_body_text(msg)
+            body_text = self.extract_body_text(msg)
             if body_text:
                 text_parts.append(body_text)
 
             # Recursively extract text from attachments
-            text_parts.extend(self._extract_attachments(msg, _depth))
+            text_parts.extend(
+                read_attachments(iter_attachments(msg), "eml_attachment", depth)
+            )
 
         except FileNotFoundError:
             raise
@@ -88,108 +153,7 @@ class EmlProcessor(BaseFileProcessor):
 
         return " ".join(text_parts)
 
-    def _extract_attachments(
-        self, msg: email.message.EmailMessage, depth: int
-    ) -> list[str]:
-        """Extract text from attachments by routing them through the registry.
-
-        Body parts (text/plain, text/html) are already handled by
-        ``_extract_body_text`` and skipped here.  Each remaining attachment is written
-        to a temporary file and dispatched to the matching file processor, so attached
-        PDFs, spreadsheets, documents, etc. are scanned for PII as well.
-        """
-        if depth >= _MAX_ATTACHMENT_DEPTH:
-            if any(part.get_filename() for part in msg.walk()):
-                skip_counters.record_skip("eml_attachment_too_deep")
-            return []
-
-        # Lazy import avoids a circular import (registry imports this module).
-        from file_processors.registry import FileProcessorRegistry
-
-        parts: list[str] = []
-        count = 0
-        for part in msg.walk():
-            if part.get_content_maintype() == "multipart":
-                continue
-            filename = part.get_filename()
-            disposition = (part.get_content_disposition() or "").lower()
-            is_attachment = disposition == "attachment" or filename is not None
-            if not is_attachment:
-                continue
-            # Body text parts are covered elsewhere; avoid double extraction.
-            if part.get_content_type() in ("text/plain", "text/html"):
-                continue
-
-            payload = part.get_payload(decode=True)
-            if not isinstance(payload, bytes):
-                continue
-            if len(payload) > _MAX_ATTACHMENT_BYTES:
-                _logger.warning(
-                    "Skipping oversized email attachment (%d MB): %s",
-                    len(payload) // (1024 * 1024),
-                    filename or "<unnamed>",
-                )
-                skip_counters.record_skip("eml_attachment_oversized")
-                continue
-
-            count += 1
-            if count > _MAX_ATTACHMENTS:
-                _logger.warning(
-                    "Too many attachments; stopping at %d", _MAX_ATTACHMENTS
-                )
-                skip_counters.record_skip("eml_attachment_limit_reached")
-                break
-
-            text = self._extract_attachment_payload(
-                FileProcessorRegistry, payload, filename, part.get_content_type(), depth
-            )
-            if text and text.strip():
-                parts.append(f"[Attachment: {filename or 'unnamed'}]\n{text}")
-
-        return parts
-
-    def _extract_attachment_payload(
-        self,
-        registry,
-        payload: bytes,
-        filename: str | None,
-        content_type: str,
-        depth: int,
-    ) -> str:
-        """Write *payload* to a temp file and extract text via the matching processor."""
-        ext = os.path.splitext(filename)[1].lower() if filename else ""
-        tmp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(suffix=ext or ".bin", delete=False) as tmp:
-                tmp.write(payload)
-                tmp_path = tmp.name
-
-            processor = registry.get_processor(ext, tmp_path, content_type)
-            if processor is None or isinstance(processor, ImageProcessor):
-                skip_counters.record_skip("eml_attachment_unsupported")
-                return ""
-
-            # Nested .eml: pass recursion depth to enforce the depth limit.
-            if isinstance(processor, EmlProcessor):
-                result = processor.extract_text(tmp_path, _depth=depth + 1)
-            else:
-                result = processor.extract_text(tmp_path)
-
-            if isinstance(result, str):
-                return result
-            return "\n".join(chunk for chunk in result)
-        except Exception as exc:
-            _logger.debug("Skipping unreadable email attachment %s: %s", filename, exc)
-            skip_counters.record_skip("eml_attachment_unreadable")
-            return ""
-        finally:
-            if tmp_path:
-                try:
-                    os.unlink(tmp_path)
-                except OSError as exc:
-                    _logger.debug("Failed to remove temp file %s: %s", tmp_path, exc)
-
-    def _extract_body_text(self, msg: email.message.EmailMessage) -> str:
+    def extract_body_text(self, msg: Message) -> str:
         """Extract text from email body, handling multipart messages.
 
         Args:
@@ -205,7 +169,11 @@ class EmlProcessor(BaseFileProcessor):
             for part in msg.walk():
                 content_type = part.get_content_type()
 
-                if content_type == "text/plain":
+                if part.is_multipart():
+                    if part.get_content_maintype() == "message":
+                        text_parts.append(_nested_headers(part))
+
+                elif content_type == "text/plain":
                     payload = part.get_payload(decode=True)
                     if isinstance(payload, bytes):
                         try:
