@@ -7,8 +7,8 @@ either side are welcome.
 
 ## Supported versions
 
-There are no tagged releases yet. Security fixes land on the `main` branch;
-use the latest commit on `main`.
+Only the latest release is supported. Security fixes land on the `main` branch and are part
+of the next release.
 
 ## Reporting a vulnerability
 

@@ -2944,7 +2944,7 @@ wheels = [
 
 [[package]]
 name = "pbd-toolkit"
-version = "1.0.0"
+version = "0.9.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },

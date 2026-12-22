@@ -1,9 +1,10 @@
 # Changelog
 
 Changes that users notice. The format follows [Keep a Changelog](https://keepachangelog.com/),
-the versions follow [Semantic Versioning](https://semver.org/).
+the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version
+(0.9 to 0.10) may contain changes that need action.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-22
 
 The first release. The lists below are for users who ran an earlier state from source.
 

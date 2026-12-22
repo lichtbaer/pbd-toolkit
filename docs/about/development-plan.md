@@ -180,8 +180,17 @@ name from the first release.
 creates a draft release (see [Contributing](contributing.md#releasing)), and CI tests the
 installed wheel. Publishing to PyPI is not decided.
 
+**2.3 is done** (2026-12-22): #78, #80, #86, #95 and the trackers #81 and #102 are closed.
+
+The first version is **0.9.0**, not 1.0: milestone 4 removes options, and 1.0 promises that
+such changes do not happen without a new major version.
+
 **Done when:** `pip install <wheel>` in a clean environment gives a working German CLI
 and exactly one top-level package.
+
+**Directly after the release:** translate the help texts (#98, M). Scan output is German with
+`LANGUAGE=de`, but `--help` is still English. This breaks nothing, so it does not delay the
+release.
 
 ### Milestone 3: detection quality
 

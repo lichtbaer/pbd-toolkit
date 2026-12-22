@@ -15,6 +15,11 @@ git clone <repository-url>
 cd pbd-toolkit
 ```
 
+To use a release instead of the source code, download the `.whl` file from the
+[releases page](https://github.com/lichtbaer/pbd-toolkit/releases), create the virtual
+environment below and run `pip install ./pbd_toolkit-<version>-py3-none-any.whl`. For
+optional features, add the extras: `pip install "./pbd_toolkit-<version>-py3-none-any.whl[office,images]"`.
+
 ### 2. Create Virtual Environment (Recommended)
 
 ```bash
