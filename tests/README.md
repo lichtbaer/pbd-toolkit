@@ -46,11 +46,9 @@ pytest -m "not integration"
 
 ## Test Coverage
 
-The test suite aims for >80% code coverage long-term. CI enforces a ratcheting
-floor via `fail_under` in `pyproject.toml` (`[tool.coverage.report]`) — currently
-65%, just below the ~67% measured after the #93 coverage push. Raise the floor
-as coverage improves; never lower it without explicit justification. Run
-coverage reports to see current coverage:
+CI fails if the coverage falls below `fail_under` in `pyproject.toml`
+(`[tool.coverage.report]`). Raise that value as coverage improves; never lower it
+without explicit justification. Show the current coverage:
 
 ```bash
 pytest --cov=. --cov-report=term-missing

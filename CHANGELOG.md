@@ -42,4 +42,5 @@ The first release. The lists below are for users who ran an earlier state from s
   Scans that were killed are shown as interrupted, and their findings no longer count.
 - Pseudonyms can no longer be recovered by guessing names: they depend on a secret key.
 - `export-config` no longer writes API keys to the file.
-- `pbd-toolkit query` works with a saved index.
+- `pbd-toolkit query` works with a saved index, and reports an index that it cannot load
+  instead of "no results". The extra `vector` now installs `faiss-cpu`, which both need.
