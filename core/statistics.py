@@ -30,6 +30,8 @@ class Statistics:
     # File statistics
     total_files_found: int = 0
     files_processed: int = 0
+    # Part of files_processed: skipped by --incremental, no finding last time.
+    files_unchanged: int = 0
     extension_counts: dict[str, int] = field(default_factory=dict)
 
     # Processing statistics
@@ -180,6 +182,7 @@ class Statistics:
         return {
             "files_scanned": self.total_files_found,
             "files_analyzed": self.files_processed,
+            "files_unchanged": self.files_unchanged,
             "matches_found": self.matches_found,
             "matches_by_engine": dict(
                 sorted(

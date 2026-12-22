@@ -444,8 +444,31 @@ class TextProcessor:
                           Receives (error_message, file_path)
 
         Returns:
-            True if the file was analysed without errors, False otherwise
+            True if the whole file was analysed. False if the type is unsupported, an
+            error occurred or some content had to be skipped.
         """
+        complete = False
+        try:
+            complete = self._process_file_content(file_info, error_callback)
+        finally:
+            # File processors and the LLM engine record content skipped during
+            # extraction/detection (e.g. an undecodable BLOB, an unparseable
+            # attachment) against this thread's skip_counters rather than raising,
+            # so one bad record does not fail the file. Drain them into the shared
+            # per-scan Statistics here so they're visible in scan summaries.
+            skipped = skip_counters.drain()
+            if skipped and self.statistics:
+                with self._process_lock:
+                    for reason, count in skipped.items():
+                        self.statistics.add_skip(reason, count)
+        return complete and not skipped
+
+    def _process_file_content(
+        self,
+        file_info: FileInfo,
+        error_callback: Callable[[str, str], None] | None,
+    ) -> bool:
+        """Do the work of :meth:`process_file`; skipped content is not considered."""
         reported: set[str] = set()
 
         def report_error(msg: str, path: str) -> None:
@@ -613,17 +636,6 @@ class TextProcessor:
             )
             self._add_error(error_msg, full_path, error_callback)
             return False
-        finally:
-            # File processors and the LLM engine record content skipped during
-            # extraction/detection (e.g. an undecodable BLOB, an unparseable
-            # attachment) against this thread's skip_counters rather than raising,
-            # so the resilience behavior above is unaffected. Drain them into the
-            # shared per-scan Statistics here so they're visible in scan summaries.
-            skipped = skip_counters.drain()
-            if skipped and self.statistics:
-                with self._process_lock:
-                    for reason, count in skipped.items():
-                        self.statistics.add_skip(reason, count)
 
     def _vector_triage_pass(self, text: str) -> bool:
         """Return True if the vector engine detects a PII signal in *text*.

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 03:27+0000\n"
+"POT-Creation-Date: 2026-12-22 03:31+0000\n"
 "PO-Revision-Date: 2026-07-21 20:48+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -480,6 +480,9 @@ msgstr "Top PII types (all sessions):"
 #, python-brace-format
 msgid "Total NER processing time: {:.2f}s"
 msgstr "Total NER processing time: {:.2f}s"
+
+msgid "Unchanged, no findings before:"
+msgstr "Unchanged, no findings before:"
 
 msgid ""
 "Warning: --api-key is deprecated because the key is visible in the "

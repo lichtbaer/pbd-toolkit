@@ -447,6 +447,7 @@ class TestPrintConsoleSummary:
         assert data["statistics"] == {
             "files_scanned": 10,
             "files_analyzed": 5,
+            "files_unchanged": 0,
             "matches_found": 3,
             "errors": 1,
             "throughput_files_per_sec": 0.5,

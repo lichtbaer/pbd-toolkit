@@ -117,7 +117,7 @@ Size: S = one small pull request, M = a few, L = a series.
 
 ### Milestone 1: trustworthy and safe (first)
 
-Status (2026-12-22): **1.1 to 1.4 are done.**
+Status (2026-12-22): **1.1 to 1.5 are done.**
 
 - **1.3 was worse than S1 describes.** With `--multimodal`, *text* from an Ollama scan also
   went to OpenAI, because the image option replaced the text provider. Both are fixed in
@@ -132,6 +132,11 @@ Status (2026-12-22): **1.1 to 1.4 are done.**
   in the analytics database, and makes `--pydantic-ai-base-url` work for the `ollama`
   provider. Behaviour change: a requested engine that is not available now exits with code 4.
   Runtime failures are listed as errors but leave the exit code at 0 until 1.6.
+- **1.5 is solved differently from the plan below.** The cache remembers only files that were
+  scanned completely and had no finding; all others are scanned again. This keeps the gate,
+  reports and redaction complete without storing PII in another file. The cost: repeated
+  scans save less time where many files have findings. Content that an extractor skips
+  without recording it (R7) is still cached as complete until 1.6.
 
 | Order | Work | Size | Fixes |
 |---|---|---|---|

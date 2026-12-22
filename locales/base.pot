@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 03:27+0000\n"
+"POT-Creation-Date: 2026-12-22 03:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -459,6 +459,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Total NER processing time: {:.2f}s"
+msgstr ""
+
+msgid "Unchanged, no findings before:"
 msgstr ""
 
 msgid ""

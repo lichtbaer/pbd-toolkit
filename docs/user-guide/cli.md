@@ -441,6 +441,26 @@ pbd-toolkit scan ./src --regex --fail-on-severity HIGH --quiet
 
 The `ci` and `credentials` profiles set `fail_on_severity: HIGH`.
 
+### `--incremental`
+
+Skip files that were scanned completely before, had no finding and have not changed.
+
+```bash
+pbd-toolkit scan /data --regex --incremental --cache-path ./scan-cache.db
+```
+
+- Files with findings, errors or skipped content are always scanned again. Reports,
+  `--fail-on-severity` and redaction therefore cover the same findings as a full scan.
+- Every file is scanned again if anything changes that decides what is found: engines,
+  models, patterns, thresholds, the whitelist, the tool or an installed package.
+- The cache is stored in the output directory unless you set `--cache-path`. It contains
+  file paths and checksums, but no findings, and only its owner can read it.
+- The summary shows how many files were skipped as unchanged.
+- A model that changes under the same name, for example behind an LLM endpoint, is not
+  noticed. Delete the cache file after such a change.
+- The option has no effect together with `--vector-save-index`, because the saved index
+  must contain every file.
+
 ### `--summary-format`
 
 Format for summary output. Use `json` for machine-readable output.

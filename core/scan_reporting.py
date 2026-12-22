@@ -268,6 +268,7 @@ def print_console_summary(
             "statistics": {
                 "files_scanned": context.statistics.total_files_found,
                 "files_analyzed": context.statistics.files_processed,
+                "files_unchanged": context.statistics.files_unchanged,
                 "matches_found": context.statistics.matches_found,
                 "errors": context.statistics.total_errors,
                 "throughput_files_per_sec": context.statistics.files_per_second,
@@ -306,6 +307,10 @@ def print_console_summary(
     typer.echo(
         f"  {context._('Files analyzed:')}     {context.statistics.files_processed:,}"
     )
+    if context.statistics.files_unchanged:
+        typer.echo(
+            f"  {context._('Unchanged, no findings before:')} {context.statistics.files_unchanged:,}"
+        )
     typer.echo(
         f"  {context._('Matches found:')}      {context.statistics.matches_found:,}"
     )

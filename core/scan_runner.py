@@ -268,13 +268,27 @@ class ScanRunner:
 
         # --- Incremental cache -------------------------------------------------
         scan_cache = None
-        if request.incremental:
-            from core.scan_cache import ScanCache
+        if request.incremental and config.vector_save_index:
+            # The saved index must contain every file, also unchanged ones.
+            logger.warning(
+                "Incremental scanning is ignored because a vector index is saved"
+            )
+        elif request.incremental:
+            from core.scan_cache import ScanCache, scan_fingerprint
 
             _cache_path = request.cache_path or os.path.join(
                 request.output_dir or ".", ".pbd_scan_cache.db"
             )
-            scan_cache = ScanCache(cache_path=_cache_path, logger=logger)
+            scan_cache = ScanCache(
+                cache_path=_cache_path,
+                logger=logger,
+                fingerprint=scan_fingerprint(
+                    config,
+                    whitelist=pmc.whitelist,
+                    min_confidence=request.min_confidence,
+                    validate_structured_findings=request.validate_structured_findings,
+                ),
+            )
             _cache_stats = scan_cache.stats()
             logger.info(
                 "Incremental scanning enabled. Cache: %s (%s entries)",
@@ -312,12 +326,22 @@ class ScanRunner:
                     logger.debug(
                         "Incremental: skipping unchanged file %s", file_info.path
                     )
-                return
-
-            text_processor.process_file(file_info, error_callback=add_error)
-
-            if scan_cache is not None:
-                scan_cache.mark_scanned(file_info.path)
+                with _stats_lock:
+                    statistics.files_unchanged += 1
+            else:
+                state = scan_cache.file_state(file_info.path) if scan_cache else None
+                complete = text_processor.process_file(
+                    file_info, error_callback=add_error
+                )
+                # Files with findings are scanned again next time, so that every
+                # report and gate sees them and the cache holds no PII.
+                if (
+                    scan_cache is not None
+                    and state is not None
+                    and complete
+                    and not pmc.has_matches(file_info.path)
+                ):
+                    scan_cache.mark_scanned(file_info.path, state)
 
             if statistics_aggregator:
                 with _stats_lock:

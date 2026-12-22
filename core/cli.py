@@ -369,7 +369,7 @@ def scan(
     incremental: bool = typer.Option(
         False,
         "--incremental",
-        help="Skip files whose content has not changed since the last scan (SHA-256 + mtime cache).",
+        help="Skip files that had no findings in the last complete scan and have not changed since. Changed scan options trigger a full scan.",
     ),
     cache_path: str | None = typer.Option(
         None,
