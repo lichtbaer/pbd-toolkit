@@ -117,13 +117,21 @@ pbd-toolkit scan /data/images --multimodal \
 ```
 
 **Options**:
-- `--multimodal-api-base`: API base URL (defaults to `--openai-api-base`)
+- `--multimodal-api-base`: Endpoint that receives the images. Required, unless a non-default
+  `--openai-api-base` is set or text already uses an OpenAI provider (then its endpoint is used).
+  The scan stops with exit code 4 if no endpoint was chosen.
 - `--multimodal-api-key`: API key (defaults to `--openai-api-key` or `OPENAI_API_KEY`)
 - `--multimodal-model`: Vision-capable model name
 - `--multimodal-timeout`: Timeout in seconds (default: `60`)
 
 !!! note "Local endpoints"
     vLLM/LocalAI are typically OpenAI-compatible and often run without auth. If your endpoint does not require a key, you can omit `--multimodal-api-key`.
+
+!!! note "Where data goes"
+    `--multimodal` does not change where text is sent: with `--pydantic-ai-provider ollama`,
+    text stays with Ollama. Before scanning, the tool logs a warning for every other machine
+    that will receive text or images. With `--multimodal` as the only LLM option, text files
+    are sent to the image endpoint as well.
 
 ### `--vector-search`
 

@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from gliner import GLiNER
 
 from core import constants
+from core.llm_endpoints import require_multimodal_base_url
 from core.resources import load_config_types
 
 
@@ -549,9 +550,6 @@ class Config:
         # Multimodal configuration
         if hasattr(args, "multimodal_api_base"):
             config.multimodal_api_base = args.multimodal_api_base
-        elif config.use_multimodal:
-            # Default to openai_api_base if not specified
-            config.multimodal_api_base = config.openai_api_base
         if hasattr(args, "multimodal_api_key"):
             config.multimodal_api_key = args.multimodal_api_key
         elif config.use_multimodal:
@@ -585,6 +583,10 @@ class Config:
             config.pydantic_ai_api_key = args.pydantic_ai_api_key
         if hasattr(args, "pydantic_ai_base_url"):
             config.pydantic_ai_base_url = args.pydantic_ai_base_url
+
+        # Fail before anything is scanned if images have no chosen destination.
+        if config.use_multimodal:
+            config.multimodal_api_base = require_multimodal_base_url(config)
 
         # Load regex pattern
         config._load_regex_pattern()

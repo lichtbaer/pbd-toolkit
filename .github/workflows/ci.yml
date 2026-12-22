@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: ["**"]
+  # New advisories appear without any commit; a weekly run on the default branch
+  # reports them. (GitHub pauses schedules after 60 days without activity.)
+  schedule:
+    - cron: "23 5 * * 1"
 
 # The workflow only reads the repository; no job writes to GitHub.
 permissions:
@@ -171,4 +175,8 @@ jobs:
           # --no-deps: the export is already a complete, resolved set.
           uv export --frozen --format requirements-txt --no-emit-project ${SYNC_EXTRAS} \
             -o requirements-lock.txt
-          uvx pip-audit==2.10.1 -r requirements-lock.txt --no-deps --progress-spinner off
+          # Exceptions: only without an available fix, with reason and date.
+          # - CVE-2026-137940 (Pillow, 2026-12-22): crash in ImageMath division,
+          #   which this project does not use. Remove once Pillow ships a fix.
+          uvx pip-audit==2.10.1 -r requirements-lock.txt --no-deps --progress-spinner off \
+            --ignore-vuln CVE-2026-137940

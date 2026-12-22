@@ -1,5 +1,7 @@
 # Roadmap
 
+> Current priorities are in the [Development Plan](development-plan.md).
+
 This roadmap reflects the current direction of this fork. Items are grouped by timeframe and may change based on feedback and contributions.
 
 ## Recently completed

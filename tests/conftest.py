@@ -8,6 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from core import skip_counters
 from core.config import Config, NerStats, RuntimeConfig, ScanConfig
 
 
@@ -52,6 +53,19 @@ def build_config(**overrides) -> Config:
             raise AttributeError(f"Config has no field {name!r}")
         setattr(config, name, value)
     return config
+
+
+@pytest.fixture(autouse=True)
+def _clean_skip_counters():
+    """Isolate the thread-local skip counters between tests.
+
+    Tests that call a file processor directly record skips but never drain them
+    (only ``TextProcessor.process_file`` does), which made later tests depend on
+    execution order.
+    """
+    skip_counters.drain()
+    yield
+    skip_counters.drain()
 
 
 @pytest.fixture

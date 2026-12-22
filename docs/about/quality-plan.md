@@ -1,5 +1,9 @@
 # Quality Improvement Plan
 
+> The order of the remaining work (Phases 3 to 5) is now set by the
+> [Development Plan](development-plan.md) (2026-12-22). This page remains the detailed
+> reference for those phases.
+
 Status: proposal (2026-09-05). This document is the result of a multi-perspective
 review of the code base (architecture, security & data protection, tests, docs /
 packaging / governance) plus a measured baseline. It lists concrete findings with
