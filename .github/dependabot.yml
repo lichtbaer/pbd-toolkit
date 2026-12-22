@@ -3,17 +3,31 @@ updates:
   # Python dependencies: `uv` keeps uv.lock (the set CI installs) current;
   # `pip` still covers requirements*.txt for users who install from those.
   # Until requirements*.txt are retired the two may open overlapping PRs.
+  # One grouped PR: the audit covers the whole lock, so separate PRs block each
+  # other as soon as two packages have advisories. "all" includes transitive
+  # packages (pyjwt, urllib3, ...), which are otherwise never bumped.
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    allow:
+      - dependency-type: "all"
+    groups:
+      python-lock:
+        patterns: ["*"]
+      python-lock-security:
+        applies-to: security-updates
+        patterns: ["*"]
 
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    groups:
+      python-requirements:
+        patterns: ["*"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
