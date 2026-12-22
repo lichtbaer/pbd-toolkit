@@ -552,34 +552,22 @@ def finalize_analytics(
     context: ApplicationContext,
     logger: logging.Logger,
 ) -> None:
-    """Complete analytics session with final statistics."""
+    """Store the result of the scan in the analytics database."""
     if not analytics_store or not analytics_session_id:
         return
 
+    statistics = context.statistics
     try:
         analytics_store.complete_session(
-            session_id=analytics_session_id,
-            total_files=context.statistics.total_files_found,
-            files_processed=context.statistics.files_processed,
-            total_matches=context.statistics.matches_found,
-            total_errors=context.statistics.total_errors,
-            duration_sec=context.statistics.duration_seconds,
+            analytics_session_id,
+            total_files=statistics.total_files_found,
+            files_processed=statistics.files_processed,
+            total_errors=statistics.total_errors,
+            duration_sec=statistics.duration_seconds,
+            findings=context.match_container.pii_matches,
+            files_by_extension=statistics.extension_counts,
+            engine_usage=statistics.engine_usage,
+            coverage=context.coverage.summary(),
         )
-        for (
-            engine_name,
-            match_count,
-        ) in context.statistics.matches_by_engine.items():
-            analytics_store.record_engine_stats(
-                session_id=analytics_session_id,
-                engine=engine_name,
-                matches_found=match_count,
-            )
-        for ext, ext_count in context.statistics.extension_counts.items():
-            analytics_store.record_file_type_stats(
-                session_id=analytics_session_id,
-                extension=ext,
-                files_scanned=ext_count,
-            )
-        analytics_store.close()
     except Exception as exc:
         logger.warning("Failed to finalize analytics session: %s", exc)

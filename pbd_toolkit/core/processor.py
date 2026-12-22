@@ -227,6 +227,9 @@ class TextProcessor:
                 self.config.ner_stats.errors += 1
                 if self.statistics:
                     self.statistics.ner_stats.errors += 1
+        if self.statistics:
+            with self._process_lock:
+                self.statistics.add_engine_usage(engine_name, errors=1)
         msg = f"Engine '{engine_name}' error for {file_path}: {type(error).__name__}: {error}"
         log_fn = getattr(self.config.logger, level, self.config.logger.warning)
         log_fn(msg, exc_info=self.config.verbose)
@@ -434,12 +437,19 @@ class TextProcessor:
         engine_lock = self._engine_locks.get(engine.name)
         lock_ctx = engine_lock if engine_lock is not None else nullcontext()
         with lock_ctx:
-            if image_path is not None:
-                # Only ever called with the PydanticAI engine (see process_file),
-                # which is the sole DetectionEngine implementation accepting
-                # image_path; the Protocol itself does not declare it.
-                return engine.detect(text, labels, image_path=image_path)  # type: ignore[call-arg]
-            return engine.detect(text, labels)
+            start = time.perf_counter()  # Without the time spent waiting for the lock.
+            try:
+                if image_path is not None:
+                    # Only ever called with the PydanticAI engine (see process_file),
+                    # which is the sole DetectionEngine implementation accepting
+                    # image_path; the Protocol itself does not declare it.
+                    return engine.detect(text, labels, image_path=image_path)  # type: ignore[call-arg]
+                return engine.detect(text, labels)
+            finally:
+                seconds = time.perf_counter() - start
+                if self.statistics:
+                    with self._process_lock:
+                        self.statistics.add_engine_usage(engine.name, seconds)
 
     def process_file(
         self,

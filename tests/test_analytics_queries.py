@@ -5,6 +5,19 @@ import pytest
 from pbd_toolkit.analytics.database import AnalyticsDatabase
 from pbd_toolkit.analytics.queries import AnalyticsQueries
 from pbd_toolkit.analytics.store import AnalyticsStore
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.statistics import EngineUsage
+
+
+def finding(file, type, severity="MEDIUM", confidence=0.9, engine="regex"):
+    return PiiMatch(
+        text="secret",
+        file=file,
+        type=type,
+        severity=severity,
+        ner_score=confidence,
+        engine=engine,
+    )
 
 
 @pytest.fixture
@@ -19,35 +32,33 @@ def db_and_store(tmp_path):
     sid1 = store.create_session(
         scan_path="/data/project1", config_summary={"engines": ["regex"]}
     )
-    store.record_finding(
-        sid1, "/data/project1/a.pdf", "REGEX_EMAIL", "regex", "MEDIUM", 0.9
-    )
-    store.record_finding(
-        sid1, "/data/project1/a.pdf", "REGEX_IBAN", "regex", "HIGH", 0.95
-    )
-    store.record_finding(
-        sid1, "/data/project1/b.docx", "REGEX_PHONE", "regex", "LOW", 0.8
-    )
-    store.record_engine_stats(sid1, "regex", matches_found=3, files_processed=10)
-    store.record_file_type_stats(sid1, ".pdf", files_scanned=5, matches_found=2)
-    store.record_file_type_stats(sid1, ".docx", files_scanned=5, matches_found=1)
     store.complete_session(
-        sid1, total_files=10, files_processed=10, total_matches=3, duration_sec=2.5
+        sid1,
+        total_files=10,
+        files_processed=10,
+        duration_sec=2.5,
+        findings=[
+            finding("/data/project1/a.pdf", "REGEX_EMAIL", "MEDIUM", 0.9),
+            finding("/data/project1/a.pdf", "REGEX_IBAN", "HIGH", 0.95),
+            finding("/data/project1/b.docx", "REGEX_PHONE", "LOW", 0.8),
+        ],
+        files_by_extension={".pdf": 5, ".docx": 5},
+        engine_usage={"regex": EngineUsage(seconds=0.5)},
     )
 
     sid2 = store.create_session(
         scan_path="/data/project2", config_summary={"engines": ["regex", "gliner"]}
     )
-    store.record_finding(
-        sid2, "/data/project2/c.txt", "REGEX_EMAIL", "regex", "MEDIUM", 0.85
-    )
-    store.record_finding(
-        sid2, "/data/project2/c.txt", "NER_PERSON", "gliner", "HIGH", 0.7
-    )
-    store.record_engine_stats(sid2, "regex", matches_found=1, files_processed=5)
-    store.record_engine_stats(sid2, "gliner", matches_found=1, files_processed=5)
     store.complete_session(
-        sid2, total_files=5, files_processed=5, total_matches=2, duration_sec=1.0
+        sid2,
+        total_files=5,
+        files_processed=5,
+        duration_sec=1.0,
+        findings=[
+            finding("/data/project2/c.txt", "REGEX_EMAIL", "MEDIUM", 0.85),
+            finding("/data/project2/c.txt", "NER_PERSON", "HIGH", 0.7, "gliner"),
+        ],
+        files_by_extension={".txt": 5},
     )
 
     yield {"db": db, "store": store, "queries": queries, "sid1": sid1, "sid2": sid2}
@@ -181,10 +192,9 @@ class TestAnalyticalQueries:
     def test_trend_over_time(self, db_and_store):
         q = db_and_store["queries"]
         trend = q.get_trend_over_time(days=1)
-        assert isinstance(trend, list)
-        # Should have findings for today
-        if trend:
-            assert trend[0]["total_findings"] > 0
+        # One entry, or two if the scans ran around midnight.
+        assert trend[-1]["total_findings"] == 5
+        assert sum(entry["sessions"] for entry in trend) == 2
 
     def test_dashboard_summary(self, db_and_store):
         q = db_and_store["queries"]

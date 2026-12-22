@@ -16,6 +16,14 @@ class NerStats:
 
 
 @dataclass
+class EngineUsage:
+    """Time and errors of one detection engine."""
+
+    seconds: float = 0.0
+    errors: int = 0
+
+
+@dataclass
 class Statistics:
     """Central statistics tracking for PII analysis.
 
@@ -40,6 +48,8 @@ class Statistics:
     errors_by_type: dict[str, int] = field(default_factory=dict)
     # Per-engine match counts (engine_name -> number of matches found)
     matches_by_engine: dict[str, int] = field(default_factory=dict)
+    # Detection time and errors per engine; contains every engine that ran
+    engine_usage: dict[str, EngineUsage] = field(default_factory=dict)
     # Content skipped without failing the whole file/scan (e.g. an undecodable
     # BLOB, an unparseable email attachment, an LLM response that didn't match
     # the expected schema) — reason -> number of skipped records.
@@ -126,6 +136,20 @@ class Statistics:
         self.matches_found += 1
         if engine:
             self.matches_by_engine[engine] = self.matches_by_engine.get(engine, 0) + 1
+
+    def add_engine_usage(
+        self, engine: str, seconds: float = 0.0, errors: int = 0
+    ) -> None:
+        """Add detection time and errors of one engine.
+
+        Args:
+            engine: Name of the engine.
+            seconds: Time spent in the engine.
+            errors: Number of failed calls.
+        """
+        usage = self.engine_usage.setdefault(engine, EngineUsage())
+        usage.seconds += seconds
+        usage.errors += errors
 
     def add_error(self, error_type: str) -> None:
         """Record an error.

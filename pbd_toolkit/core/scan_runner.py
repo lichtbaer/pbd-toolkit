@@ -90,10 +90,10 @@ class ScanRequest:
     statistics_strict: bool = False
     statistics_output: str | None = None
 
-    # Analytics: caller owns the store + session lifecycle decision.
+    # Analytics: the runner stores the result; the caller creates and closes the
+    # store and records failures.
     analytics_store: AnalyticsStoreProtocol | None = None
     analytics_session_id: str | None = None
-    finalize_analytics_session: bool = True
 
     # CI/CD gate decision data.
     fail_on_severity: str | None = None
@@ -244,13 +244,6 @@ class ScanRunner:
             output_format=request.output_format,
             output_file_path=request.output_file_path,
         )
-
-        if request.analytics_store is not None:
-            context.analytics_store = request.analytics_store
-            context.analytics_session_id = request.analytics_session_id
-            pmc.set_analytics_store(
-                request.analytics_store, request.analytics_session_id
-            )
 
         # --- Whitelist ---------------------------------------------------------
         import os
@@ -444,13 +437,9 @@ class ScanRunner:
 
         statistics.stop()
 
-        if request.finalize_analytics_session:
-            scan_reporting.finalize_analytics(
-                request.analytics_store,
-                request.analytics_session_id,
-                context,
-                logger,
-            )
+        scan_reporting.finalize_analytics(
+            request.analytics_store, request.analytics_session_id, context, logger
+        )
 
         scan_reporting.log_scan_results(context, errors, scan_result=scan_result)
 

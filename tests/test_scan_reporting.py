@@ -23,7 +23,7 @@ from pbd_toolkit.core.context import ApplicationContext
 from pbd_toolkit.core.exceptions import OutputError
 from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
 from pbd_toolkit.core.scanner import ScanResult
-from pbd_toolkit.core.statistics import Statistics
+from pbd_toolkit.core.statistics import EngineUsage, Statistics
 from pbd_toolkit.core.statistics_aggregator import StatisticsAggregator
 from pbd_toolkit.core.writers import JsonWriter, OutputWriter
 
@@ -701,21 +701,11 @@ class FakeAnalyticsStore:
     def __init__(self, fail: bool = False):
         self.calls: list[tuple[str, dict]] = []
         self.fail = fail
-        self.closed = False
 
-    def complete_session(self, **kw):
+    def complete_session(self, session_id, **kw):
         if self.fail:
             raise RuntimeError("db locked")
-        self.calls.append(("complete_session", kw))
-
-    def record_engine_stats(self, **kw):
-        self.calls.append(("record_engine_stats", kw))
-
-    def record_file_type_stats(self, **kw):
-        self.calls.append(("record_file_type_stats", kw))
-
-    def close(self):
-        self.closed = True
+        self.calls.append((session_id, kw))
 
 
 class TestFinalizeAnalytics:
@@ -725,42 +715,34 @@ class TestFinalizeAnalytics:
         scan_reporting.finalize_analytics(None, "sid", ctx, logger)
         scan_reporting.finalize_analytics(store, None, ctx, logger)
         assert store.calls == []
-        assert store.closed is False
 
-    def test_records_everything_and_closes(self, make_context, logger):
-        ctx = make_context()
+    def test_passes_the_whole_result(self, make_context, logger):
+        match = PiiMatch(text="x", file="/a.txt", type="REGEX_EMAIL")
+        ctx = make_context(matches=[match])
         ctx.statistics.total_files_found = 7
         ctx.statistics.files_processed = 6
-        ctx.statistics.matches_found = 3
         ctx.statistics.add_error("e")
-        ctx.statistics.matches_by_engine = {"regex": 2, "gliner": 1}
+        ctx.statistics.add_engine_usage("regex", 0.5)
         ctx.statistics.extension_counts = {".txt": 5, ".pdf": 2}
         store = FakeAnalyticsStore()
 
         scan_reporting.finalize_analytics(store, "sid-1", ctx, logger)
 
-        assert store.calls[0] == (
-            "complete_session",
-            {
-                "session_id": "sid-1",
-                "total_files": 7,
-                "files_processed": 6,
-                "total_matches": 3,
-                "total_errors": 1,
-                "duration_sec": pytest.approx(10.0),
-            },
-        )
-        engine_calls = [c[1] for c in store.calls if c[0] == "record_engine_stats"]
-        assert engine_calls == [
-            {"session_id": "sid-1", "engine": "regex", "matches_found": 2},
-            {"session_id": "sid-1", "engine": "gliner", "matches_found": 1},
+        assert store.calls == [
+            (
+                "sid-1",
+                {
+                    "total_files": 7,
+                    "files_processed": 6,
+                    "total_errors": 1,
+                    "duration_sec": pytest.approx(10.0),
+                    "findings": [match],
+                    "files_by_extension": {".txt": 5, ".pdf": 2},
+                    "engine_usage": {"regex": EngineUsage(seconds=0.5)},
+                    "coverage": ctx.coverage.summary(),
+                },
+            )
         ]
-        ext_calls = [c[1] for c in store.calls if c[0] == "record_file_type_stats"]
-        assert ext_calls == [
-            {"session_id": "sid-1", "extension": ".txt", "files_scanned": 5},
-            {"session_id": "sid-1", "extension": ".pdf", "files_scanned": 2},
-        ]
-        assert store.closed is True
 
     def test_store_failure_is_logged_as_warning(self, make_context, logger, caplog):
         ctx = make_context()
@@ -769,7 +751,6 @@ class TestFinalizeAnalytics:
         with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
             scan_reporting.finalize_analytics(store, "sid", ctx, logger)
 
-        assert store.closed is False
         assert any(
             r.levelno == logging.WARNING
             and "Failed to finalize analytics session: db locked" in r.getMessage()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 03:42+0000\n"
+"POT-Creation-Date: 2026-12-22 08:21+0000\n"
 "PO-Revision-Date: 2026-07-21 20:48+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: de\n"
@@ -388,9 +388,6 @@ msgstr "Ausgabeverzeichnis:"
 msgid "Output file:"
 msgstr "Ausgabedatei:"
 
-msgid "Overall severity distribution (all sessions):"
-msgstr "Gesamtverteilung der Schweregrade (alle Scans):"
-
 #, python-brace-format
 msgid "Performance of analysis: {} analyzed files per second"
 msgstr "Analyseleistung: {} analysierte Dateien pro Sekunde"
@@ -456,6 +453,9 @@ msgstr "Scan-Pfad ist kein Verzeichnis: {}"
 msgid "Scan path is not readable: {}"
 msgstr "Scan-Pfad ist nicht lesbar: {}"
 
+msgid "Severity distribution (latest scan of each path):"
+msgstr "Verteilung nach Schweregrad (letzter Scan je Pfad):"
+
 msgid "Skipped Content"
 msgstr "Übersprungene Inhalte"
 
@@ -504,8 +504,8 @@ msgstr "Schwellwert: {}   Top-k: {}\n"
 msgid "Throughput:"
 msgstr "Durchsatz:"
 
-msgid "Top PII types (all sessions):"
-msgstr "Häufigste PII-Typen (alle Scans):"
+msgid "Top PII types (latest scan of each path):"
+msgstr "Häufigste PII-Typen (letzter Scan je Pfad):"
 
 #, python-brace-format
 msgid "Total NER processing time: {:.2f}s"
@@ -567,15 +567,27 @@ msgstr "Webhook-Zustellung fehlgeschlagen: {}"
 msgid "Whitelist file not found: {}"
 msgstr "Whitelist-Datei nicht gefunden: {}"
 
+msgid "[INCOMPLETE: not all content was read]"
+msgstr "[UNVOLLSTÄNDIG: nicht alle Inhalte wurden gelesen]"
+
+msgid "[completeness unknown]"
+msgstr "[Vollständigkeit unbekannt]"
+
 #, python-brace-format
 msgid "[fail-on-incomplete] Not all content was read. Exiting with code {}."
-msgstr "[fail-on-incomplete] Nicht alle Inhalte wurden gelesen. Beende mit Code {}."
+msgstr ""
+"[fail-on-incomplete] Nicht alle Inhalte wurden gelesen. Beende mit Code "
+"{}."
 
 #, python-brace-format
 msgid "[fail-on-severity] Findings at or above {} detected. Exiting with code {}."
 msgstr ""
 "[fail-on-severity] Funde mit Schweregrad {} oder höher erkannt. Beende "
 "mit Code {}."
+
+#, python-brace-format
+msgid "failed: {}"
+msgstr "fehlgeschlagen: {}"
 
 msgid "files"
 msgstr "Dateien"
@@ -588,6 +600,16 @@ msgstr "Dateien mit HIGH-Risiko - Prüfung empfohlen"
 
 msgid "files/sec"
 msgstr "Dateien/s"
+
+msgid "interrupted, no result stored"
+msgstr "abgebrochen, kein Ergebnis gespeichert"
+
+msgid "still running"
+msgstr "läuft noch"
+
+#, python-brace-format
+msgid "{} findings ({} CRITICAL, {} HIGH)"
+msgstr "{} Funde ({} CRITICAL, {} HIGH)"
 
 #, python-brace-format
 msgid "{}. The scan was not started."

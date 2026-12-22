@@ -92,6 +92,8 @@ def get_scan(session_id: str, request: Request) -> ScanStatusResponse:
         duration_sec=detail.get("duration_sec"),
         started_at=detail.get("started_at"),
         finished_at=detail.get("finished_at"),
+        coverage=detail.get("coverage"),
+        error=detail.get("error"),
     )
 
 

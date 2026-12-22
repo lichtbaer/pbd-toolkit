@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 03:42+0000\n"
+"POT-Creation-Date: 2026-12-22 08:21+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -370,9 +370,6 @@ msgstr ""
 msgid "Output file:"
 msgstr ""
 
-msgid "Overall severity distribution (all sessions):"
-msgstr ""
-
 #, python-brace-format
 msgid "Performance of analysis: {} analyzed files per second"
 msgstr ""
@@ -436,6 +433,9 @@ msgstr ""
 msgid "Scan path is not readable: {}"
 msgstr ""
 
+msgid "Severity distribution (latest scan of each path):"
+msgstr ""
+
 msgid "Skipped Content"
 msgstr ""
 
@@ -481,7 +481,7 @@ msgstr ""
 msgid "Throughput:"
 msgstr ""
 
-msgid "Top PII types (all sessions):"
+msgid "Top PII types (latest scan of each path):"
 msgstr ""
 
 #, python-brace-format
@@ -536,12 +536,22 @@ msgstr ""
 msgid "Whitelist file not found: {}"
 msgstr ""
 
+msgid "[INCOMPLETE: not all content was read]"
+msgstr ""
+
+msgid "[completeness unknown]"
+msgstr ""
+
 #, python-brace-format
 msgid "[fail-on-incomplete] Not all content was read. Exiting with code {}."
 msgstr ""
 
 #, python-brace-format
 msgid "[fail-on-severity] Findings at or above {} detected. Exiting with code {}."
+msgstr ""
+
+#, python-brace-format
+msgid "failed: {}"
 msgstr ""
 
 msgid "files"
@@ -554,6 +564,16 @@ msgid "files with HIGH risk - review recommended"
 msgstr ""
 
 msgid "files/sec"
+msgstr ""
+
+msgid "interrupted, no result stored"
+msgstr ""
+
+msgid "still running"
+msgstr ""
+
+#, python-brace-format
+msgid "{} findings ({} CRITICAL, {} HIGH)"
 msgstr ""
 
 #, python-brace-format

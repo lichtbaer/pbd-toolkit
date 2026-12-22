@@ -27,23 +27,29 @@ and needs four views, not eight.
 
 ## 2. What must be fixed first
 
+**Done (step A).** The table stays as the reason for the changes. D10 and D11 were found
+during the work.
+
 The endpoints exist, but several return wrong or empty numbers. A dashboard would make these
 errors look trustworthy. Checked by scanning a small folder three times and an empty one once:
 
 | # | Problem | Observed | Fix |
 |---|---|---|---|
 | D1 | **Repeated scans are added up.** All totals span every session. | 5 findings, scanned three times, are shown as 15 | Totals use the latest completed scan of each target |
-| D2 | **Folder density is broken.** The SQL cuts paths at the wrong place. | `share/it` and `share/hr/2024` appear as `s` and `sh` | Compute the folder in Python; add a test with real paths |
+| D2 | **Folder density is broken.** The SQL cuts paths at the wrong place. | `share/it` and `share/hr/2024` appear as `s` and `sh` | Compute the folder in Python |
 | D3 | **Findings per file type are always 0.** They are never recorded. | `.txt`: 10 files, 0 findings | Count them when the session is completed |
-| D4 | **Engine files and times are always empty.** | 0 files, time `null` | Record them, or remove the fields |
+| D4 | **Engine files and times are always empty.** | 0 files, time `null` | Record the time; remove the file count |
 | D5 | **Clean scans are missing from the trend.** It counts findings, not scans. | The scan without findings does not appear | Build the trend from sessions |
-| D6 | **Interrupted scans stay "running" forever**, and their partial findings count in all totals. | Reproduced by killing a scan | Mark them as interrupted; exclude them from totals |
+| D6 | **Interrupted scans stay "running" forever**, and their partial findings count in all totals. | Reproduced by killing a scan | Running scans send a heartbeat; without one they are shown as interrupted |
 | D7 | **Coverage is not stored.** Question 1 cannot be answered. | Only a file count and an error count | Store the coverage counts from item 1.6 |
 | D8 | **Scan paths are stored as typed**, so `share` and `/data/share` are different targets. | Stored as `share` | Store the absolute path |
 | D9 | **The reason for a failed scan is discarded.** | `fail_session` ignores its message | Store it |
+| D10 | **`pbd-toolkit report` shows 0 findings for every scan.** It reads fields that do not exist. | 6 stored findings are listed as 0 | Read the right fields; also show coverage and failures |
+| D11 | **Stored findings differ from the result** with `--min-severity` or confidence fusion, because each finding is stored at once and not corrected later. | Read in the code | Store the final findings in one transaction when the scan ends |
 
-D7 and D9 need new columns, so they need the first schema migration (version 2). Existing
-databases must keep working; old scans show "coverage unknown", not "complete".
+D6, D7 and D9 need new columns, so they need the first schema migration (version 2). Existing
+databases keep working; old scans show "coverage unknown", not "complete". Scans that an
+older version stored with a relative path remain a separate target until they are deleted.
 
 These fixes also help API users and `pbd-toolkit report`, even if no dashboard is built.
 They change API responses, which is cheapest **before the first release**.
