@@ -5,6 +5,7 @@ import logging
 import os
 from typing import Any
 
+from core import skip_counters
 from file_processors.base_processor import BaseFileProcessor
 
 _logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ class JsonProcessor(BaseFileProcessor):
                 data: Any = json.load(jsonfile)
                 self._extract_strings(data, text_parts)
             except json.JSONDecodeError:
+                skip_counters.record_skip("json_invalid")
                 # If JSON is invalid, try to read as text and extract strings
                 # This handles malformed JSON files that might still contain PII
                 jsonfile.seek(0)

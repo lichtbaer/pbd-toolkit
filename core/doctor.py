@@ -195,10 +195,10 @@ def run_doctor(
     # --- Python version ---
     py_ver = sys.version_info
     py_str = f"{py_ver.major}.{py_ver.minor}.{py_ver.micro}"
-    if py_ver < (3, 10):
+    if py_ver < (3, 11):
         issues.append(
             DoctorIssue(
-                "error", f"Python {py_str} is too old. Python 3.10+ is required."
+                "error", f"Python {py_str} is too old. Python 3.11+ is required."
             )
         )
     else:

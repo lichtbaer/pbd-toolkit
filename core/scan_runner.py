@@ -29,6 +29,8 @@ import typer
 from core import constants, scan_reporting
 from core.config import Config
 from core.context import ApplicationContext
+from core.coverage import FileOutcome, FileStatus, ScanCoverage
+from core.exceptions import ModelError
 from core.llm_endpoints import remote_destinations
 from core.matches import PiiMatch, PiiMatchContainer
 from core.processor import TextProcessor
@@ -95,6 +97,7 @@ class ScanRequest:
 
     # CI/CD gate decision data.
     fail_on_severity: str | None = None
+    fail_on_incomplete: bool = False
 
     # Registry injection (issue #78): pin the processor/engine set for this scan
     # instead of reading whatever the process-global registries look like at the
@@ -141,6 +144,9 @@ class ScanRunResult:
     # Live objects for caller-side presentation / persistence.
     context: ApplicationContext
     statistics: Statistics
+
+    # What was and was not read.
+    coverage: ScanCoverage = field(default_factory=ScanCoverage)
 
 
 class ScanRunner:
@@ -192,7 +198,11 @@ class ScanRunner:
         logger.info("\n")
 
     def run(self, request: ScanRequest) -> ScanRunResult:
-        """Execute a complete scan and return decision data (never raises ``typer.Exit``)."""
+        """Execute a complete scan and return decision data (never raises ``typer.Exit``).
+
+        Raises:
+            ModelError: If a requested detection engine is not available.
+        """
         config = request.config
         logger = request.logger
 
@@ -253,6 +263,8 @@ class ScanRunner:
         # --- Analysis header logging (informational, mirrors legacy CLI) ------
         self._log_analysis_start(context, request.output_dir)
 
+        coverage = context.coverage
+
         # --- Error tracking ----------------------------------------------------
         errors: dict[str, list[str]] = {}
         _error_lock = threading.Lock()
@@ -263,13 +275,27 @@ class ScanRunner:
 
         # --- Incremental cache -------------------------------------------------
         scan_cache = None
-        if request.incremental:
-            from core.scan_cache import ScanCache
+        if request.incremental and config.vector_save_index:
+            # The saved index must contain every file, also unchanged ones.
+            logger.warning(
+                "Incremental scanning is ignored because a vector index is saved"
+            )
+        elif request.incremental:
+            from core.scan_cache import ScanCache, scan_fingerprint
 
             _cache_path = request.cache_path or os.path.join(
                 request.output_dir or ".", ".pbd_scan_cache.db"
             )
-            scan_cache = ScanCache(cache_path=_cache_path, logger=logger)
+            scan_cache = ScanCache(
+                cache_path=_cache_path,
+                logger=logger,
+                fingerprint=scan_fingerprint(
+                    config,
+                    whitelist=pmc.whitelist,
+                    min_confidence=request.min_confidence,
+                    validate_structured_findings=request.validate_structured_findings,
+                ),
+            )
             _cache_stats = scan_cache.stats()
             logger.info(
                 "Incremental scanning enabled. Cache: %s (%s entries)",
@@ -285,6 +311,15 @@ class ScanRunner:
             file_processor_registry=request.file_processor_registry,
             engine_registry=request.engine_registry,
         )
+        if text_processor.unavailable_engines:
+            # Scanning without a requested engine would report its data types as
+            # absent. The registry has already logged the reason for each engine.
+            if scan_cache is not None:
+                scan_cache.close()
+            raise ModelError(
+                "Requested detection engine(s) not available: "
+                + ", ".join(text_processor.unavailable_engines)
+            )
         scanner = FileScanner(
             config, file_processor_registry=request.file_processor_registry
         )
@@ -298,14 +333,27 @@ class ScanRunner:
                     logger.debug(
                         "Incremental: skipping unchanged file %s", file_info.path
                     )
-                return
+                with _stats_lock:
+                    statistics.files_unchanged += 1
+                outcome = FileOutcome(FileStatus.UNCHANGED)
+            else:
+                state = scan_cache.file_state(file_info.path) if scan_cache else None
+                outcome = text_processor.analyse_file(
+                    file_info, error_callback=add_error
+                )
+                # Files with findings are scanned again next time, so that every
+                # report and gate sees them and the cache holds no PII.
+                if (
+                    scan_cache is not None
+                    and state is not None
+                    and outcome.status is FileStatus.COMPLETE
+                    and not pmc.has_matches(file_info.path)
+                ):
+                    scan_cache.mark_scanned(file_info.path, state)
 
-            text_processor.process_file(file_info, error_callback=add_error)
+            coverage.record(file_info.path, file_info.extension, outcome)
 
-            if scan_cache is not None:
-                scan_cache.mark_scanned(file_info.path)
-
-            if statistics_aggregator:
+            if statistics_aggregator and outcome.status is not FileStatus.UNSUPPORTED:
                 with _stats_lock:
                     statistics_aggregator.add_file_scanned(
                         file_info.path, was_analyzed=True
@@ -360,9 +408,23 @@ class ScanRunner:
         # --- Post-scan finalisation -------------------------------------------
         text_processor.finalize()
 
+        # The scanner also passes on images that no selected engine can analyse.
+        files_processed = scan_result.files_processed - coverage.count(
+            FileStatus.UNSUPPORTED
+        )
+        coverage.add_unsupported(scan_result.unsupported_extensions.items())
+        coverage.add_count(FileStatus.EXCLUDED, scan_result.excluded_files)
+        coverage.unreadable_directories = scan_result.unreadable_directories
+        coverage.stopped_early = scan_result.stopped_early
+        # Files the scanner rejected or whose processing crashed. Errors of files that
+        # were processed are not in this list; they were recorded above.
+        failed_paths = {p for paths in scan_result.errors.values() for p in paths}
+        failed_paths.difference_update(scan_result.unreadable_directories)
+        coverage.add_count(FileStatus.FAILED, len(failed_paths))
+
         statistics.update_from_scan_result(
             total_files=scan_result.total_files_found,
-            files_processed=scan_result.files_processed,
+            files_processed=files_processed,
             extension_counts=scan_result.extension_counts,
             errors=scan_result.errors,
         )
@@ -370,6 +432,8 @@ class ScanRunner:
         for error_type, file_list in scan_result.errors.items():
             errors.setdefault(error_type, []).extend(file_list)
 
+        # Before the analytics session is finalised, so that it stores this count.
+        statistics.total_errors = sum(len(v) for v in errors.values())
         statistics.matches_found = len(pmc.pii_matches)
 
         file_risk_scores, matches_by_file = scan_reporting.compute_file_risk_scores(pmc)
@@ -387,9 +451,6 @@ class ScanRunner:
                 context,
                 logger,
             )
-
-        total_errors = sum(len(v) for v in errors.values())
-        statistics.total_errors = total_errors
 
         scan_reporting.log_scan_results(context, errors, scan_result=scan_result)
 
@@ -448,6 +509,8 @@ class ScanRunner:
             exit_code = write_error_code
         elif findings_above_threshold:
             exit_code = constants.EXIT_FINDINGS_ABOVE_THRESHOLD
+        elif request.fail_on_incomplete and not coverage.is_complete:
+            exit_code = constants.EXIT_SCAN_INCOMPLETE
         else:
             exit_code = constants.EXIT_SUCCESS
 
@@ -468,4 +531,5 @@ class ScanRunner:
             exit_code=exit_code,
             context=context,
             statistics=statistics,
+            coverage=coverage,
         )

@@ -7,7 +7,7 @@ name = "pbd-toolkit"
 version = "1.0.0"
 description = "Scan directories for personally identifiable information"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "PII Toolkit Contributors" }]
 # SPDX expression (PEP 639). The repository ships the EUPL v1.2 text in LICENSE;
 # the previous "MIT" declaration was wrong. Keep the license classifier out:
@@ -18,7 +18,6 @@ classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
 ]
@@ -63,7 +62,7 @@ dev = [
   "pytest-xdist>=3.6",
   "ruff>=0.8.0",
   # numpy>=2.5.0's bundled __init__.pyi uses PEP 695 `type` aliases, which is a
-  # hard syntax error for mypy's python_version=3.10 target (see [tool.mypy]).
+  # hard syntax error for mypy's python_version=3.11 target (see [tool.mypy]).
   "numpy>=1.24.0,<2.5.0",
   "mypy>=1.10.0",
   # Only used to generate a real .xls fixture in tests/test_file_processors.py --
@@ -87,8 +86,7 @@ office = [
 images = ["Pillow>=10.0.0"]
 gliner = ["gliner~=0.2.26"]
 spacy = ["spacy>=3.7.0"]
-# Floor: older releases have known advisories, and with the lock allowed to pick
-# them Python 3.10 ended up on a version that cannot be imported.
+# Floor: older releases have known advisories or cannot be imported any more.
 llm = ["pydantic-ai>=1.107.7,<3.0.0", "pydantic>=2.0.0", "requests>=2.31.0"]
 magic = ["python-magic>=0.4.27", "filetype>=1.2.0"]
 vector = ["sentence-transformers>=2.2.0"]
@@ -187,7 +185,7 @@ fail_under = 84
 # mismatches) without requiring full annotation coverage yet. Tighten
 # per-module (e.g. via `disallow_untyped_defs` overrides) as modules are
 # cleaned up. See docs/developer/typing.md for the typing policy.
-python_version = "3.10"
+python_version = "3.11"
 files = ["core", "api", "analytics", "file_processors", "validators", "eval"]
 exclude = ["^tests/", "^build/", "^output/"]
 namespace_packages = true
@@ -217,7 +215,7 @@ disable_error_code = ["union-attr"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 exclude = [
   ".git",
   ".venv",

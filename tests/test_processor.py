@@ -219,7 +219,7 @@ class TestTextProcessor:
         ):
             result = processor.process_file(file_info)
 
-        assert result is True
+        assert result is False  # not the whole file was analysed
         assert statistics.skipped_content == {"fake_skip_reason": 2}
         # The thread-local counter is drained, not left for the next file.
         assert skip_counters.drain() == {}

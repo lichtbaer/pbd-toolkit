@@ -3,6 +3,7 @@
 import logging
 from typing import Any
 
+from core import skip_counters
 from file_processors.base_processor import BaseFileProcessor
 
 _logger = logging.getLogger(__name__)
@@ -69,6 +70,7 @@ class YamlProcessor(BaseFileProcessor):
                     _logger.debug(
                         "YAML parse failed, falling back to regex extraction: %s", e
                     )
+                    skip_counters.record_skip("yaml_invalid")
                     # This handles malformed YAML files that might still contain PII
                     yamlfile.seek(0)
                     content = yamlfile.read()

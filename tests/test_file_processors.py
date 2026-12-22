@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
+from core import skip_counters
 from file_processors import (
     CsvProcessor,
     DocxProcessor,
@@ -1564,24 +1565,47 @@ class TestZipProcessorResourceGuards:
         assert set(os.listdir(temp_dir)) == before
         assert not os.path.exists(os.path.join(temp_dir, "..", "..", "escape.txt"))
 
-    def test_nested_archive_is_not_recursed(self, temp_dir):
-        """An inner ZIP is treated as an opaque entry (decoded as raw bytes at
-        best), never opened as an archive, so a zip-in-zip chain cannot recurse."""
+    def _nested(self, levels, entries):
+        """Return a ZIP that contains itself *levels* times around *entries*."""
         import io
 
-        inner = io.BytesIO()
-        with zipfile.ZipFile(inner, "w") as zf:
-            zf.writestr("inner.txt", "inner@example.com")
+        for level in range(levels + 1):
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                for name, data in entries.items():
+                    zf.writestr(name, data)
+            entries = {f"{level}-{i}.zip": buffer.getvalue() for i in range(3)}
+        return buffer.getvalue()
+
+    def test_nested_archives_are_read_up_to_the_depth_limit(self, temp_dir):
         path = self._zip(temp_dir)
-        with zipfile.ZipFile(path, "w") as zf:
-            zf.writestr("inner.zip", inner.getvalue())
-            zf.writestr("outer.txt", "outer@example.com")
-        chunks = list(ZipProcessor().extract_text(path))
-        text = " ".join(chunks)
-        assert "outer@example.com" in text
-        # No entry of the inner archive is surfaced as its own labelled chunk.
-        assert "[File in ZIP: inner.txt]" not in text
-        assert len(chunks) <= 2
+        for levels, found in ((1, True), (2, True), (3, True), (4, False)):
+            skip_counters.drain()
+            with open(path, "wb") as f:
+                f.write(self._nested(levels, {"a.pdf.txt": "inner@example.com"}))
+            text = " ".join(ZipProcessor().extract_text(path))
+            assert ("inner@example.com" in text) is found
+            assert ("zip_entry_too_deep" in skip_counters.drain()) is not found
+
+    def test_nested_archives_share_the_size_limit(self, temp_dir, monkeypatch):
+        import random
+
+        import file_processors.zip_processor as zp
+
+        read = []
+        original = zp._read_bounded
+        monkeypatch.setattr(
+            zp, "_read_bounded", lambda *a: read.append(original(*a)) or read[-1]
+        )
+        monkeypatch.setattr(zp, "_MAX_UNCOMPRESSED_BYTES", 50_000)
+        data = "".join(random.Random(1).choices("ab", k=5_000))
+        path = self._zip(temp_dir)
+        with open(path, "wb") as f:
+            f.write(self._nested(2, {f"{i}.txt": data for i in range(3)}))
+        skip_counters.drain()
+        list(ZipProcessor().extract_text(path))
+        assert sum(len(content) for content in read) <= 50_000
+        assert "zip_size_limit_reached" in skip_counters.drain()
 
 
 class TestMboxProcessorResourceGuards:

@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -240,7 +240,7 @@ def main() -> int:
         return 2
 
     results: list[ScenarioResult] = []
-    run_started = datetime.now(timezone.utc).isoformat()
+    run_started = datetime.now(UTC).isoformat()
     for scenario in run_list:
         runs = int(scenario.get("runs", SCENARIO_DEFAULTS["runs"]))
         for run_index in range(1, runs + 1):
@@ -254,7 +254,7 @@ def main() -> int:
 
     summary_report = {
         "run_started": run_started,
-        "run_finished": datetime.now(timezone.utc).isoformat(),
+        "run_finished": datetime.now(UTC).isoformat(),
         "scenario_count": len(run_list),
         "results": [asdict(r) for r in results],
     }

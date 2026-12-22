@@ -179,6 +179,8 @@ class PiiMatchContainer:
     # Ordered dict of (text_lower, file, type) keys for O(1) deduplication lookup
     # with bounded capacity (FIFO eviction when exceeding dedup_max_entries)
     _seen_keys: OrderedDict = field(default_factory=OrderedDict, init=False, repr=False)
+    # Files with at least one stored match
+    _files_with_matches: set[str] = field(default_factory=set, init=False, repr=False)
     # Maps dedup_key → (list_index, set_of_engines) for confidence fusion
     _fusion_index: dict = field(default_factory=dict, init=False, repr=False)
     # CSV writer for output (injected dependency, only used for CSV format)
@@ -257,6 +259,11 @@ class PiiMatchContainer:
         """
         with self._lock:
             self._output_writer = output_writer
+
+    def has_matches(self, file: str) -> bool:
+        """Return True if a match was stored for *file* (even below min_severity)."""
+        with self._lock:
+            return file in self._files_with_matches
 
     def by_file(self) -> dict[str, list[PiiMatch]]:
         """Group PII matches by file path.
@@ -452,6 +459,7 @@ class PiiMatchContainer:
                 char_offset=char_offset,
             )
             self.pii_matches.append(pm)
+            self._files_with_matches.add(file)
 
             # Register in fusion index for future multi-engine matches.  The first
             # engine enters at full weight (comp = 1 - s) so a lone finding keeps its

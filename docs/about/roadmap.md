@@ -42,7 +42,7 @@ This roadmap reflects the current direction of this fork. Items are grouped by t
 - Expanded file format coverage and improved robustness/security hardening
 - GitHub Actions CI (tests + lint + security checks, blocking)
 - `--version` / `-V` CLI support
-- Packaging/docs consistency: Python 3.10+ baseline (code/packaging/docs aligned)
+- Packaging/docs consistency: Python 3.11+ baseline (code/packaging/docs aligned)
 - Performance hardening:
   - Bounded pending futures during scanning (avoid unbounded memory growth on large trees)
   - Per-engine concurrency limits (avoid overwhelming local LLM servers)
@@ -81,8 +81,8 @@ This roadmap reflects the current direction of this fork. Items are grouped by t
     with an optional OCR fallback for scanned pages (`pip install ".[ocr]"`, auto-enabled
     when installed).
   - ✅ A hermetic extraction-recall gate (`eval-extraction --fail-under`) guards this in CI.
-  - Remaining: OCR for standalone image files; recursive extraction of non-text files
-    nested inside ZIP archives (currently decoded as text only).
+  - ✅ Documents, emails and archives inside ZIP archives go to the processor for their type.
+  - Remaining: OCR for standalone image files.
 - **Detection quality (engines)**:
   - ✅ Confidence fusion uses weighted Noisy-OR (calibratable per-engine weights) instead
     of a flat corroboration bonus.

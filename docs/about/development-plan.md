@@ -117,19 +117,33 @@ Size: S = one small pull request, M = a few, L = a series.
 
 ### Milestone 1: trustworthy and safe (first)
 
-Status (2026-12-22): **1.1, 1.2 and 1.3 are done.**
+Status (2026-12-22): **all items are done.**
 
 - **1.3 was worse than S1 describes.** With `--multimodal`, *text* from an Ollama scan also
   went to OpenAI, because the image option replaced the text provider. Both are fixed in
   `core/llm_endpoints.py`. Behaviour change: `--multimodal` without a chosen endpoint now
   exits with code 4. An explicit remote endpoint next to a local text provider is allowed and
   announced by a warning; the plan first called this an error.
-- **1.1 has a gap on Python 3.10**, which reached its end of life in October 2026. Pillow 13
-  and other fixed releases need 3.11, so the locked set for 3.10 keeps 48 advisories (43 in
-  Pillow). The CI audit runs on 3.12 and does not show them. See section 5.
-- Still open for 1.1: closing the superseded Dependabot pull requests after the merge.
-- Found on the way: `--pydantic-ai-base-url` is ignored for the `ollama` provider, which
-  always uses `--ollama-url`. Add this to 1.4.
+- **Python 3.10 is no longer supported.** It reached its end of life in October 2026, and
+  Pillow 13 and other fixed releases need 3.11. Its locked set kept 48 advisories (43 in
+  Pillow) that the CI audit, which runs on 3.12, did not show.
+- **1.4** also reports files that hit the processing time limit, stores the full error count
+  in the analytics database, and makes `--pydantic-ai-base-url` work for the `ollama`
+  provider. Behaviour change: a requested engine that is not available now exits with code 4.
+  Runtime failures are listed as errors but leave the exit code at 0 unless `--fail-on-incomplete` is given.
+- **1.5 is solved differently from the plan below.** The cache remembers only files that were
+  scanned completely and had no finding; all others are scanned again. This keeps the gate,
+  reports and redaction complete without storing PII in another file. The cost: repeated
+  scans save less time where many files have findings.
+- **1.6** found more content that was skipped silently: directories without read permission,
+  attachments in MSG and MBOX files, PDF and Office files inside ZIP archives (3.4), and
+  SQLite tables and columns with names such as `e-mail`. All are reported, and all except
+  the directories are now read as well.
+  Still not detected: images and embedded files in Office documents, numbers in JSON files
+  and numeric columns in SQLite. The API and the analytics database do not store coverage.
+- **1.7** also covers redacted and pseudonymised copies and the analytics database. Files that
+  already exist keep their mode. Behaviour change: other users, including members of the same
+  group, can no longer read new results until the owner allows it.
 
 | Order | Work | Size | Fixes |
 |---|---|---|---|
@@ -207,8 +221,7 @@ fixes; the 86 % coverage makes it safe to do later.
 
 1. **Main audience:** file-share and leak scans (assumed here), CI gating, or a service?
 2. **Incomplete scans:** should they fail by default from version 2.0? Recommended: yes.
-3. **Python 3.10:** drop it? Recommended: yes, see the note on 1.1.
-4. **Default when no engine is chosen:** recommended is regex, with a notice.
+3. **Default when no engine is chosen:** recommended is regex, with a notice.
 
 ## 6. How this was checked
 

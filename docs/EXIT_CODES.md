@@ -10,8 +10,9 @@ The pbD Toolkit uses standardized exit codes to indicate the result of execution
 | 1 | `EXIT_GENERAL_ERROR` | General error - Unspecified error occurred |
 | 2 | `EXIT_INVALID_ARGUMENTS` | Invalid arguments - Command-line arguments are invalid or missing |
 | 3 | `EXIT_FILE_ACCESS_ERROR` | File access error - Cannot access files or directories |
-| 4 | `EXIT_CONFIGURATION_ERROR` | Configuration error - Configuration is invalid or NER model failed to load |
+| 4 | `EXIT_CONFIGURATION_ERROR` | Configuration error - Configuration is invalid or a requested detection engine is not available |
 | 5 | `EXIT_FINDINGS_ABOVE_THRESHOLD` | Findings gate - at least one finding at or above the `--fail-on-severity` level was found (the scan itself succeeded) |
+| 6 | `EXIT_SCAN_INCOMPLETE` | Incomplete scan - content was not read and `--fail-on-incomplete` is set |
 
 ## Usage Examples
 
@@ -27,6 +28,7 @@ case $? in
     3) echo "File access error" ;;
     4) echo "Configuration error" ;;
     5) echo "Findings at or above the severity threshold" ;;
+    6) echo "Not all content was read" ;;
 esac
 ```
 
@@ -56,6 +58,9 @@ else:
 ### EXIT_SUCCESS (0)
 - Analysis completed successfully
 - All files processed (or stopped at stop-count)
+- Files that failed, or that an engine could only partly analyse, do **not** change the exit
+  code, unless `--fail-on-incomplete` is given. They are listed in the summary, the log and
+  the output metadata
 - Output files written successfully
 
 ### EXIT_GENERAL_ERROR (1)
@@ -74,7 +79,8 @@ else:
 - Could be used for permission errors, file corruption, etc.
 
 ### EXIT_CONFIGURATION_ERROR (4)
-- NER model failed to load
+- A requested detection engine is not available, e.g. its package or model is missing. The
+  scan is not started, because it would report the data types of that engine as absent
 - Configuration file parsing failed
 - Invalid configuration settings
 - Missing required dependencies
@@ -83,6 +89,13 @@ else:
 - Only when `--fail-on-severity <LEVEL>` is given (directly or via a profile such as `ci` or `credentials`)
 - The scan completed and output was written, but at least one finding has severity `LEVEL` or higher
 - Intended as a CI/CD gate: treat it as "PII found", not as a tool failure
+
+### EXIT_SCAN_INCOMPLETE (6)
+- Only when `--fail-on-incomplete` is given
+- Output was written, but some content was not read: unsupported types, failed or partly read
+  files, files without text, unreadable directories, or a scan that ended at `--stop-count`
+- Files left out with `--exclude` do not count
+- If the findings gate also applies, code 5 is returned
 
 ## Implementation
 
@@ -95,6 +108,7 @@ EXIT_INVALID_ARGUMENTS = 2
 EXIT_FILE_ACCESS_ERROR = 3
 EXIT_CONFIGURATION_ERROR = 4
 EXIT_FINDINGS_ABOVE_THRESHOLD = 5
+EXIT_SCAN_INCOMPLETE = 6
 ```
 
 And used in `core/cli.py` via Typer:

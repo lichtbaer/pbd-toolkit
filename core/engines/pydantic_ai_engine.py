@@ -17,6 +17,7 @@ from core import llm_endpoints, skip_counters
 from core.config import Config
 from core.engines.base import DetectionResult
 from core.engines.llm_retry import retry_with_backoff
+from core.exceptions import EngineError
 
 try:
     # Optional dependency: used for text-only LLM detection.
@@ -455,11 +456,12 @@ class PydanticAIEngine:
                                 )
 
                 output_type = type(output).__name__ if output is not None else "None"
-                self.config.logger.warning(
-                    f"Unexpected PydanticAI result structure (output type: {output_type})"
+                raise EngineError(
+                    f"The LLM returned no usable result (output type: {output_type})"
                 )
-                return []
 
+            except EngineError:
+                raise
             except Exception as e:
                 duration = time.time() - start_time
                 with self._state_lock:
@@ -467,10 +469,7 @@ class PydanticAIEngine:
                     self._last_request_duration = duration
                     self._consecutive_slow_requests += 1
 
-                self.config.logger.warning(f"PydanticAI detection failed: {e}")
-                if self.config.verbose:
-                    self.config.logger.debug(f"Error details: {e}", exc_info=True)
-                return []
+                raise EngineError(f"LLM detection failed: {e}") from e
 
     def _detect_image(
         self, image_path: str, labels: list[str] | None
@@ -489,8 +488,7 @@ class PydanticAIEngine:
             List of detection results
         """
         if not os.path.exists(image_path):
-            self.config.logger.warning(f"Image file not found: {image_path}")
-            return []
+            raise EngineError("Image file not found")
 
         if not self.multimodal_enabled:
             return []
@@ -506,14 +504,10 @@ class PydanticAIEngine:
             image_base64 = img_processor.get_image_base64(image_path)
             image_mime = img_processor.get_image_mime_type(image_path)
         except Exception as e:
-            self.config.logger.error(f"Failed to read image {image_path}: {e}")
-            return []
+            raise EngineError(f"Failed to read image: {e}") from e
 
         if not image_base64 or not image_mime:
-            self.config.logger.warning(
-                f"Failed to read or identify image: {image_path}"
-            )
-            return []
+            raise EngineError("Failed to read or identify image")
 
         image_data_url = f"data:{image_mime};base64,{image_base64}"
 
@@ -582,16 +576,15 @@ class PydanticAIEngine:
                 )
                 parsed = self._parse_openai_response_as_pii_detection(response_data)
                 if not parsed:
-                    return []
+                    raise EngineError("The multimodal model returned no usable result")
             return self._convert_results(parsed, image_path=image_path)
+        except EngineError:
+            raise
         except Exception as e:
             duration = time.time() - start_time
             self._last_request_time = time.time()
             self._last_request_duration = duration
-            self.config.logger.warning(f"Multimodal detection failed: {e}")
-            if self.config.verbose:
-                self.config.logger.debug("Error details", exc_info=True)
-            return []
+            raise EngineError(f"Multimodal detection failed: {e}") from e
 
     def _openai_chat_completions_with_image(
         self,
@@ -912,7 +905,8 @@ Extract all PII entities and return them in the structured format."""
         # Availability rules:
         # - Text LLM detection requires pydantic-ai.
         # - Multimodal image detection requires requests + OpenAI-compatible provider.
-        if getattr(self.config, "use_multimodal", False):
+        # - A selected text LLM needs pydantic-ai even if --multimodal is also set.
+        if self._multimodal_only:
             try:
                 import requests  # noqa: F401
 
@@ -920,10 +914,9 @@ Extract all PII entities and return them in the structured format."""
                 return True
             except ImportError:
                 self._available = False
-                if self.config.verbose:
-                    self.config.logger.warning(
-                        "requests is required for multimodal detection. Install with: pip install requests"
-                    )
+                self.config.logger.warning(
+                    "requests is required for multimodal detection. Install with: pip install requests"
+                )
                 return False
 
         if _PYDANTIC_AI_AVAILABLE:
@@ -931,8 +924,7 @@ Extract all PII entities and return them in the structured format."""
             return True
 
         self._available = False
-        if self.config.verbose:
-            self.config.logger.warning(
-                "PydanticAI not installed. Install with: pip install pydantic-ai"
-            )
+        self.config.logger.warning(
+            "PydanticAI not installed. Install with: pip install pydantic-ai"
+        )
         return False

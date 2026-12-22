@@ -27,6 +27,7 @@ import re
 
 from core.config import Config
 from core.engines.base import DetectionResult
+from core.exceptions import EngineError
 
 # Exposed for test patching and runtime type mapping
 from core.matches import config_regex_sorted
@@ -108,16 +109,21 @@ class RegexEngine:
         if not self.enabled or not self.pattern:
             return []
 
-        results = []
+        results: list[DetectionResult] = []
+        failure: EngineError | None = None
         # Process in chunks to limit regex execution time
         chunks = (
             self._split_text(text) if len(text) > _REGEX_CHUNK_SIZE else [(text, 0)]
         )
 
         for chunk, base_offset in chunks:
-            chunk_results = self._detect_chunk(chunk, base_offset)
-            results.extend(chunk_results)
+            try:
+                results.extend(self._detect_chunk(chunk, base_offset))
+            except EngineError as exc:
+                failure = exc
 
+        if failure is not None:
+            raise EngineError(str(failure), partial_results=results) from failure
         return results
 
     def _split_text(self, text: str) -> list[tuple[str, int]]:
@@ -137,16 +143,13 @@ class RegexEngine:
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
                 future = executor.submit(self._run_finditer, text, base_offset)
                 return future.result(timeout=_REGEX_TIMEOUT_SECONDS)
-        except concurrent.futures.TimeoutError:
-            _logger.warning(
-                "Regex detection timed out after %ds on chunk of %d chars",
-                _REGEX_TIMEOUT_SECONDS,
-                len(text),
-            )
-            return []
+        except concurrent.futures.TimeoutError as exc:
+            raise EngineError(
+                f"Regex detection timed out after {_REGEX_TIMEOUT_SECONDS}s "
+                f"on a chunk of {len(text)} characters"
+            ) from exc
         except re.error as exc:
-            _logger.warning("Regex error during detection: %s", exc)
-            return []
+            raise EngineError(f"Regex detection failed: {exc}") from exc
 
     def _run_finditer(self, text: str, base_offset: int) -> list[DetectionResult]:
         """Run finditer and collect results (executed in worker thread)."""

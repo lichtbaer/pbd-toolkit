@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TextIO
 
 from core.config import Config
+from core.coverage import ScanCoverage
 from core.matches import PiiMatchContainer
 from core.statistics import Statistics
 from core.writers import OutputWriter
@@ -47,6 +48,9 @@ class ApplicationContext:
     # Backward compatibility: CSV writer and file handle
     csv_writer: _csv.Writer | None = None
     csv_file_handle: TextIO | None = None
+
+    # What the scan has and has not read
+    coverage: ScanCoverage = field(default_factory=ScanCoverage)
 
     # Output configuration
     output_format: str = "csv"

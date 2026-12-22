@@ -5,7 +5,7 @@ import sqlite3
 from collections.abc import Iterator
 
 from core import skip_counters
-from file_processors.base_processor import BaseFileProcessor
+from file_processors.base_processor import BaseFileProcessor, decode_with_fallback
 
 _logger = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ class SqliteProcessor(BaseFileProcessor):
     """Processor for SQLite database files.
 
     Extracts text content from all tables in the database.
-    Handles text columns and optionally BLOB fields.
+    Reads text values and BLOBs from columns of any name and declared type.
     """
 
     def extract_text(self, file_path: str) -> Iterator[str]:
@@ -33,6 +33,8 @@ class SqliteProcessor(BaseFileProcessor):
         """
         try:
             conn = sqlite3.connect(file_path)
+            # Older programs also store text in other encodings than UTF-8.
+            conn.text_factory = decode_with_fallback
             cursor = conn.cursor()
 
             try:
@@ -40,62 +42,25 @@ class SqliteProcessor(BaseFileProcessor):
                 cursor.execute(
                     """
                     SELECT name FROM sqlite_master
-                    WHERE type='table' AND name NOT LIKE 'sqlite_%'
+                    WHERE type='table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'
                 """
                 )
                 tables = cursor.fetchall()
 
                 for (table_name,) in tables:
                     try:
-                        # Validate table name to prevent SQL injection
-                        # Table names from sqlite_master should be safe, but validate anyway
-                        if not table_name or not isinstance(table_name, str):
-                            continue
-                        # Ensure table name contains only safe characters (alphanumeric, underscore)
-                        if not all(c.isalnum() or c == "_" for c in table_name):
-                            continue
+                        # Quoted, so any name is safe. All columns are read, because
+                        # SQLite stores text in columns of any declared type.
+                        quoted_name = table_name.replace('"', '""')
+                        cursor.execute(f'SELECT * FROM "{quoted_name}"')  # nosec B608
+                        column_names = [column[0] for column in cursor.description]
 
-                        # Get column names for this table
-                        # PRAGMA doesn't support parameters, but table_name is validated above
-                        cursor.execute(f'PRAGMA table_info("{table_name}")')
-                        columns = cursor.fetchall()
-
-                        # Build SELECT query for text columns
-                        text_columns = []
-                        for col in columns:
-                            col_name = col[1]
-                            # Validate column name
-                            if not col_name or not isinstance(col_name, str):
-                                continue
-                            if not all(c.isalnum() or c == "_" for c in col_name):
-                                continue
-                            col_type = col[2].upper() if col[2] else ""
-                            # Include TEXT, VARCHAR, CHAR, BLOB columns and columns
-                            # with no declared type (SQLite allows untyped columns).
-                            # Note: the empty string check must test col_type itself,
-                            # not use "" as a substring pattern – every string contains
-                            # "" as a substring, which would inadvertently match all
-                            # column types including INTEGER, REAL, etc.
-                            if not col_type or any(
-                                t in col_type
-                                for t in ["TEXT", "VARCHAR", "CHAR", "BLOB"]
-                            ):
-                                text_columns.append(col_name)
-
-                        if not text_columns:
-                            continue
-
-                        # Select all text columns
-                        # Note: SQLite doesn't support parameterized table/column names,
-                        # but table_name and column names are validated above (alphanumeric/underscore only)
-                        columns_str = ", ".join(f'"{col}"' for col in text_columns)
-                        cursor.execute(f'SELECT {columns_str} FROM "{table_name}"')  # nosec B608
-
-                        rows = cursor.fetchall()
-                        for row in rows:
+                        for row in cursor:
                             row_text_parts = []
                             for i, value in enumerate(row):
-                                if value is not None:
+                                # Numbers are left out: without context, they would
+                                # mostly cause false findings.
+                                if isinstance(value, (str, bytes)):
                                     # Try to decode if bytes (BLOB)
                                     if isinstance(value, bytes):
                                         try:
@@ -105,21 +70,16 @@ class SqliteProcessor(BaseFileProcessor):
                                                 value = value.decode("latin-1")
                                             except UnicodeDecodeError:
                                                 # Skip binary BLOBs
-                                                col_name = (
-                                                    text_columns[i]
-                                                    if i < len(text_columns)
-                                                    else "?"
-                                                )
                                                 _logger.debug(
                                                     "Skipping undecodable BLOB in %s.%s",
                                                     table_name,
-                                                    col_name,
+                                                    column_names[i],
                                                 )
                                                 skip_counters.record_skip(
                                                     "sqlite_blob_undecodable"
                                                 )
                                                 continue
-                                    row_text_parts.append(str(value))
+                                    row_text_parts.append(value)
 
                             if row_text_parts:
                                 yield (

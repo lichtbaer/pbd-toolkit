@@ -4,6 +4,7 @@ import threading
 
 from core.config import Config
 from core.engines.base import DetectionResult
+from core.exceptions import EngineError
 
 # Exposed for test patching and runtime label mapping
 from core.matches import config_ainer_sorted
@@ -109,10 +110,7 @@ class GLiNEREngine:
             # Let the caller (processor) handle RuntimeErrors (e.g., GPU/model issues)
             raise
         except Exception as e:
-            logger = getattr(self.config, "logger", None)
-            if logger:
-                logger.warning(f"GLiNER detection error: {e}")
-            return []
+            raise EngineError(f"GLiNER detection failed: {e}") from e
 
     def _map_label(self, gliner_label: str) -> str | None:
         """Map GLiNER label to internal entity type.

@@ -283,14 +283,14 @@ def test_worker_thread_exception_is_captured_not_fatal(tmp_path, monkeypatch):
 
     from core.processor import TextProcessor
 
-    original_process_file = TextProcessor.process_file
+    original_analyse_file = TextProcessor.analyse_file
 
-    def _flaky_process_file(self, file_info, error_callback=None):
+    def _flaky_analyse_file(self, file_info, error_callback=None):
         if file_info.path.endswith("bad.txt"):
             raise RuntimeError("simulated per-file failure")
-        return original_process_file(self, file_info, error_callback=error_callback)
+        return original_analyse_file(self, file_info, error_callback=error_callback)
 
-    monkeypatch.setattr(TextProcessor, "process_file", _flaky_process_file)
+    monkeypatch.setattr(TextProcessor, "analyse_file", _flaky_analyse_file)
 
     result = _run(str(scan_dir), worker_count=2)
 
@@ -299,3 +299,4 @@ def test_worker_thread_exception_is_captured_not_fatal(tmp_path, monkeypatch):
     assert result.matches_found >= 1
     assert result.total_errors >= 1
     assert any("simulated per-file failure" in msg for msg in result.errors)
+    assert result.coverage.summary()["files"]["failed"] == 1

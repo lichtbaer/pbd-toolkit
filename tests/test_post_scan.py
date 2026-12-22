@@ -8,6 +8,7 @@ acceptance criterion.
 
 import logging
 
+from core.coverage import ScanCoverage
 from core.matches import PiiMatch
 from core.post_scan import (
     PseudonymizationHandler,
@@ -173,6 +174,7 @@ class TestWebhookHandler:
             "duration_sec": 1.25,
             "severity_counts": {"CRITICAL": 1, "HIGH": 2, "MEDIUM": 0, "LOW": 0},
             "output_file": "out.csv",
+            "coverage": ScanCoverage().summary(),
         }
 
     def test_delivery_failure_does_not_raise_and_is_logged(self, caplog):

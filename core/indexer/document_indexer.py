@@ -159,6 +159,14 @@ class DocumentIndexer:
             self._available = False
         return self._available
 
+    def prepare(self) -> None:
+        """Load the model now, so that a missing one is noticed before a scan.
+
+        Raises:
+            RuntimeError: If the embedding model cannot be loaded.
+        """
+        self._ensure_initialized()
+
     # ------------------------------------------------------------------
     # Lazy initialisation
     # ------------------------------------------------------------------

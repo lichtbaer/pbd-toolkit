@@ -23,6 +23,7 @@ import pytest
 import core.engines.regex_engine as engine_mod
 from core.config import Config
 from core.engines.regex_engine import RegexEngine
+from core.exceptions import EngineError
 from core.matches import PiiMatchContainer, config_regex_sorted
 from core.resources import load_config_types
 
@@ -299,7 +300,7 @@ class TestChunking:
         for r in results:
             assert text[r.offset : r.offset + len(r.text)] == r.text
 
-    def test_timeout_returns_empty_and_warns(self, monkeypatch, caplog):
+    def test_timeout_raises(self, monkeypatch):
         monkeypatch.setattr(engine_mod, "_REGEX_TIMEOUT_SECONDS", 0.05)
 
         class SlowPattern:
@@ -312,12 +313,28 @@ class TestChunking:
         cfg.regex_pattern = SlowPattern()  # type: ignore[assignment]
         eng = RegexEngine(cfg)
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
-            assert eng.detect("anything") == []
+        with pytest.raises(EngineError, match="timed out"):
+            eng.detect("anything")
 
-        assert any("timed out" in r.getMessage() for r in caplog.records)
+    def test_failed_chunk_keeps_findings_of_the_other_chunks(self, monkeypatch):
+        monkeypatch.setattr(engine_mod, "_REGEX_CHUNK_SIZE", 300)
+        cfg = Config()
+        cfg.use_regex = True
+        cfg.regex_pattern = re.compile("HIT|BOOM")
+        eng = RegexEngine(cfg)
+        original = eng._run_finditer
 
-    def test_regex_error_returns_empty_and_warns(self, monkeypatch, caplog):
+        def fail_on_boom(text, base_offset):
+            if "BOOM" in text:
+                raise re.error("catastrophic")
+            return original(text, base_offset)
+
+        monkeypatch.setattr(eng, "_run_finditer", fail_on_boom)
+        with pytest.raises(EngineError) as excinfo:
+            eng.detect("HIT" + " " * 400 + "BOOM")
+        assert [r.text for r in excinfo.value.partial_results] == ["HIT"]
+
+    def test_regex_error_raises(self):
         class BrokenPattern:
             def finditer(self, text):
                 raise re.error("catastrophic")
@@ -327,12 +344,8 @@ class TestChunking:
         cfg.regex_pattern = BrokenPattern()  # type: ignore[assignment]
         eng = RegexEngine(cfg)
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
-            assert eng.detect("anything") == []
-
-        assert any(
-            "Regex error during detection" in r.getMessage() for r in caplog.records
-        )
+        with pytest.raises(EngineError, match="catastrophic"):
+            eng.detect("anything")
 
 
 # ---------------------------------------------------------------------------

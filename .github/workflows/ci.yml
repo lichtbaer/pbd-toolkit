@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep in sync with requires-python / classifiers in pyproject.toml.
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12"]
     name: test (py${{ matrix.python-version }})
     steps:
       - name: Checkout

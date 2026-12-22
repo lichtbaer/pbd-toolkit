@@ -71,6 +71,10 @@ class DetectionEngine(Protocol):
 
         Returns:
             List of detection results. Empty list if no matches found.
+
+        Raises:
+            EngineError: If the text could not be (fully) analysed. Never return
+                an empty list in that case; it would look like a clean text.
         """
         pass
 

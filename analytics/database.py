@@ -14,6 +14,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from core.private_files import create_private
+
 _DEFAULT_DB_PATH = ".pbd_analytics.db"
 
 # Current schema version – bump when adding migrations.
@@ -112,6 +114,8 @@ class AnalyticsDatabase:
         """Open the database and ensure the schema is up to date."""
         try:
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
+            # Contains the paths of files with findings.
+            create_private(self._path)
             conn = sqlite3.connect(self._path, check_same_thread=False)
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute("PRAGMA foreign_keys=ON;")

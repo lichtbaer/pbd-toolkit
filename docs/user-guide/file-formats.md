@@ -136,7 +136,8 @@ Email message files (RFC 822 format).
 **Processor**: `EmlProcessor`
 - Extracts text from email body
 - Handles plain text and HTML emails
-- Extracts email headers (subject, from, to, etc.)
+- Extracts email headers (subject, from, to, etc.), also of forwarded emails
+- Reads attachments, see [Attachments](#attachments)
 
 ### MSG (`.msg`)
 
@@ -145,7 +146,8 @@ Microsoft Outlook message files.
 **Processor**: `MsgProcessor`
 - Extracts email content
 - Handles Outlook-specific format
-- Extracts attachments metadata
+- Extracts the names of attachments and reads their content, including attached Outlook
+  messages, see [Attachments](#attachments)
 
 ### MBOX (`.mbox`)
 
@@ -156,6 +158,14 @@ Unix mailbox format files.
 - Processes multiple emails in a single file
 - Used by Thunderbird, Gmail exports, and other mail clients
 - Extracts headers and body content from each email
+- Reads attachments, see [Attachments](#attachments)
+
+### Attachments
+
+An attachment is read like a file on disk, by the processor for its type. Limits: 50 MB per
+attachment, 50 attachments per email, and three levels of nesting. Attachments that are not
+read, such as images and unsupported types, make the email count as "partly scanned"; the
+report gives the reason.
 
 ## Calendar Formats
 
@@ -218,14 +228,15 @@ Markdown documentation files.
 ZIP archive files.
 
 **Processor**: `ZipProcessor`
-- Extracts and processes all files within ZIP archives
-- Recursively scans archive contents
-- Handles nested archives
-- Skips binary files and password-protected entries
+- Reads documents, emails and databases in the archive with the processor for their type
+- Reads archives inside archives, up to three levels
+- Reads all other text files as plain text, whatever their extension
 
-**Limitations**:
-- Password-protected archives are skipped
-- Very large archives may take time to process
+**Limitations** (the report lists what was not read, and why):
+- Images, password-protected entries and hidden files are not read
+- Files of unsupported types, such as `.doc`, are only searched for readable strings
+- At most 100 MB per file and 512 MB per archive, including the archives in it, are unpacked
+- Entries compressed by more than 100:1 are skipped as possible ZIP bombs
 
 ## Database Formats
 
@@ -235,11 +246,12 @@ SQLite database files.
 
 **Processor**: `SqliteProcessor`
 - Extracts text from all tables in the database
-- Processes text columns and BLOB fields (if text)
+- Reads text and BLOB values from all columns, whatever their name and declared type
 - Handles multiple tables and schemas
 
 **Limitations**:
 - Encrypted databases are reported as errors
+- Numbers are not read, for example phone numbers in an `INTEGER` column
 - Binary BLOB fields are skipped
 
 ## Contact Formats
@@ -254,18 +266,6 @@ vCard contact files.
 - Handles vCard formatting and escaping
 
 **Note**: vCard files typically contain extensive personal information.
-
-## Email Formats (Additional)
-
-### MBOX (`.mbox`)
-
-Unix mailbox format files.
-
-**Processor**: `MboxProcessor`
-- Extracts emails from MBOX mailboxes
-- Processes multiple emails in a single file
-- Used by Thunderbird, Gmail exports, and other mail clients
-- Extracts headers and body content from each email
 
 ## Configuration Formats
 

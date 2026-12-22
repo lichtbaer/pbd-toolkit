@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 from core.exceptions import OutputError
 from core.matches import PiiMatch
+from core.private_files import create_private, open_private
 
 _logger = logging.getLogger(__name__)
 
@@ -62,9 +63,7 @@ class CsvWriter(OutputWriter):
     def __init__(self, file_path: str, include_header: bool = True):
         super().__init__(file_path, include_header)
         try:
-            self._file: TextIO | None = open(
-                file_path, "w", newline="", encoding="utf-8"
-            )
+            self._file: TextIO | None = open_private(file_path, "w", newline="")
             self._writer = csv.writer(self._file)
             if self.include_header:
                 self._writer.writerow(
@@ -121,7 +120,7 @@ class JsonWriter(OutputWriter):
         self._count = 0
         self._body_path = file_path + ".findings.tmp"
         try:
-            self._body_file = open(self._body_path, "w", encoding="utf-8")
+            self._body_file = open_private(self._body_path, "w")
         except OSError as e:
             raise OutputError(f"Failed to open output file: {e}")
 
@@ -149,7 +148,7 @@ class JsonWriter(OutputWriter):
     def finalize(self, metadata: dict | None = None) -> None:
         try:
             self._body_file.close()
-            with open(self.file_path, "w", encoding="utf-8") as out:
+            with open_private(self.file_path, "w") as out:
                 out.write(
                     '{"metadata": '
                     + json.dumps(metadata or {}, ensure_ascii=False)
@@ -186,7 +185,7 @@ class StreamingJsonWriter(OutputWriter):
         super().__init__(file_path, include_header)
         self._count = 0
         try:
-            self._file = open(file_path, "w", encoding="utf-8")
+            self._file = open_private(file_path, "w")
             # Write the opening of the JSON structure; findings will be appended.
             self._file.write('{"metadata": null, "findings": [\n')
         except OSError as e:
@@ -232,7 +231,7 @@ class StreamingJsonWriter(OutputWriter):
                     '"metadata": ' + json.dumps(metadata, ensure_ascii=False),
                     1,
                 )
-                with open(self.file_path, "w", encoding="utf-8") as f:
+                with open_private(self.file_path, "w") as f:
                     f.write(content)
         except OSError as e:
             raise OutputError(f"Failed to write streaming JSON output: {e}")
@@ -257,7 +256,7 @@ class JsonlWriter(OutputWriter):
     def __init__(self, file_path: str, include_header: bool = True):
         super().__init__(file_path, include_header)
         try:
-            self._file: TextIO | None = open(file_path, "w", encoding="utf-8")
+            self._file: TextIO | None = open_private(file_path, "w")
         except OSError as e:
             raise OutputError(f"Failed to open output file: {e}")
 
@@ -341,6 +340,7 @@ class XlsxWriter(OutputWriter):
                 ws_meta.append([k, v])
 
         try:
+            create_private(self.file_path)
             self._wb.save(self.file_path)
         except OSError as e:
             raise OutputError(f"Failed to save Excel file: {e}")
@@ -400,7 +400,7 @@ class PrivacyStatisticsWriter(OutputWriter):
         }
 
         try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            with open_private(self.file_path, "w") as f:
                 json.dump(output_data, f, indent=2, ensure_ascii=False)
         except OSError as e:
             raise OutputError(f"Failed to write statistics JSON output: {e}")
@@ -408,6 +408,30 @@ class PrivacyStatisticsWriter(OutputWriter):
     @property
     def supports_streaming(self) -> bool:
         return False
+
+
+def _coverage_html(coverage: dict | None) -> str:
+    """Render how much was read, so that an empty report is not misread as clean."""
+    if not coverage:
+        return ""
+    counts = ", ".join(
+        f"{html.escape(name.replace('_', ' '))}: {count}"
+        for name, count in coverage["files"].items()
+        if count
+    )
+    unsupported = ", ".join(
+        f"{html.escape(ext)}: {count}"
+        for ext, count in coverage["unsupported_by_extension"].items()
+    )
+    parts = [f"<strong>Coverage (files):</strong> {counts or 'none'}"]
+    if unsupported:
+        parts.append(f"Unsupported types: {unsupported}")
+    if not coverage["complete"]:
+        parts.append(
+            "Not everything was read, so there may be findings that are not reported."
+        )
+    css = "coverage" if coverage["complete"] else "coverage incomplete"
+    return f'<div class="{css}">{"<br>".join(parts)}</div>\n'
 
 
 class HtmlWriter(OutputWriter):
@@ -432,8 +456,14 @@ class HtmlWriter(OutputWriter):
     def finalize(self, metadata: dict | None = None) -> None:
         meta = metadata or {}
         start_time = html.escape(str(meta.get("start_time", "N/A")))
-        duration = html.escape(str(meta.get("duration", "N/A")))
-        files_scanned = html.escape(str(meta.get("files_scanned", "N/A")))
+        seconds = meta.get("duration_seconds")
+        duration = html.escape(
+            str(meta.get("duration", "N/A" if seconds is None else f"{seconds:.1f} s"))
+        )
+        files_scanned = html.escape(
+            str(meta.get("files_scanned", meta.get("total_files", "N/A")))
+        )
+        coverage_html = _coverage_html(meta.get("coverage"))
         total_findings = len(self.matches)
 
         sev_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
@@ -483,6 +513,8 @@ tr:hover{{background:#f0f4ff}}
 .badge{{padding:3px 10px;border-radius:12px;font-size:.75rem;cursor:pointer;color:#fff;display:inline-block}}
 .sev-CRITICAL{{background:#d32f2f}} .sev-HIGH{{background:#ef6c00}}
 .sev-MEDIUM{{background:#f9a825;color:#333}} .sev-LOW{{background:#388e3c}}
+.coverage{{background:#fff;border-left:6px solid #388e3c;border-radius:8px;padding:14px 18px;margin-bottom:20px;font-size:.9rem}}
+.coverage.incomplete{{border-color:#d32f2f}}
 .match-text{{font-family:monospace;font-size:.8rem}}
 </style></head><body>
 <div class="header">
@@ -493,7 +525,7 @@ tr:hover{{background:#f0f4ff}}
 <span>Files scanned: {files_scanned}</span>
 <span>Total findings: {total_findings}</span>
 </div></div>
-<div class="cards">
+{coverage_html}<div class="cards">
 <div class="card bg-crit"><div class="count">{sev_counts["CRITICAL"]}</div><div class="label">CRITICAL</div></div>
 <div class="card bg-high"><div class="count">{sev_counts["HIGH"]}</div><div class="label">HIGH</div></div>
 <div class="card bg-med"><div class="count">{sev_counts["MEDIUM"]}</div><div class="label">MEDIUM</div></div>
@@ -537,7 +569,7 @@ function filterSev(s){{document.getElementById('sevFilter').value=s;applyFilters
 </script></body></html>"""
 
         try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            with open_private(self.file_path, "w") as f:
                 f.write(page)
         except OSError as e:
             raise OutputError(f"Failed to write HTML output: {e}")
@@ -610,12 +642,13 @@ class SarifWriter(OutputWriter):
                         }
                     },
                     "results": results,
+                    "properties": {"coverage": (metadata or {}).get("coverage")},
                 }
             ],
         }
 
         try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            with open_private(self.file_path, "w") as f:
                 json.dump(sarif, f, indent=2, ensure_ascii=False)
         except OSError as e:
             raise OutputError(f"Failed to write SARIF output: {e}")

@@ -13,6 +13,7 @@ import typer
 
 from core import constants
 from core.context import ApplicationContext
+from core.coverage import FileStatus
 from core.exceptions import OutputError
 from core.matches import PiiMatch, PiiMatchContainer
 from core.severity import combined_file_risk
@@ -74,6 +75,7 @@ def build_output_metadata(
         "analyzed_files": context.statistics.files_processed,
         "matches_found": context.statistics.matches_found,
         "error_count": context.statistics.total_errors,
+        "coverage": context.coverage.details(),
         "statistics": context.statistics.get_summary_dict(),
         "file_extensions": dict(
             sorted(
@@ -172,6 +174,18 @@ def log_scan_results(
                 context.logger.info(f"\t\t{f}")
         context.logger.info("")
 
+    context.logger.info(context._("Coverage (files):"))
+    for line in _coverage_lines(context):
+        context.logger.info(line)
+    details = context.coverage.details()
+    for entry in details["partly_scanned_files"]:
+        context.logger.info(
+            f"\t{context._('Read partly:')} {entry['file']} ({', '.join(entry['reasons'])})"
+        )
+    for path in details["no_text_files"]:
+        context.logger.info(f"\t{context._('No text found:')} {path}")
+    context.logger.info("")
+
     context.logger.info(context._("Errors"))
     context.logger.info("------\n")
     for err_type, file_errors in errors.items():
@@ -242,6 +256,53 @@ def log_scan_results(
             )
 
 
+def _coverage_lines(context: ApplicationContext) -> list[str]:
+    """Describe how much was read; every file is counted in exactly one line."""
+    _ = context._
+    summary = context.coverage.summary()
+    labels = {
+        FileStatus.COMPLETE: _("Read completely:"),
+        FileStatus.UNCHANGED: _("Unchanged, no findings before:"),
+        FileStatus.PARTIAL: _("Read partly:"),
+        FileStatus.NO_TEXT: _("No text found:"),
+        FileStatus.UNSUPPORTED: _("Type not supported:"),
+        FileStatus.FAILED: _("Failed:"),
+        FileStatus.EXCLUDED: _("Excluded:"),
+    }
+    lines = []
+    for status, label in labels.items():
+        count = summary["files"][status.value]
+        if not count and status is not FileStatus.COMPLETE:
+            continue
+        line = f"  {label} {count:,}"
+        if status is FileStatus.UNSUPPORTED:
+            top = list(summary["unsupported_by_extension"].items())
+            shown = ", ".join(f"{ext}: {n}" for ext, n in top[:10])
+            line += f" ({shown}{', …' if len(top) > 10 else ''})"
+        lines.append(line)
+    if summary["unreadable_directories"]:
+        lines.append(
+            f"  {_('Directories not readable:')} {summary['unreadable_directories']:,}"
+        )
+    if summary["stopped_early"]:
+        lines.append(f"  {_('The scan stopped at --stop-count.')}")
+    return lines
+
+
+def _print_coverage(context: ApplicationContext) -> None:
+    typer.echo(context._("Coverage (files):"))
+    for line in _coverage_lines(context):
+        typer.echo(line)
+    if not context.coverage.is_complete:
+        typer.echo(
+            "  ! "
+            + context._(
+                "Not everything was read, so there may be findings that are not reported."
+            )
+        )
+    typer.echo()
+
+
 def print_console_summary(
     context: ApplicationContext,
     errors: dict[str, list[str]],
@@ -268,12 +329,14 @@ def print_console_summary(
             "statistics": {
                 "files_scanned": context.statistics.total_files_found,
                 "files_analyzed": context.statistics.files_processed,
+                "files_unchanged": context.statistics.files_unchanged,
                 "matches_found": context.statistics.matches_found,
                 "errors": context.statistics.total_errors,
                 "throughput_files_per_sec": context.statistics.files_per_second,
             },
             "output_file": context.output_file_path or output_file_path,
             "output_directory": output_dir,
+            "coverage": context.coverage.summary(),
             "errors_summary": (
                 {k: len(v) for k, v in errors.items()} if errors else {}
             ),
@@ -313,6 +376,7 @@ def print_console_summary(
         f"  {context._('Errors:')}             {context.statistics.total_errors:,}"
     )
     typer.echo()
+    _print_coverage(context)
     typer.echo(context._("Performance:"))
     typer.echo(
         f"  {context._('Throughput:')}         {context.statistics.files_per_second} {context._('files/sec')}"
@@ -439,6 +503,7 @@ def write_statistics_output(
         "total_files_scanned": context.statistics.total_files_found,
         "total_files_analyzed": context.statistics.files_processed,
         "total_matches_found": context.statistics.matches_found,
+        "coverage": context.coverage.summary(),
         "statistics_strict": strict,
     }
 

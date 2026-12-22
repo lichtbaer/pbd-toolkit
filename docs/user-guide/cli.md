@@ -93,7 +93,7 @@ pbd-toolkit scan /data --pydantic-ai --pydantic-ai-provider openai \
 - `--pydantic-ai-provider`: `ollama`, `openai`, `anthropic` (default: `openai`)
 - `--pydantic-ai-model`: Model name (optional; provider default is used if omitted)
 - `--pydantic-ai-api-key`: API key (or use provider-specific environment variables)
-- `--pydantic-ai-base-url`: Base URL (for custom endpoints)
+- `--pydantic-ai-base-url`: Base URL (for custom endpoints; with the `ollama` provider, default `http://localhost:11434`)
 
 ### `--multimodal` (images)
 
@@ -285,6 +285,14 @@ Directory for output files (default: `./output/`).
 pbd-toolkit scan /data --regex --output-dir ./results/
 ```
 
+On Linux and macOS, only the user who runs the scan can read new files: findings, log and
+statistics, the copies made by `--redact` and `--pseudonymize`, and the analytics database
+get mode `0600`. To share a result, change its mode, for example `chmod 640 results/*`. A
+file that already exists keeps its mode. On Windows, the permissions of the directory apply.
+
+In Docker, the files belong to the user in the container (UID 1000). If your user ID is
+different, add `--user "$(id -u):$(id -g)"` so that you can read them.
+
 ### `--format`
 
 Output format for findings (default: `csv`).
@@ -441,6 +449,42 @@ pbd-toolkit scan ./src --regex --fail-on-severity HIGH --quiet
 
 The `ci` and `credentials` profiles set `fail_on_severity: HIGH`.
 
+### `--fail-on-incomplete`
+
+Exit with code `6` (`EXIT_SCAN_INCOMPLETE`) if any content was not read. This covers files
+of an unsupported type, files that failed or were only partly read, files without text (such
+as scanned PDFs without OCR), unreadable directories, and a scan that ended at `--stop-count`.
+
+Use `--exclude` for files that do not matter, so that every file is either read or left out
+on purpose:
+
+```bash
+pbd-toolkit scan /data --regex --fail-on-incomplete --exclude "*.exe" --exclude "*.mp4"
+```
+
+Without the option, the summary and the output metadata still show what was not read. If
+`--fail-on-severity` also applies, its exit code `5` takes precedence.
+
+### `--incremental`
+
+Skip files that were scanned completely before, had no finding and have not changed.
+
+```bash
+pbd-toolkit scan /data --regex --incremental --cache-path ./scan-cache.db
+```
+
+- Files with findings, errors or skipped content are always scanned again. Reports,
+  `--fail-on-severity` and redaction therefore cover the same findings as a full scan.
+- Every file is scanned again if anything changes that decides what is found: engines,
+  models, patterns, thresholds, the whitelist, the tool or an installed package.
+- The cache is stored in the output directory unless you set `--cache-path`. It contains
+  file paths and checksums, but no findings, and only its owner can read it.
+- The summary shows how many files were skipped as unchanged.
+- A model that changes under the same name, for example behind an LLM endpoint, is not
+  noticed. Delete the cache file after such a change.
+- The option has no effect together with `--vector-save-index`, because the saved index
+  must contain every file.
+
 ### `--summary-format`
 
 Format for summary output. Use `json` for machine-readable output.
@@ -554,8 +598,9 @@ The tool uses standardized exit codes for automation and scripting:
 - `1` (`EXIT_GENERAL_ERROR`): General error occurred
 - `2` (`EXIT_INVALID_ARGUMENTS`): Invalid command-line arguments
 - `3` (`EXIT_FILE_ACCESS_ERROR`): File access error (reserved for future use)
-- `4` (`EXIT_CONFIGURATION_ERROR`): Configuration error or NER model loading failed
+- `4` (`EXIT_CONFIGURATION_ERROR`): Configuration error, or a requested detection engine is not available (the scan is not started)
 - `5` (`EXIT_FINDINGS_ABOVE_THRESHOLD`): Scan succeeded, but findings at or above the `--fail-on-severity` level were found
+- `6` (`EXIT_SCAN_INCOMPLETE`): Scan succeeded, but content was not read and `--fail-on-incomplete` is set
 
 See [Exit Codes Documentation](../EXIT_CODES.md) for detailed information and usage examples.
 

@@ -253,7 +253,8 @@ class MyEngine:
 
 ## Error Handling
 
-Engines should handle errors gracefully:
+Raise `EngineError` when a text could not be analysed. An empty list means "analysed,
+nothing found", so returning one after a failure hides the gap from the user:
 
 ```python
 def detect(self, text: str, labels: list[str] | None = None) -> list[DetectionResult]:
@@ -261,9 +262,15 @@ def detect(self, text: str, labels: list[str] | None = None) -> list[DetectionRe
         # Detection logic
         return results
     except Exception as e:
-        self.config.logger.warning(f"MyEngine detection error: {e}")
-        return []  # Return empty list on error
+        raise EngineError(f"MyEngine detection failed: {e}") from e
 ```
+
+`TextProcessor` logs the failure, lists the file in the scan's errors and keeps the findings
+of the other engines and text chunks. Pass `partial_results=` to keep findings from the
+part that was analysed.
+
+If a requested engine returns `False` from `is_available()` or fails to construct, the scan
+is not started. Log the reason as a warning.
 
 ## Testing
 
@@ -283,8 +290,8 @@ def test_my_engine_detect():
 
 ## Best Practices
 
-1. **Graceful degradation**: Return empty list if engine unavailable
-2. **Logging**: Log warnings for errors, debug for verbose info
+1. **Visible failures**: Raise `EngineError`; never return an empty list on failure
+2. **Logging**: Log why the engine is unavailable; use debug for verbose info
 3. **Configuration**: Use `getattr()` with defaults for optional config
 4. **Documentation**: Document engine-specific requirements
 5. **Testing**: Test both success and error cases

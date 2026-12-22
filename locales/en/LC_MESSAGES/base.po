@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-06 07:08+0000\n"
+"POT-Creation-Date: 2026-12-22 03:42+0000\n"
 "PO-Revision-Date: 2026-07-21 20:48+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -17,7 +17,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 msgid "           or: pip install 'pbd-toolkit[vector]'"
 msgstr "           or: pip install 'pbd-toolkit[vector]'"
@@ -112,9 +112,15 @@ msgstr "Configuration exported to: {}"
 msgid "Configuration file error: {}"
 msgstr "Configuration file error: {}"
 
+msgid "Coverage (files):"
+msgstr "Coverage (files):"
+
 #, python-brace-format
 msgid "Dataset:   {}  ({} documents)"
 msgstr "Dataset:   {}  ({} documents)"
+
+msgid "Directories not readable:"
+msgstr "Directories not readable:"
 
 #, python-brace-format
 msgid "Doctor: {}"
@@ -227,6 +233,9 @@ msgstr "Errors Summary:"
 msgid "Errors:"
 msgstr "Errors:"
 
+msgid "Excluded:"
+msgstr "Excluded:"
+
 #, python-brace-format
 msgid "Extraction gate FAILED: recall {:.4f} < --fail-under {}"
 msgstr "Extraction gate FAILED: recall {:.4f} < --fail-under {}"
@@ -244,6 +253,9 @@ msgstr "FAILED"
 
 msgid "FORBIDDEN LEAKED:"
 msgstr "FORBIDDEN LEAKED:"
+
+msgid "Failed:"
+msgstr "Failed:"
 
 msgid "File Risk Assessment:"
 msgstr "File Risk Assessment:"
@@ -352,6 +364,12 @@ msgstr "No results found above threshold {}."
 msgid "No scan sessions found."
 msgstr "No scan sessions found."
 
+msgid "No text found:"
+msgstr "No text found:"
+
+msgid "Not everything was read, so there may be findings that are not reported."
+msgstr "Not everything was read, so there may be findings that are not reported."
+
 #, python-brace-format
 msgid ""
 "Note: secret fields were not exported ({}). Pass them via CLI flags or "
@@ -394,6 +412,12 @@ msgstr "Quality gate FAILED: micro F1 {:.4f} < --fail-under {}"
 #, python-brace-format
 msgid "Query:     {!r}"
 msgstr "Query:     {!r}"
+
+msgid "Read completely:"
+msgstr "Read completely:"
+
+msgid "Read partly:"
+msgstr "Read partly:"
 
 msgid "Reading from stdin … (pass --text to provide text directly)"
 msgstr "Reading from stdin … (pass --text to provide text directly)"
@@ -467,6 +491,9 @@ msgstr "The following file extensions have been found:"
 msgid "The hook will scan staged files with: {}"
 msgstr "The hook will scan staged files with: {}"
 
+msgid "The scan stopped at --stop-count."
+msgstr "The scan stopped at --stop-count."
+
 #, python-brace-format
 msgid "Threshold: {}   Top-k: {}\n"
 msgstr "Threshold: {}   Top-k: {}\n"
@@ -480,6 +507,12 @@ msgstr "Top PII types (all sessions):"
 #, python-brace-format
 msgid "Total NER processing time: {:.2f}s"
 msgstr "Total NER processing time: {:.2f}s"
+
+msgid "Type not supported:"
+msgstr "Type not supported:"
+
+msgid "Unchanged, no findings before:"
+msgstr "Unchanged, no findings before:"
 
 msgid ""
 "Warning: --api-key is deprecated because the key is visible in the "
@@ -532,6 +565,10 @@ msgid "Whitelist file not found: {}"
 msgstr "Whitelist file not found: {}"
 
 #, python-brace-format
+msgid "[fail-on-incomplete] Not all content was read. Exiting with code {}."
+msgstr "[fail-on-incomplete] Not all content was read. Exiting with code {}."
+
+#, python-brace-format
 msgid "[fail-on-severity] Findings at or above {} detected. Exiting with code {}."
 msgstr "[fail-on-severity] Findings at or above {} detected. Exiting with code {}."
 
@@ -546,4 +583,8 @@ msgstr "files with HIGH risk - review recommended"
 
 msgid "files/sec"
 msgstr "files/sec"
+
+#, python-brace-format
+msgid "{}. The scan was not started."
+msgstr "{}. The scan was not started."
 

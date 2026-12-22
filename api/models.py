@@ -36,7 +36,10 @@ class ScanRequest(BaseModel):
         ),
     )
     deduplicate: bool = Field(False, description="Remove duplicate findings")
-    incremental: bool = Field(False, description="Skip unchanged files")
+    incremental: bool = Field(
+        False,
+        description="Skip files without findings in the last scan that have not changed",
+    )
     text_chunk_size: int = Field(
         0, ge=0, description="Text chunk size for NER (0 = disabled)"
     )

@@ -5,9 +5,9 @@ import os
 from collections.abc import Iterator
 
 from pdfminer.high_level import extract_pages
-from pdfminer.layout import LTTextContainer
+from pdfminer.layout import LTFigure, LTImage, LTTextContainer
 
-from core import constants
+from core import constants, skip_counters
 from file_processors.base_processor import BaseFileProcessor
 
 _logger = logging.getLogger(__name__)
@@ -76,6 +76,7 @@ def _ocr_page(file_path: str, page_number: int) -> str:
             lang,
             exc,
         )
+        skip_counters.record_skip("pdf_page_ocr_failed")
         return ""
 
 
@@ -116,6 +117,11 @@ class PdfProcessor(BaseFileProcessor):
             )
             if page_text:
                 yield page_text
+            elif not ocr_enabled and any(
+                isinstance(element, (LTFigure, LTImage)) for element in page_layout
+            ):
+                # Most likely a scanned page. Blank pages have no image.
+                skip_counters.record_skip("pdf_page_image_without_ocr")
 
     @staticmethod
     def _finalize_page(page_text: str, ocr_callable) -> str:

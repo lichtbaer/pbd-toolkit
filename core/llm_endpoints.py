@@ -48,6 +48,11 @@ def text_base_url(config: Any) -> str | None:
     """
     provider = text_provider(config)
     if provider == "ollama":
+        # --ollama-url belongs to the legacy --ollama flag.
+        base = getattr(config, "pydantic_ai_base_url", None)
+        if base and not _flag(config, "use_ollama"):
+            # The engine appends "/v1" itself.
+            return str(base).rstrip("/").removesuffix("/v1")
         return getattr(config, "ollama_base_url", "http://localhost:11434")
     if not text_llm_selected(config) and _flag(config, "use_multimodal"):
         return multimodal_base_url(config)
