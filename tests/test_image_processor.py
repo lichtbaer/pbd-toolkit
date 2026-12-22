@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from file_processors.image_processor import ImageProcessor
+from pbd_toolkit.file_processors.image_processor import ImageProcessor
 
 
 class TestImageProcessor:

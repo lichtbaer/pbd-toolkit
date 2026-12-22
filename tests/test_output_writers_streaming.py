@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from core.exceptions import OutputError
-from core.matches import PiiMatch
-from core.writers import (
+from pbd_toolkit.core.exceptions import OutputError
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.writers import (
     CsvWriter,
     JsonlWriter,
     JsonWriter,

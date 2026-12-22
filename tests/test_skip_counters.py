@@ -2,7 +2,7 @@
 
 import threading
 
-from core import skip_counters
+from pbd_toolkit.core import skip_counters
 
 
 class TestSkipCounters:

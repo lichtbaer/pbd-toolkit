@@ -1,4 +1,4 @@
-"""Unit tests for ``core.engines.regex_engine.RegexEngine``.
+"""Unit tests for ``pbd_toolkit.core.engines.regex_engine.RegexEngine``.
 
 ``tests/test_engines.py`` drives the engine with a mocked pattern object;
 ``tests/test_new_regex_patterns.py`` exercises individual expressions through
@@ -20,12 +20,12 @@ import time
 
 import pytest
 
-import core.engines.regex_engine as engine_mod
-from core.config import Config
-from core.engines.regex_engine import RegexEngine
-from core.exceptions import EngineError
-from core.matches import PiiMatchContainer, config_regex_sorted
-from core.resources import load_config_types
+import pbd_toolkit.core.engines.regex_engine as engine_mod
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.regex_engine import RegexEngine
+from pbd_toolkit.core.exceptions import EngineError
+from pbd_toolkit.core.matches import PiiMatchContainer, config_regex_sorted
+from pbd_toolkit.core.resources import load_config_types
 
 # ---------------------------------------------------------------------------
 # fixtures
@@ -441,7 +441,9 @@ class TestLoadCustomPatterns:
             encoding="utf-8",
         )
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.engines.regex_engine"
+        ):
             entries = RegexEngine.load_custom_patterns(str(p))
 
         assert entries == [{"label": "OK", "expression": "ok"}]
@@ -454,7 +456,9 @@ class TestLoadCustomPatterns:
         p = tmp_path / "c.json"
         p.write_text('"just a string"', encoding="utf-8")
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.engines.regex_engine"
+        ):
             assert RegexEngine.load_custom_patterns(str(p)) == []
 
         assert any(
@@ -462,7 +466,9 @@ class TestLoadCustomPatterns:
         )
 
     def test_missing_file(self, tmp_path, caplog):
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.engines.regex_engine"
+        ):
             assert RegexEngine.load_custom_patterns(str(tmp_path / "nope.json")) == []
         assert any("file not found" in r.getMessage() for r in caplog.records)
 
@@ -470,7 +476,9 @@ class TestLoadCustomPatterns:
         p = tmp_path / "c.json"
         p.write_text("{not json", encoding="utf-8")
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.engines.regex_engine"
+        ):
             assert RegexEngine.load_custom_patterns(str(p)) == []
 
         assert any(
@@ -482,7 +490,9 @@ class TestLoadCustomPatterns:
         p = tmp_path / "c.yaml"
         p.write_text("patterns: [unclosed\n  - label: x\n", encoding="utf-8")
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.engines.regex_engine"
+        ):
             assert RegexEngine.load_custom_patterns(str(p)) == []
 
         assert any(
@@ -495,7 +505,9 @@ class TestLoadCustomPatterns:
         p.write_text("- label: A\n  expression: a\n", encoding="utf-8")
         monkeypatch.setitem(sys.modules, "yaml", None)
 
-        with caplog.at_level(logging.WARNING, logger="core.engines.regex_engine"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.engines.regex_engine"
+        ):
             assert RegexEngine.load_custom_patterns(str(p)) == []
 
         assert any("PyYAML not installed" in r.getMessage() for r in caplog.records)

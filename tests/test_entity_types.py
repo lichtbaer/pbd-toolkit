@@ -1,15 +1,15 @@
 """Tests for the canonical entity-type taxonomy and label normalisation."""
 
-from core import entity_types
-from core.entity_types import (
+from pbd_toolkit.core import entity_types
+from pbd_toolkit.core.entity_types import (
     CANONICAL_TYPES,
     LABEL_TO_CANONICAL,
     canonical_for,
     is_validatable,
     validation_rule_for,
 )
-from core.resources import load_config_types
-from core.severity import SEVERITY_MAP
+from pbd_toolkit.core.resources import load_config_types
+from pbd_toolkit.core.severity import SEVERITY_MAP
 
 
 class TestCanonicalMapping:
@@ -32,7 +32,7 @@ class TestCanonicalMapping:
 
     def test_all_vector_labels_are_mapped(self):
         """Every VECTOR_* exemplar category must be mapped."""
-        from core.indexer.pii_queries import PII_EXEMPLARS
+        from pbd_toolkit.core.indexer.pii_queries import PII_EXEMPLARS
 
         unmapped = [label for label in PII_EXEMPLARS if label not in LABEL_TO_CANONICAL]
         assert not unmapped, f"Unmapped vector labels: {unmapped}"

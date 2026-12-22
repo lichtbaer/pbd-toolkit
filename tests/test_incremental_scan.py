@@ -7,11 +7,11 @@ import stat
 
 import pytest
 
-from core import constants
-from core.engines import EngineRegistry
-from core.exceptions import EngineError
-from core.scan_cache import ScanCache, scan_fingerprint
-from core.scan_runner import ScanRequest, ScanRunner
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.engines import EngineRegistry
+from pbd_toolkit.core.exceptions import EngineError
+from pbd_toolkit.core.scan_cache import ScanCache, scan_fingerprint
+from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
 
 IBAN = "IBAN DE89370400440532013000\n"
 
@@ -191,7 +191,9 @@ def test_fingerprint_ignores_other_options(make_config):
 
 def test_fingerprint_depends_on_installed_packages(make_config, monkeypatch):
     before = scan_fingerprint(make_config())
-    monkeypatch.setattr("core.scan_cache.metadata.distributions", lambda: [])
+    monkeypatch.setattr(
+        "pbd_toolkit.core.scan_cache.metadata.distributions", lambda: []
+    )
     assert scan_fingerprint(make_config()) != before
 
 

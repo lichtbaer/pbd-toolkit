@@ -1,4 +1,4 @@
-"""Tests for core.diff: loading scan result files and diffing two result sets."""
+"""Tests for pbd_toolkit.core.diff: loading scan result files and diffing two result sets."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from core.diff import _finding_key, compute_diff, load_findings
+from pbd_toolkit.core.diff import _finding_key, compute_diff, load_findings
 
 
 def _f(file: str, type_: str, text: str, severity: str | None = "MEDIUM") -> dict:

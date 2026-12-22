@@ -1,4 +1,4 @@
-"""Unit tests for ``core.doctor`` (run_doctor, check_api_connectivity, run_benchmark).
+"""Unit tests for ``pbd_toolkit.core.doctor`` (run_doctor, check_api_connectivity, run_benchmark).
 
 ``tests/test_doctor_command.py`` only smoke-tests the CLI against the real
 environment. Everything here is hermetic: the config_types payload is injected,
@@ -21,10 +21,10 @@ import pytest
 import requests
 from typer.testing import CliRunner
 
-import core.doctor as doctor_mod
-import core.resources as resources_mod
-from core import constants
-from core.doctor import (
+import pbd_toolkit.core.doctor as doctor_mod
+import pbd_toolkit.core.resources as resources_mod
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.doctor import (
     DoctorIssue,
     DoctorReport,
     check_api_connectivity,
@@ -258,13 +258,6 @@ class TestRunDoctorConfigValidation:
     def test_multimodal_hint_always_present(self, cfg, no_optional_deps, no_network):
         report = run_doctor()
         assert _has(report, "OpenAI-compatible server", "info")
-
-    @pytest.mark.skip(
-        reason="repo-root/core config_types.json sync branch is known dead code: "
-        "no config_types.json exists at the repository root"
-    )
-    def test_repo_root_config_sync_branch(self):  # pragma: no cover
-        pass
 
 
 # ---------------------------------------------------------------------------
@@ -566,7 +559,7 @@ class TestCheckApiConnectivity:
 
 @pytest.fixture
 def bench_cfg(monkeypatch):
-    """run_benchmark imports load_config_types from core.resources at call time."""
+    """run_benchmark imports load_config_types from pbd_toolkit.core.resources at call time."""
     data = json.loads(json.dumps(MINIMAL_CFG))
     monkeypatch.setattr(resources_mod, "load_config_types", lambda: data)
     return data
@@ -662,7 +655,7 @@ class TestRunBenchmark:
     ):
         """Regression: run_benchmark used to do a bare ``import constants``.
 
-        The module lives at ``core/constants.py``, so with GLiNER installed the
+        The module lives at ``pbd_toolkit/core/constants.py``, so with GLiNER installed the
         benchmark could never reach the model and always reported
         "No module named 'constants'".
         """
@@ -752,14 +745,15 @@ def _cli_report(ok: bool, levels: list[str]) -> DoctorReport:
 class TestDoctorCli:
     @pytest.fixture(autouse=True)
     def _cli_app(self):
-        from core.cli import app
+        from pbd_toolkit.core.cli import app
 
         self.app = app
         self.runner = CliRunner()
 
     def test_json_output_structure(self, monkeypatch):
         monkeypatch.setattr(
-            "core.cli.run_doctor", lambda: _cli_report(True, ["info", "warning"])
+            "pbd_toolkit.core.cli.run_doctor",
+            lambda: _cli_report(True, ["info", "warning"]),
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--json"])
@@ -777,7 +771,8 @@ class TestDoctorCli:
 
     def test_human_output_lists_issues(self, monkeypatch):
         monkeypatch.setattr(
-            "core.cli.run_doctor", lambda: _cli_report(True, ["info", "warning"])
+            "pbd_toolkit.core.cli.run_doctor",
+            lambda: _cli_report(True, ["info", "warning"]),
         )
 
         result = self.runner.invoke(self.app, ["doctor"])
@@ -789,7 +784,7 @@ class TestDoctorCli:
 
     def test_warning_without_strict_exits_zero(self, monkeypatch):
         monkeypatch.setattr(
-            "core.cli.run_doctor", lambda: _cli_report(True, ["warning"])
+            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(True, ["warning"])
         )
 
         result = self.runner.invoke(self.app, ["doctor"])
@@ -798,7 +793,7 @@ class TestDoctorCli:
 
     def test_warning_with_strict_exits_config_error(self, monkeypatch):
         monkeypatch.setattr(
-            "core.cli.run_doctor", lambda: _cli_report(True, ["warning"])
+            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(True, ["warning"])
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--strict"])
@@ -806,7 +801,9 @@ class TestDoctorCli:
         assert result.exit_code == constants.EXIT_CONFIGURATION_ERROR
 
     def test_strict_with_only_info_exits_zero(self, monkeypatch):
-        monkeypatch.setattr("core.cli.run_doctor", lambda: _cli_report(True, ["info"]))
+        monkeypatch.setattr(
+            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(True, ["info"])
+        )
 
         result = self.runner.invoke(self.app, ["doctor", "--strict"])
 
@@ -814,7 +811,7 @@ class TestDoctorCli:
 
     def test_error_report_exits_config_error(self, monkeypatch):
         monkeypatch.setattr(
-            "core.cli.run_doctor", lambda: _cli_report(False, ["error"])
+            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(False, ["error"])
         )
 
         result = self.runner.invoke(self.app, ["doctor"])
@@ -825,7 +822,7 @@ class TestDoctorCli:
 
     def test_error_report_with_json_still_prints_payload(self, monkeypatch):
         monkeypatch.setattr(
-            "core.cli.run_doctor", lambda: _cli_report(False, ["error"])
+            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(False, ["error"])
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--json"])

@@ -1,12 +1,12 @@
-"""Tests for CLI internationalization (core.i18n + LANGUAGE-driven CLI output)."""
+"""Tests for CLI internationalization (pbd_toolkit.core.i18n + LANGUAGE-driven CLI output)."""
 
 import os
 
 import pytest
 from typer.testing import CliRunner
 
-from core import i18n
-from core.cli import app
+from pbd_toolkit.core import i18n
+from pbd_toolkit.core.cli import app
 
 runner = CliRunner()
 

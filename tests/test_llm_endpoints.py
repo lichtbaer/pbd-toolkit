@@ -6,10 +6,13 @@ import logging
 
 import pytest
 
-from core.config import Config
-from core.engines.pydantic_ai_engine import _PYDANTIC_AI_AVAILABLE, PydanticAIEngine
-from core.exceptions import ConfigurationError
-from core.llm_endpoints import (
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.pydantic_ai_engine import (
+    _PYDANTIC_AI_AVAILABLE,
+    PydanticAIEngine,
+)
+from pbd_toolkit.core.exceptions import ConfigurationError
+from pbd_toolkit.core.llm_endpoints import (
     DEFAULT_OPENAI_API_BASE,
     multimodal_base_url,
     remote_destinations,

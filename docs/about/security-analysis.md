@@ -28,7 +28,7 @@ This document summarizes the security and privacy posture of the pbD Toolkit (fo
 
 ## Multimodal detection (OpenAI-compatible)
 
-The endpoint must be chosen by the user; there is no implicit cloud default, and a local text provider never leads to a cloud endpoint for images (`core/llm_endpoints.py`). When enabled, the toolkit sends image content to the configured `--multimodal-api-base` (or `--openai-api-base`) endpoint using the OpenAI-compatible `POST /chat/completions` schema with an `image_url` data URL payload.
+The endpoint must be chosen by the user; there is no implicit cloud default, and a local text provider never leads to a cloud endpoint for images (`pbd_toolkit/core/llm_endpoints.py`). When enabled, the toolkit sends image content to the configured `--multimodal-api-base` (or `--openai-api-base`) endpoint using the OpenAI-compatible `POST /chat/completions` schema with an `image_url` data URL payload.
 
 ### Privacy implications
 
@@ -44,7 +44,7 @@ The endpoint must be chosen by the user; there is no implicit cloud default, and
 
 ## Analytics database retention
 
-The `serve` API and `--analytics` scan option persist scan sessions, findings metadata, and file paths to a local SQLite database (default path `.pbd_analytics.db`, see `analytics/database.py`). This file is sensitive: it lists which files contained PII and where, even though it does not duplicate full finding values.
+The `serve` API and `--analytics` scan option persist scan sessions, findings metadata, and file paths to a local SQLite database (default path `.pbd_analytics.db`, see `pbd_toolkit/analytics/database.py`). This file is sensitive: it lists which files contained PII and where, even though it does not duplicate full finding values.
 
 - **Treat it like a findings report**: apply the same access controls and storage protections as scan output artifacts (see "Operational safeguards" above).
 - **No built-in expiry**: the toolkit does not currently delete or age out old sessions automatically. If you run scans on a schedule, periodically prune or rotate the database (e.g. delete it, or move it aside and let a fresh one be created) to limit how long historical findings metadata is retained.

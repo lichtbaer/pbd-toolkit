@@ -17,9 +17,9 @@ import inspect
 
 import pytest
 
-from core.cli import scan
-from core.config_loader import ConfigLoader
-from core.profiles import PROFILES, get_profile
+from pbd_toolkit.core.cli import scan
+from pbd_toolkit.core.config_loader import ConfigLoader
+from pbd_toolkit.core.profiles import PROFILES, get_profile
 
 # Options that intentionally have no config-file equivalent.
 _NOT_CONFIGURABLE = {

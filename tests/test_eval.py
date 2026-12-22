@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from eval.dataset import load_dataset
-from eval.metrics import Annotation, evaluate, evaluate_document
-from eval.runner import run_evaluation
+from pbd_toolkit.eval.dataset import load_dataset
+from pbd_toolkit.eval.metrics import Annotation, evaluate, evaluate_document
+from pbd_toolkit.eval.runner import run_evaluation
 
 DATASET = (
     Path(__file__).resolve().parents[1] / "eval" / "datasets" / "synthetic_de.json"

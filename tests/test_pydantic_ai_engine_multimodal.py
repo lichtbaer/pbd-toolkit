@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.engines.pydantic_ai_engine import PydanticAIEngine
+from pbd_toolkit.core.engines.pydantic_ai_engine import PydanticAIEngine
 
 
 @pytest.fixture()
@@ -196,7 +196,7 @@ def test_parse_openai_response_malformed_structure_records_skip(minimal_config):
     silent. It must now log at debug and record a skip counter so recall loss
     from malformed provider responses is visible in scan statistics.
     """
-    from core import skip_counters
+    from pbd_toolkit.core import skip_counters
 
     skip_counters.drain()  # start clean
     engine = PydanticAIEngine(minimal_config)
@@ -212,7 +212,7 @@ def test_parse_openai_response_malformed_structure_records_skip(minimal_config):
 
 def test_convert_results_recovers_offsets_from_source_text(minimal_config):
     """_convert_results locates each entity's offset in the source text (forward-only)."""
-    from core.engines.pydantic_ai_engine import (
+    from pbd_toolkit.core.engines.pydantic_ai_engine import (
         PIIDetectionEntity,
         PIIDetectionResponse,
     )
@@ -237,7 +237,7 @@ def test_convert_results_recovers_offsets_from_source_text(minimal_config):
 
 def test_convert_results_offset_none_when_not_found(minimal_config):
     """An entity text absent from the source (e.g. LLM paraphrase) keeps offset None."""
-    from core.engines.pydantic_ai_engine import (
+    from pbd_toolkit.core.engines.pydantic_ai_engine import (
         PIIDetectionEntity,
         PIIDetectionResponse,
     )
@@ -254,7 +254,7 @@ def test_convert_results_offset_none_when_not_found(minimal_config):
 
 def test_convert_results_no_source_text_keeps_offset_none(minimal_config):
     """Without source_text (e.g. image path) offsets remain None."""
-    from core.engines.pydantic_ai_engine import (
+    from pbd_toolkit.core.engines.pydantic_ai_engine import (
         PIIDetectionEntity,
         PIIDetectionResponse,
     )

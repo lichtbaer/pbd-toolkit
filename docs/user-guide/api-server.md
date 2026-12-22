@@ -11,7 +11,7 @@ PBD_API_KEY="$(openssl rand -hex 32)" pbd-toolkit serve --port 8000
 
 The API scans directories for PII and stores findings metadata, so an
 unauthenticated deployment is a serious foot-gun. Starting `serve` (or calling
-`api.app.create_app` directly) **without an API key fails fast** with a clear
+`pbd_toolkit.api.app.create_app` directly) **without an API key fails fast** with a clear
 error instead of silently serving unauthenticated requests:
 
 ```
@@ -39,7 +39,7 @@ these, the server will not start.
 
 `RateLimitMiddleware` enforces a sliding-window limit per client IP: a
 general limit (60/min) and a stricter limit for scan creation (5/min). These
-are not yet exposed as `serve` flags; embed `api.app.create_app(rate_limit=...,
+are not yet exposed as `serve` flags; embed `pbd_toolkit.api.app.create_app(rate_limit=...,
 scan_rate_limit=...)` directly if you need different values. Idle client
 buckets are evicted automatically so memory stays bounded under IP churn.
 

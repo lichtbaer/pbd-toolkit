@@ -5,8 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.config import Config, RuntimeConfig, ScanConfig
-from core.scanner import FileInfo, FileScanner
+from pbd_toolkit.core.config import Config, RuntimeConfig, ScanConfig
+from pbd_toolkit.core.scanner import FileInfo, FileScanner
 
 pytestmark = pytest.mark.integration
 
@@ -34,7 +34,7 @@ class TestMagicDetectionIntegration:
         config.validate_file_path = validate_file_path
         config.max_file_size_mb = 500.0
 
-        # FileScanner reads only config.scan / config.runtime (see core/scanner.py).
+        # FileScanner reads only config.scan / config.runtime (see pbd_toolkit/core/scanner.py).
         config.scan = ScanConfig(
             use_magic_detection=config.use_magic_detection,
             magic_detection_fallback=config.magic_detection_fallback,

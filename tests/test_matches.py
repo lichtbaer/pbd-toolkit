@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.matches import PiiMatch, PiiMatchContainer
+from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
 
 
 class TestPiiMatch:
@@ -467,8 +467,8 @@ class TestProtocolConformance:
         """All concrete writers implement the OutputWriterProtocol interface."""
         import tempfile
 
-        from core.protocols import OutputWriterProtocol
-        from core.writers import CsvWriter, JsonlWriter, JsonWriter
+        from pbd_toolkit.core.protocols import OutputWriterProtocol
+        from pbd_toolkit.core.writers import CsvWriter, JsonlWriter, JsonWriter
 
         with tempfile.NamedTemporaryFile(suffix=".tmp") as f:
             for cls in (CsvWriter, JsonWriter, JsonlWriter):

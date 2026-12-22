@@ -7,13 +7,13 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from core import constants
-from core.cli import app
-from core.engines import EngineRegistry
-from core.engines.base import DetectionResult
-from core.exceptions import EngineError, ModelError
-from core.processor import _TIMEOUT_ERROR
-from core.scan_runner import ScanRequest, ScanRunner
+from pbd_toolkit.core import constants
+from pbd_toolkit.core.cli import app
+from pbd_toolkit.core.engines import EngineRegistry
+from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.exceptions import EngineError, ModelError
+from pbd_toolkit.core.processor import _TIMEOUT_ERROR
+from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
 
 EMAIL = "Contact: john.doe@example.com\n"
 
@@ -95,14 +95,16 @@ def test_failed_chunk_keeps_findings_of_other_chunks(make_config, scan_dir):
 
 def test_time_limit_is_an_error(make_config, scan_dir, monkeypatch):
     clock = iter(range(0, 10_000, 100))
-    monkeypatch.setattr("core.processor.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr(
+        "pbd_toolkit.core.processor.time.monotonic", lambda: next(clock)
+    )
     config = _config(make_config, scan_dir, max_processing_time_seconds=1)
     result = _run(config, _spacy_engine(lambda text: []))
     assert result.errors == {_TIMEOUT_ERROR: [str(scan_dir / "a.txt")]}
 
 
 def test_analytics_session_stores_the_error_count(make_config, scan_dir, tmp_path):
-    from analytics.store import AnalyticsStore
+    from pbd_toolkit.analytics.store import AnalyticsStore
 
     def fail(text):
         raise EngineError("down")

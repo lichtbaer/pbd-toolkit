@@ -1,7 +1,7 @@
 """Tests for statistics aggregator."""
 
-from core.matches import PiiMatch
-from core.statistics_aggregator import StatisticsAggregator
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.statistics_aggregator import StatisticsAggregator
 
 
 def create_test_match(

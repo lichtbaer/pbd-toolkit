@@ -24,23 +24,23 @@ code only).
 
 | # | Finding | Evidence |
 |---|---|---|
-| R1 | **The severity gate passes on the second incremental run.** With `--incremental --fail-on-severity HIGH` on an unchanged directory containing an IBAN, run 1 exits 5 and run 2 exits 0 with zero findings. Skipped files contribute neither their earlier findings nor a notice. | run; `core/scan_runner.py`, `_process_file_impl` |
-| R2 | **The cache ignores the scan configuration.** After a scan with `--min-severity CRITICAL`, a full scan with the same cache reports 0 matches. Enabling another engine later has the same effect. | run; `core/scan_cache.py` keys on path, mtime, size and hash only |
+| R1 | **The severity gate passes on the second incremental run.** With `--incremental --fail-on-severity HIGH` on an unchanged directory containing an IBAN, run 1 exits 5 and run 2 exits 0 with zero findings. Skipped files contribute neither their earlier findings nor a notice. | run; `pbd_toolkit/core/scan_runner.py`, `_process_file_impl` |
+| R2 | **The cache ignores the scan configuration.** After a scan with `--min-severity CRITICAL`, a full scan with the same cache reports 0 matches. Enabling another engine later has the same effect. | run; `pbd_toolkit/core/scan_cache.py` keys on path, mtime, size and hash only |
 | R3 | **Failed files are cached as scanned.** `mark_scanned` runs even when `process_file` returns `False`, so an unreadable file is never retried. | run (corrupt DOCX) |
-| R4 | **A requested engine that is missing is ignored.** `--spacy-ner` and `--vector-search` without their extras finish with exit 0, 0 errors and no warning. `--ner` correctly exits 4. | run; `core/engines/registry.py`, `_init_engines` |
+| R4 | **A requested engine that is missing is ignored.** `--spacy-ner` and `--vector-search` without their extras finish with exit 0, 0 errors and no warning. `--ner` correctly exits 4. | run; `pbd_toolkit/core/engines/registry.py`, `_init_engines` |
 | R5 | **An LLM outage counts as a clean scan.** With Ollama unreachable, the log has one warning, but the summary and JSON report 0 errors and the exit code is 0. | run; `pydantic_ai_engine.py` returns `[]` on failure |
-| R6 | **Engine errors are dropped from the error list.** `_handle_engine_error` calls `_add_error` without the callback, which makes it a no-op. | read; `core/processor.py` |
+| R6 | **Engine errors are dropped from the error list.** `_handle_engine_error` calls `_add_error` without the callback, which makes it a no-op. | read; `pbd_toolkit/core/processor.py` |
 | R7 | **Unread files are not reported as such.** Of 24 test files, 12 had an unsupported type (among them `.doc`, `.docm`, `.xlsm`, `.log`, `.tsv`, `.sql`, `.pst`, `.7z`) and were skipped with 0 errors. A scanned PDF without OCR and an image without a multimodal engine even count as "analyzed". | run |
-| R8 | **Per-file timeouts are only logged.** A partly scanned file is not marked incomplete. | read; `core/processor.py` |
+| R8 | **Per-file timeouts are only logged.** A partly scanned file is not marked incomplete. | read; `pbd_toolkit/core/processor.py` |
 
 ### 2.2 Data protection and security
 
 | # | Finding | Evidence |
 |---|---|---|
-| S1 | **Images from a supposedly local scan go to OpenAI.** `--pydantic-ai --pydantic-ai-provider ollama --multimodal` posts images to `api.openai.com`, including `OPENAI_API_KEY` if set, and without authentication if not. An explicit local `--pydantic-ai-base-url` does not change this; only `--multimodal-api-base` (or `--openai-api-base`) does. The default is documented in `cli.md`, but the tool gives no warning, and the README promises local processing. | run, with all network calls intercepted; `core/config.py:550-554` |
+| S1 | **Images from a supposedly local scan go to OpenAI.** `--pydantic-ai --pydantic-ai-provider ollama --multimodal` posts images to `api.openai.com`, including `OPENAI_API_KEY` if set, and without authentication if not. An explicit local `--pydantic-ai-base-url` does not change this; only `--multimodal-api-base` (or `--openai-api-base`) does. The default is documented in `cli.md`, but the tool gives no warning, and the README promises local processing. | run, with all network calls intercepted; `pbd_toolkit/core/config.py:550-554` |
 | S2 | **The locked dependencies are outdated.** `pip-audit` reports 99 advisories for the CI set (43 of them in Pillow, which parses untrusted input) and 140 with all extras. The last lock refresh was in September. | run |
 | S3 | **Dependabot cannot resolve S2.** The `security` job audits the whole lock, so a pull request that updates one package stays red because of the others. 14 are open. `main` has had no CI run since 2026-09-06, so nothing reported the drift. | GitHub API |
-| S4 | **Findings files are world-readable.** They contain raw PII and are created with the default umask (0644 in the test). The vector index and pseudonym key already use 0600. | run; `core/writers.py` |
+| S4 | **Findings files are world-readable.** They contain raw PII and are created with the default umask (0644 in the test). The vector index and pseudonym key already use 0600. | run; `pbd_toolkit/core/writers.py` |
 | S5 | **The analytics database has no retention mechanism.** Already listed as a known limitation. | read; `security-analysis.md` |
 
 A trial `uv lock --upgrade` in a scratch copy left **1** advisory (Pillow 13.0.0,
@@ -121,7 +121,7 @@ Status (2026-12-22): **all items are done.**
 
 - **1.3 was worse than S1 describes.** With `--multimodal`, *text* from an Ollama scan also
   went to OpenAI, because the image option replaced the text provider. Both are fixed in
-  `core/llm_endpoints.py`. Behaviour change: `--multimodal` without a chosen endpoint now
+  `pbd_toolkit/core/llm_endpoints.py`. Behaviour change: `--multimodal` without a chosen endpoint now
   exits with code 4. An explicit remote endpoint next to a local text provider is allowed and
   announced by a warning; the plan first called this an error.
 - **Python 3.10 is no longer supported.** It reached its end of life in October 2026, and
@@ -160,11 +160,16 @@ CI audit passes with only the dated exception; five random seeds pass.
 
 ### Milestone 2: first release
 
+Status (2026-12-22): **2.1 is done.** The wheel installs only `pbd_toolkit` and contains the
+translations. The evaluation data stays in `eval/datasets/` and is not installed.
+Paths in section 2 use the new layout. `python -m core.cli` is now `python -m pbd_toolkit`.
+
 | Order | Work | Size |
 |---|---|---|
 | 2.1 | Move everything into one `pbd_toolkit` package, including translations and `config_types.json`. Do this before the first release, because afterwards it breaks users. | M |
 | 2.2 | Take the version from one source. Add a changelog and a tag-triggered release workflow. Add a CI job that installs the wheel and runs a German and an English scan. | M |
-| 2.3 | Close finished issues, replace trackers #81 and #102 with these milestones, and decide what to do with #99. | S |
+| 2.3 | Close finished issues, replace trackers #81 and #102 with these milestones. | S |
+| 2.4 | Correct the analytics data: step A of the [Dashboard Plan](dashboard-plan.md). Do this before the first release, because it changes API responses. | M |
 
 This moves the package layout ahead of the option-schema refactoring, which reverses the
 Quality Plan. The cost is touching some imports twice; the benefit is a stable install
@@ -191,7 +196,7 @@ documented limitation.
 
 Quality Plan Phase 3, reordered so that the steps milestone 5 needs come first:
 
-1. Delete dead code; remove `typer` from `core/` (S).
+1. Delete dead code; remove `typer` from `pbd_toolkit/core/` (S).
 2. One option schema for CLI, config file, profiles and API (#77, #100) (L).
 3. Split `scan()`, `FileScanner.scan` and `ScanRunner.run` (#101) (L).
 4. Remove the legacy LLM flags, one release after announcing it (M).
@@ -207,13 +212,17 @@ fixes; the 86 % coverage makes it safe to do later.
 3. Support resuming an interrupted large scan, built on the corrected cache (M).
 4. Add retention and deletion for the analytics database (S).
 
+### Milestone 6: dashboard (#99)
+
+Steps B to F of the [Dashboard Plan](dashboard-plan.md), after milestone 3. An earlier version
+of this plan listed the dashboard under "Not now". The maintainer decided to keep it.
+
 ## 4. Not now
 
-- **Analytics web UI (#99):** a new attack surface over sensitive data, with no known user.
 - **More engines or LLM providers:** the existing ones are unmeasured.
 - **OpenAI Responses API support:** no effect on the main use case.
-- **More API features:** keep the API secure and working, but do not extend it until
-  someone uses it.
+- **More API features** beyond what the dashboard needs: keep the API secure and working,
+  but do not extend it until someone uses it.
 - **A higher coverage target:** 86 % did not catch section 2.1. Tests for whole
   scenarios are worth more than additional lines.
 

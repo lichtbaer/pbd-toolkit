@@ -1,4 +1,4 @@
-"""German translations for the locales/base.pot catalog (used once by scripts/update_catalog.py)."""
+"""German translations for the pbd_toolkit/locales/base.pot catalog (used once by scripts/update_catalog.py)."""
 
 DE_TRANSLATIONS = {
     "           or: pip install 'pbd-toolkit[vector]'": "           oder: pip install 'pbd-toolkit[vector]'",

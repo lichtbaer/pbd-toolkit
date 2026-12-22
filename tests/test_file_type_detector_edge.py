@@ -1,4 +1,4 @@
-"""Edge-case tests for ``core.file_type_detector``.
+"""Edge-case tests for ``pbd_toolkit.core.file_type_detector``.
 
 ``tests/test_file_type_detector.py`` covers construction, the disabled path and
 the MIME→extension table for a handful of entries. This file exercises the
@@ -16,7 +16,7 @@ import types
 
 import pytest
 
-from core.file_type_detector import FileTypeDetector
+from pbd_toolkit.core.file_type_detector import FileTypeDetector
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 PDF_BYTES = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\n"
@@ -121,7 +121,9 @@ class TestLibrarySelection:
             sys.modules, "filetype", _fake_filetype({"doc.pdf": "application/pdf"})
         )
 
-        with caplog.at_level(logging.WARNING, logger="core.file_type_detector"):
+        with caplog.at_level(
+            logging.WARNING, logger="pbd_toolkit.core.file_type_detector"
+        ):
             det = FileTypeDetector(enabled=True)
 
         assert det._magic is None
@@ -168,7 +170,9 @@ class TestDetectType:
         det = FileTypeDetector(enabled=True)
         det._filetype = _fake_filetype({"doc.pdf": "application/pdf"})
 
-        with caplog.at_level(logging.DEBUG, logger="core.file_type_detector"):
+        with caplog.at_level(
+            logging.DEBUG, logger="pbd_toolkit.core.file_type_detector"
+        ):
             assert det.detect_type(sample) == "application/pdf"
 
         assert magic.calls["from_file"] == [sample]
@@ -191,7 +195,9 @@ class TestDetectType:
         )
         det = FileTypeDetector(enabled=True)
 
-        with caplog.at_level(logging.DEBUG, logger="core.file_type_detector"):
+        with caplog.at_level(
+            logging.DEBUG, logger="pbd_toolkit.core.file_type_detector"
+        ):
             assert det.detect_type(sample) is None
 
         assert any(

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from core.config_loader import ConfigLoader
+from pbd_toolkit.core.config_loader import ConfigLoader
 
 
 class TestConfigLoaderLoadConfig:

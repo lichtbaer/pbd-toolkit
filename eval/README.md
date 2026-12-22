@@ -2,7 +2,7 @@
 
 This package measures **precision / recall / F1** of the detection engines against an
 annotated ground-truth dataset, grouped by *canonical* entity type
-(`core.entity_types`). It turns "good precision/recall balance" from a code comment into
+(`pbd_toolkit.core.entity_types`). It turns "good precision/recall balance" from a code comment into
 a number you can track and gate on.
 
 ## Quick start
@@ -42,7 +42,7 @@ A dataset is a JSON list of documents. All PII **must be synthetic**.
 ]
 ```
 
-- `type` should be a canonical type (see `core/entity_types.py`); raw engine labels are
+- `type` should be a canonical type (see `pbd_toolkit/core/entity_types.py`); raw engine labels are
   also accepted and normalised on load.
 - `start` / `end` are optional but recommended — when present they are validated against
   `text` on load, so a drifting offset fails fast.

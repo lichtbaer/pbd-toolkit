@@ -42,7 +42,7 @@ class DetectionResult:
 
 ## Engine Registry
 
-Engines are registered in `core/engines/__init__.py`:
+Engines are registered in `pbd_toolkit/core/engines/__init__.py`:
 
 ```python
 EngineRegistry.register("regex", RegexEngine)
@@ -56,7 +56,7 @@ EngineRegistry.register("vector-search", VectorEngine)
 
 ### RegexEngine
 
-**Location**: `core/engines/regex_engine.py`
+**Location**: `pbd_toolkit/core/engines/regex_engine.py`
 
 Fast pattern-based detection using compiled regex patterns.
 
@@ -67,7 +67,7 @@ Fast pattern-based detection using compiled regex patterns.
 
 ### GLiNEREngine
 
-**Location**: `core/engines/gliner_engine.py`
+**Location**: `pbd_toolkit/core/engines/gliner_engine.py`
 
 AI-powered NER using GLiNER model.
 
@@ -78,7 +78,7 @@ AI-powered NER using GLiNER model.
 
 ### SpacyNEREngine
 
-**Location**: `core/engines/spacy_engine.py`
+**Location**: `pbd_toolkit/core/engines/spacy_engine.py`
 
 German-optimized NER using spaCy models.
 
@@ -89,7 +89,7 @@ German-optimized NER using spaCy models.
 
 ### PydanticAIEngine
 
-**Location**: `core/engines/pydantic_ai_engine.py`
+**Location**: `pbd_toolkit/core/engines/pydantic_ai_engine.py`
 
 Unified LLM-based detection using PydanticAI. Replaces the old OllamaEngine, OpenAICompatibleEngine, and MultimodalEngine.
 
@@ -105,8 +105,8 @@ Unified LLM-based detection using PydanticAI. Replaces the old OllamaEngine, Ope
 
 ### VectorEngine
 
-**Location**: `core/engines/vector_engine.py`
-**Supporting module**: `core/indexer/` (`DocumentIndexer`, `pii_queries`)
+**Location**: `pbd_toolkit/core/engines/vector_engine.py`
+**Supporting module**: `pbd_toolkit/core/indexer/` (`DocumentIndexer`, `pii_queries`)
 
 Semantic similarity-based detection using sentence-transformers embeddings. Operates in two modes:
 
@@ -124,12 +124,12 @@ Semantic similarity-based detection using sentence-transformers embeddings. Oper
 - After the scan, `finalize()` is called by `TextProcessor` and the FAISS index is written to disk
 - A saved index can be reloaded with `--vector-load-index` for cross-document queries
 
-**`core/indexer/pii_queries.py`** defines 13 PII categories with 7 exemplar texts each (DE + EN):
+**`pbd_toolkit/core/indexer/pii_queries.py`** defines 13 PII categories with 7 exemplar texts each (DE + EN):
 `VECTOR_PERSON`, `VECTOR_ADDRESS`, `VECTOR_EMAIL`, `VECTOR_PHONE`, `VECTOR_ID_DOCUMENT`,
 `VECTOR_SSN`, `VECTOR_FINANCIAL`, `VECTOR_CREDITCARD`, `VECTOR_HEALTH`, `VECTOR_BIOMETRIC`,
 `VECTOR_LOCATION`, `VECTOR_VEHICLE`, `VECTOR_CREDENTIALS`
 
-**`core/indexer/document_indexer.py`** – `DocumentIndexer`:
+**`pbd_toolkit/core/indexer/document_indexer.py`** – `DocumentIndexer`:
 - Lazily loads the sentence-transformers model (class-level cache, shared across instances)
 - Pre-computes and normalises all exemplar embeddings on first use (built-in + custom)
 - `detect(text)` → embed + cosine similarity → sorted `CategoryMatch` list
@@ -163,11 +163,11 @@ Semantic similarity-based detection using sentence-transformers embeddings. Oper
 
 ### Step 1: Create Engine Class
 
-Create a new file in `core/engines/`:
+Create a new file in `pbd_toolkit/core/engines/`:
 
 ```python
-# core/engines/my_engine.py
-from core.engines.base import DetectionEngine, DetectionResult
+# pbd_toolkit/core/engines/my_engine.py
+from pbd_toolkit.core.engines.base import DetectionEngine, DetectionResult
 from config import Config
 
 class MyEngine:
@@ -190,11 +190,11 @@ class MyEngine:
 
 ### Step 2: Register Engine
 
-Add to `core/engines/__init__.py`:
+Add to `pbd_toolkit/core/engines/__init__.py`:
 
 ```python
 try:
-    from core.engines.my_engine import MyEngine
+    from pbd_toolkit.core.engines.my_engine import MyEngine
     EngineRegistry.register("my-engine", MyEngine)
 except ImportError:
     pass

@@ -4,10 +4,10 @@ import zipfile
 
 import pytest
 
-from core import skip_counters
-from file_processors import embedded
-from file_processors.eml_processor import EmlProcessor
-from file_processors.zip_processor import ZipProcessor
+from pbd_toolkit.core import skip_counters
+from pbd_toolkit.file_processors import embedded
+from pbd_toolkit.file_processors.eml_processor import EmlProcessor
+from pbd_toolkit.file_processors.zip_processor import ZipProcessor
 from tests.test_mail_attachments import IBAN, _docx, _mail
 
 

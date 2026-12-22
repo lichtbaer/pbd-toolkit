@@ -2,9 +2,9 @@
 
 import pytest
 
-from analytics.database import AnalyticsDatabase
-from analytics.queries import AnalyticsQueries
-from analytics.store import AnalyticsStore
+from pbd_toolkit.analytics.database import AnalyticsDatabase
+from pbd_toolkit.analytics.queries import AnalyticsQueries
+from pbd_toolkit.analytics.store import AnalyticsStore
 
 
 @pytest.fixture

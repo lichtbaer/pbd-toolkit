@@ -1,4 +1,4 @@
-"""Unit tests for ``core.indexer.document_indexer.DocumentIndexer``.
+"""Unit tests for ``pbd_toolkit.core.indexer.document_indexer.DocumentIndexer``.
 
 ``sentence-transformers`` and ``faiss`` are *not* installed in the test
 environment and must not be.  Both are replaced by small fake modules that are
@@ -35,14 +35,14 @@ import types
 import numpy as np
 import pytest
 
-from core.indexer.document_indexer import (
+from pbd_toolkit.core.indexer.document_indexer import (
     CategoryMatch,
     DocumentIndexer,
     IndexedChunk,
 )
-from core.indexer.pii_queries import EXEMPLAR_PAIRS, PII_EXEMPLARS
+from pbd_toolkit.core.indexer.pii_queries import EXEMPLAR_PAIRS, PII_EXEMPLARS
 
-LOGGER_NAME = "core.indexer.document_indexer"
+LOGGER_NAME = "pbd_toolkit.core.indexer.document_indexer"
 MODEL = "fake/test-model"
 
 # ---------------------------------------------------------------------------

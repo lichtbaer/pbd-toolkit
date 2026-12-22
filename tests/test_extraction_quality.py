@@ -1,11 +1,11 @@
-"""Tests for the extraction-quality harness (eval/extraction.py)."""
+"""Tests for the extraction-quality harness (pbd_toolkit/eval/extraction.py)."""
 
 import os
 from pathlib import Path
 
 import pytest
 
-from eval.extraction import (
+from pbd_toolkit.eval.extraction import (
     extract_text,
     load_extraction_manifest,
     run_extraction_eval,

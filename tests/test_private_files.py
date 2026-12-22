@@ -6,8 +6,8 @@ import stat
 import pytest
 from typer.testing import CliRunner
 
-from analytics.database import AnalyticsDatabase
-from core.cli import app
+from pbd_toolkit.analytics.database import AnalyticsDatabase
+from pbd_toolkit.core.cli import app
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX file modes")
 

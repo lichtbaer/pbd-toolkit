@@ -8,10 +8,10 @@ from email.message import EmailMessage
 import pytest
 from typer.testing import CliRunner
 
-from core import constants, skip_counters
-from core.cli import app
-from file_processors.mbox_processor import MboxProcessor
-from file_processors.zip_processor import ZipProcessor
+from pbd_toolkit.core import constants, skip_counters
+from pbd_toolkit.core.cli import app
+from pbd_toolkit.file_processors.mbox_processor import MboxProcessor
+from pbd_toolkit.file_processors.zip_processor import ZipProcessor
 
 EXPECTED = {
     "scanned_completely": 2,
@@ -59,7 +59,9 @@ def mixed(tmp_path):
 
 @pytest.fixture(autouse=True)
 def _no_ocr(monkeypatch):
-    monkeypatch.setattr("file_processors.pdf_processor._ocr_available", lambda: False)
+    monkeypatch.setattr(
+        "pbd_toolkit.file_processors.pdf_processor._ocr_available", lambda: False
+    )
 
 
 def test_every_file_has_exactly_one_status(mixed, tmp_path):

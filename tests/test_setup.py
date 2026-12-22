@@ -6,7 +6,12 @@ from pathlib import Path
 
 def _config_types_path() -> Path:
     """Path to packaged config_types.json (repo layout)."""
-    return Path(__file__).resolve().parent.parent / "core" / "config_types.json"
+    return (
+        Path(__file__).resolve().parent.parent
+        / "pbd_toolkit"
+        / "core"
+        / "config_types.json"
+    )
 
 
 class TestSetup:
@@ -14,7 +19,7 @@ class TestSetup:
 
     def test_constants_exist(self):
         """Test that constants are properly defined."""
-        from core import constants
+        from pbd_toolkit.core import constants
 
         assert hasattr(constants, "MIN_PDF_TEXT_LENGTH")
         assert hasattr(constants, "NER_THRESHOLD")

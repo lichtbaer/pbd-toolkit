@@ -1,4 +1,4 @@
-"""Tests for PII pseudo-anonymization (core.pseudonymizer).
+"""Tests for PII pseudo-anonymization (pbd_toolkit.core.pseudonymizer).
 
 Pseudonymization is one of the two privacy-critical output transforms: a bug
 here means fake-looking output can still contain the exact PII it claims to
@@ -12,10 +12,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.config import Config
-from core.engines.regex_engine import RegexEngine
-from core.matches import PiiMatch
-from core.pseudonymizer import (
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.regex_engine import RegexEngine
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.pseudonymizer import (
     Pseudonymizer,
     _fake_address,
     _fake_bic,
@@ -110,7 +110,7 @@ class TestFakeGenerators:
             assert value == " ".join(digits[j : j + 4] for j in range(0, 16, 4))
 
     def test_fake_iban_has_correct_length_for_country(self):
-        from core.pseudonymizer import _IBAN_LENGTHS
+        from pbd_toolkit.core.pseudonymizer import _IBAN_LENGTHS
 
         for _ in range(20):
             value = _fake_iban(_seed_rng(str(_), _KEY))
@@ -180,7 +180,7 @@ class TestKeyFile:
     def test_creates_key_file_with_owner_only_permissions(self, tmp_path):
         import stat
 
-        from core.pseudonymizer import load_or_create_key
+        from pbd_toolkit.core.pseudonymizer import load_or_create_key
 
         key_path = tmp_path / "keys" / "pseudo.key"
         key = load_or_create_key(key_path)
@@ -190,7 +190,7 @@ class TestKeyFile:
         assert bytes.fromhex(key_path.read_text().strip()) == key
 
     def test_reuses_existing_key_file(self, tmp_path):
-        from core.pseudonymizer import load_or_create_key
+        from pbd_toolkit.core.pseudonymizer import load_or_create_key
 
         key_path = tmp_path / "pseudo.key"
         first = load_or_create_key(key_path)
@@ -201,7 +201,7 @@ class TestKeyFile:
         ).fake_value("a@b.de", "EMAIL")
 
     def test_rejects_non_hex_or_short_keys(self, tmp_path):
-        from core.pseudonymizer import load_or_create_key
+        from pbd_toolkit.core.pseudonymizer import load_or_create_key
 
         bad = tmp_path / "bad.key"
         bad.write_text("not hex at all")
@@ -213,7 +213,10 @@ class TestKeyFile:
             load_or_create_key(short)
 
     def test_pseudonymize_files_is_stable_across_runs_with_same_key(self, temp_dir):
-        from core.pseudonymizer import load_or_create_key, pseudonymize_files
+        from pbd_toolkit.core.pseudonymizer import (
+            load_or_create_key,
+            pseudonymize_files,
+        )
 
         src = Path(temp_dir) / "doc.txt"
         src.write_text("Mail: test@example.com")

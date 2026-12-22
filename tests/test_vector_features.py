@@ -12,7 +12,7 @@ import os
 import numpy as np
 import pytest
 
-from core.indexer.document_indexer import DocumentIndexer, IndexedChunk
+from pbd_toolkit.core.indexer.document_indexer import DocumentIndexer, IndexedChunk
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -322,7 +322,7 @@ class TestFileHashTracking:
 
 class TestVectorEngineSetCurrentFile:
     def _make_engine(self):
-        from core.engines.vector_engine import VectorEngine
+        from pbd_toolkit.core.engines.vector_engine import VectorEngine
 
         class FakeConfig:
             use_vector_search = False
@@ -509,7 +509,7 @@ class TestIndexMetadataProtection:
     def test_meta_file_is_written_owner_only(self, tmp_path):
         import stat
 
-        from core.indexer.document_indexer import _write_meta_file
+        from pbd_toolkit.core.indexer.document_indexer import _write_meta_file
 
         path = tmp_path / "idx.meta"
         _write_meta_file(str(path), [{"file_path": "a", "chunk_idx": 0, "text": "x"}])
@@ -539,7 +539,7 @@ class TestIndexMetadataProtection:
     def test_engine_passes_store_text_from_config(self):
         from types import SimpleNamespace
 
-        from core.engines.vector_engine import VectorEngine
+        from pbd_toolkit.core.engines.vector_engine import VectorEngine
 
         cfg = SimpleNamespace(
             use_vector_search=True, vector_index_store_text=False, logger=None

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from core.file_type_detector import FileTypeDetector
+from pbd_toolkit.core.file_type_detector import FileTypeDetector
 
 
 class TestFileTypeDetector:

@@ -4,11 +4,11 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from core.config import Config
-from core.engines import EngineRegistry
-from core.engines.gliner_engine import GLiNEREngine
-from core.engines.regex_engine import RegexEngine
-from core.exceptions import EngineError
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines import EngineRegistry
+from pbd_toolkit.core.engines.gliner_engine import GLiNEREngine
+from pbd_toolkit.core.engines.regex_engine import RegexEngine
+from pbd_toolkit.core.exceptions import EngineError
 
 
 class TestEngineRegistry:
@@ -198,7 +198,7 @@ class TestRegexEngine:
 
         # Mock config_regex_sorted
         with patch(
-            "core.engines.regex_engine.config_regex_sorted",
+            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
             {1: {"label": "REGEX_EMAIL"}},
         ):
             engine = RegexEngine(mock_config)
@@ -239,9 +239,12 @@ class TestRegexEngine:
         # Mock config with validation
         config_entry = {"label": "REGEX_CREDIT_CARD", "validation": "luhn"}
 
-        with patch("core.engines.regex_engine.config_regex_sorted", {11: config_entry}):
+        with patch(
+            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
+            {11: config_entry},
+        ):
             with patch(
-                "core.engines.regex_engine.CreditCardValidator"
+                "pbd_toolkit.core.engines.regex_engine.CreditCardValidator"
             ) as mock_validator:
                 mock_validator.validate.return_value = (True, "visa")
 
@@ -293,7 +296,7 @@ class TestGLiNEREngine:
 
         # Mock config_ainer_sorted
         with patch(
-            "core.engines.gliner_engine.config_ainer_sorted",
+            "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
             {"Person's Name": {"label": "NER_PERSON"}},
         ):
             engine = GLiNEREngine(mock_config)
@@ -325,7 +328,7 @@ class TestGLiNEREngine:
         ]
 
         with patch(
-            "core.engines.gliner_engine.config_ainer_sorted",
+            "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
             {"Person's Name": {"label": "NER_PERSON"}},
         ):
             engine = GLiNEREngine(mock_config)
@@ -348,7 +351,7 @@ class TestGLiNEREngine:
         ]
 
         with patch(
-            "core.engines.gliner_engine.config_ainer_sorted",
+            "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
             {"Person's Name": {"label": "NER_PERSON"}},
         ):
             engine = GLiNEREngine(mock_config)
@@ -374,7 +377,7 @@ class TestGLiNEREngine:
         ]
 
         with patch(
-            "core.engines.gliner_engine.config_ainer_sorted",
+            "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
             {
                 "Person's Name": {"label": "NER_PERSON"},
                 "Health Data": {"label": "NER_HEALTH"},
@@ -422,7 +425,7 @@ class TestSpacyNEREngine:
         mock_config.spacy_model_name = "de_core_news_sm"
         mock_config.logger = Mock()
 
-        from core.engines.spacy_engine import SpacyNEREngine
+        from pbd_toolkit.core.engines.spacy_engine import SpacyNEREngine
 
         engine = SpacyNEREngine(mock_config)
         assert engine.name == "spacy-ner"
@@ -442,7 +445,7 @@ class TestSpacyNEREngine:
             return real_import(name, globals, locals, fromlist, level)
 
         with patch("builtins.__import__", side_effect=fake_import):
-            from core.engines.spacy_engine import SpacyNEREngine
+            from pbd_toolkit.core.engines.spacy_engine import SpacyNEREngine
 
             engine = SpacyNEREngine(mock_config)
             assert engine.is_available() is False
@@ -457,7 +460,7 @@ class TestSpacyNEREngine:
 
     def test_spacy_engine_propagates_offset(self):
         """spaCy's ent.start_char is propagated to DetectionResult.offset."""
-        from core.engines.spacy_engine import SpacyNEREngine
+        from pbd_toolkit.core.engines.spacy_engine import SpacyNEREngine
 
         mock_config = Mock(spec=Config)
         # Keep _load_model a no-op by disabling, then inject a fake model.

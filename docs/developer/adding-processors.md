@@ -10,10 +10,10 @@ File processors are responsible for extracting text content from specific file f
 
 ### Step 1: Create Processor Class
 
-Create a new file in `file_processors/` directory, e.g., `myformat_processor.py`:
+Create a new file in `pbd_toolkit/file_processors/` directory, e.g., `myformat_processor.py`:
 
 ```python
-from file_processors.base_processor import BaseFileProcessor
+from pbd_toolkit.file_processors.base_processor import BaseFileProcessor
 
 class MyFormatProcessor(BaseFileProcessor):
     """Processor for MyFormat files."""
@@ -33,11 +33,11 @@ class MyFormatProcessor(BaseFileProcessor):
 
 ### Step 2: Register the Processor
 
-In `file_processors/__init__.py`, import and register your processor:
+In `pbd_toolkit/file_processors/__init__.py`, import and register your processor:
 
 ```python
-from file_processors.myformat_processor import MyFormatProcessor
-from file_processors.registry import FileProcessorRegistry
+from pbd_toolkit.file_processors.myformat_processor import MyFormatProcessor
+from pbd_toolkit.file_processors.registry import FileProcessorRegistry
 
 # Register the processor
 FileProcessorRegistry.register_class(MyFormatProcessor)
@@ -82,12 +82,12 @@ Extracts text content from the file.
 
 **Returns**: Extracted text as string
 
-**Raises**: Various exceptions for errors (handled by `core/processor.py`)
+**Raises**: Various exceptions for errors (handled by `pbd_toolkit/core/processor.py`)
 
 ## Example: Simple Text Processor
 
 ```python
-from file_processors.base_processor import BaseFileProcessor
+from pbd_toolkit.file_processors.base_processor import BaseFileProcessor
 
 class SimpleTextProcessor(BaseFileProcessor):
     """Processor for simple text files."""
@@ -104,7 +104,7 @@ class SimpleTextProcessor(BaseFileProcessor):
 
 ```python
 import some_library
-from file_processors.base_processor import BaseFileProcessor
+from pbd_toolkit.file_processors.base_processor import BaseFileProcessor
 
 class ComplexFormatProcessor(BaseFileProcessor):
     """Processor for complex binary format."""
@@ -189,7 +189,7 @@ def extract_text(self, file_path: str):
             yield '\n'.join(chunk)
 ```
 
-**Note**: The main processing loop in `core/processor.py` handles both string returns and generators.
+**Note**: The main processing loop in `pbd_toolkit/core/processor.py` handles both string returns and generators.
 
 ## MIME Type Detection
 

@@ -1,4 +1,4 @@
-"""Tests for core.cli_setup: logger setup, telemetry opt-out, config creation
+"""Tests for pbd_toolkit.core.cli_setup: logger setup, telemetry opt-out, config creation
 and the legacy argparse ``setup()`` path.
 
 The double-underscore helpers are module-level functions, so they are *not*
@@ -18,21 +18,21 @@ from argparse import Namespace
 
 import pytest
 
-from core import cli_setup, constants
-from core.config import Config
-from core.writers import CsvWriter, JsonWriter
+from pbd_toolkit.core import cli_setup, constants
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.writers import CsvWriter, JsonWriter
 
 setup_logger = cli_setup.__setup_logger
 setup_args = cli_setup.__setup_args
 setup_lang = cli_setup.__setup_lang
 check_telemetry_settings = cli_setup.__check_telemetry_settings
 
-PACKAGE_LOGGER = logging.getLogger("core")
+PACKAGE_LOGGER = logging.getLogger("pbd_toolkit.core")
 
 
 @pytest.fixture(autouse=True)
 def _restore_package_logger():
-    """``__setup_logger`` attaches handlers to the shared ``core`` logger;
+    """``__setup_logger`` attaches handlers to the shared ``pbd_toolkit.core`` logger;
     detach (and close) whatever a test added so tests stay independent."""
     before_handlers = list(PACKAGE_LOGGER.handlers)
     before_level = PACKAGE_LOGGER.level

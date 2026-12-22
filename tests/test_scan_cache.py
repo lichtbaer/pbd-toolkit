@@ -1,4 +1,4 @@
-"""Tests for the incremental scan cache (core/scan_cache.py).
+"""Tests for the incremental scan cache (pbd_toolkit/core/scan_cache.py).
 
 The cache decides whether a file is skipped on the next ``--incremental`` run,
 so a wrong "unchanged" answer silently hides PII. These tests pin the
@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from core.scan_cache import ScanCache, _sha256
+from pbd_toolkit.core.scan_cache import ScanCache, _sha256
 
 
 class _ListHandler(logging.Handler):

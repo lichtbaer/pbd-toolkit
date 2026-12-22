@@ -63,17 +63,17 @@ jobs:
           # Deterministic, offline regression gate on the synthetic ground truth.
           # Regex-only requires no model downloads. A drop below the threshold means
           # a regex pattern or the validation/context-gating pipeline regressed.
-          uv run --frozen python -m core.cli evaluate eval/datasets/synthetic_de.json \
+          uv run --frozen python -m pbd_toolkit evaluate eval/datasets/synthetic_de.json \
             --engines regex --fail-under 0.80
           # English dataset exercises non-DE formats (e.g. IBANs containing letters).
-          uv run --frozen python -m core.cli evaluate eval/datasets/synthetic_en.json \
+          uv run --frozen python -m pbd_toolkit evaluate eval/datasets/synthetic_en.json \
             --engines regex --fail-under 0.95
 
       - name: Extraction-quality gate
         run: |
           # Verifies the file processors still pull the expected text (e.g. CSV
           # column-header context) out of the sample documents.
-          uv run --frozen python -m core.cli eval-extraction eval/datasets/extraction/manifest.json \
+          uv run --frozen python -m pbd_toolkit eval-extraction eval/datasets/extraction/manifest.json \
             --fail-under 1.0
 
   lint:
@@ -101,8 +101,8 @@ jobs:
 
       - name: Ruff
         run: |
-          uv run --frozen ruff check core file_processors validators api analytics scripts tests eval
-          uv run --frozen ruff format --check core file_processors validators api analytics scripts tests eval
+          uv run --frozen ruff check pbd_toolkit scripts tests
+          uv run --frozen ruff format --check pbd_toolkit scripts tests
 
   typecheck:
     runs-on: ubuntu-latest
@@ -144,8 +144,8 @@ jobs:
 
       - name: Catalog drift + completeness gate
         run: |
-          # Fails if core/cli.py or core/scan_reporting.py contain strings not yet
-          # extracted into locales/base.pot, or if the de/en catalogs have
+          # Fails if pbd_toolkit/core/cli.py or pbd_toolkit/core/scan_reporting.py contain strings not yet
+          # extracted into pbd_toolkit/locales/base.pot, or if the de/en catalogs have
           # fuzzy/untranslated entries.
           uv run --frozen python scripts/update_catalog.py check
 
@@ -166,7 +166,7 @@ jobs:
       - name: Bandit
         run: |
           # Fail on medium+ severity and confidence findings.
-          uvx bandit==1.9.4 -q -r core file_processors validators api analytics -x tests \
+          uvx bandit==1.9.4 -q -r pbd_toolkit \
             --severity-level medium --confidence-level medium
 
       - name: pip-audit (locked dependency set)

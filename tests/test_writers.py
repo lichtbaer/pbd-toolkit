@@ -1,4 +1,4 @@
-"""Unit tests for ``core.writers``.
+"""Unit tests for ``pbd_toolkit.core.writers``.
 
 Complements ``tests/test_output_writers_streaming.py`` (which covers the happy
 path of CSV/JSON/JSONL/XLSX/statistics and the CSV open failure). This file
@@ -15,9 +15,9 @@ import sys
 
 import pytest
 
-from core.exceptions import OutputError
-from core.matches import PiiMatch
-from core.writers import (
+from pbd_toolkit.core.exceptions import OutputError
+from pbd_toolkit.core.matches import PiiMatch
+from pbd_toolkit.core.writers import (
     CsvWriter,
     HtmlWriter,
     JsonlWriter,

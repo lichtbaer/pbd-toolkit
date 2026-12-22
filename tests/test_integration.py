@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.matches import PiiMatchContainer
+from pbd_toolkit.core.matches import PiiMatchContainer
 
 pytestmark = pytest.mark.integration
 
@@ -36,7 +36,7 @@ class TestIntegration:
 
     def test_file_processor_integration(self, sample_html_file):
         """Test integration of file processor with text extraction."""
-        from file_processors import HtmlProcessor
+        from pbd_toolkit.file_processors import HtmlProcessor
 
         processor = HtmlProcessor()
         text = processor.extract_text(sample_html_file)

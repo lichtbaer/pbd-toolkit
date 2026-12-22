@@ -5,7 +5,7 @@
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                         CLI Interface                             │
-│                    (core/cli.py)                                 │
+│                    (pbd_toolkit/core/cli.py)                     │
 │                                                                   │
 │  --statistics-mode                                                │
 │  --statistics-output <path>                                      │
@@ -38,11 +38,11 @@
                          ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │              Statistics Aggregator                               │
-│              (core/statistics_aggregator.py)                     │
+│              (pbd_toolkit/core/statistics_aggregator.py)         │
 │                                                                   │
 │  ┌──────────────────────────────────────────────┐               │
 │  │  Privacy Dimension Mapper                    │               │
-│  │  (core/privacy_dimensions.py)                │               │
+│  │  (pbd_toolkit/core/privacy_dimensions.py)    │               │
 │  │                                               │               │
 │  │  Maps: REGEX_EMAIL → contact_information     │               │
 │  │        NER_PERSON → identity                 │               │
@@ -64,7 +64,7 @@
                          ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │            Privacy Statistics Writer                             │
-│            (core/writers.py - PrivacyStatisticsWriter)          │
+│            (pbd_toolkit/core/writers.py - PrivacyStatisticsWriter)│
 │                                                                   │
 │  - Generates JSON output                                         │
 │  - No PII data included                                          │
@@ -112,7 +112,7 @@ Scan → Process → Detect PII → Store Matches → Write Detailed Output
 
 ### 1. Privacy Dimension Mapper
 
-**File**: `core/privacy_dimensions.py`
+**File**: `pbd_toolkit/core/privacy_dimensions.py`
 
 **Responsibilities**:
 - Map detection types to privacy dimensions
@@ -132,7 +132,7 @@ def get_sensitivity_level(dimension: str) -> str:
 
 ### 2. Statistics Aggregator
 
-**File**: `core/statistics_aggregator.py`
+**File**: `pbd_toolkit/core/statistics_aggregator.py`
 
 **Responsibilities**:
 - Process matches and aggregate by dimension/module
@@ -154,7 +154,7 @@ class StatisticsAggregator:
 
 ### 3. Privacy Statistics Writer
 
-**File**: `core/writers.py`
+**File**: `pbd_toolkit/core/writers.py`
 
 **Responsibilities**:
 - Generate JSON output with aggregated statistics
@@ -192,24 +192,24 @@ When `--statistics-strict` is enabled, the aggregator does not keep file paths i
 ## Integration Points
 
 ### 1. CLI Integration
-- Add `--statistics-mode` flag to `core/cli.py`
+- Add `--statistics-mode` flag to `pbd_toolkit/core/cli.py`
 - Add `--statistics-output` option for custom output path
 - Integrate with existing output format system
 
 ### 2. Statistics Integration
-- Extend `core/statistics.py` with aggregation methods
+- Extend `pbd_toolkit/core/statistics.py` with aggregation methods
 - Integrate with existing statistics tracking
 - Maintain backward compatibility
 
 ### 3. Writer Integration
-- Add `PrivacyStatisticsWriter` to `core/writers.py`
+- Add `PrivacyStatisticsWriter` to `pbd_toolkit/core/writers.py`
 - Update factory function to support "statistics" format
 - Ensure compatibility with existing writer system
 
 ## File Structure
 
 ```
-core/
+pbd_toolkit/core/
 ├── privacy_dimensions.py          # NEW: Dimension mapping
 ├── statistics_aggregator.py       # NEW: Aggregation logic
 ├── statistics.py                  # MODIFIED: Add aggregation methods

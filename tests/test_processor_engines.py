@@ -2,9 +2,9 @@
 
 from unittest.mock import Mock, patch
 
-from core.config import Config, NerStats
-from core.matches import PiiMatchContainer
-from core.processor import TextProcessor
+from pbd_toolkit.core.config import Config, NerStats
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.processor import TextProcessor
 
 
 class TestTextProcessorWithEngines:
@@ -61,10 +61,12 @@ class TestTextProcessorWithEngines:
 
         # Process text
         with patch(
-            "core.engines.regex_engine.config_regex_sorted",
+            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
             {1: {"label": "REGEX_EMAIL"}},
         ):
-            with patch("core.engines.gliner_engine.config_ainer_sorted", {}):
+            with patch(
+                "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted", {}
+            ):
                 processor.process_text("test@example.com", "/test/file.txt")
 
         # Should have processed with engines

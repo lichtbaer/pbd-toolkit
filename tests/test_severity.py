@@ -1,4 +1,4 @@
-"""Tests for core.severity: per-type classification, combination-risk
+"""Tests for pbd_toolkit.core.severity: per-type classification, combination-risk
 escalation and custom severity configuration loading."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import logging
 
 import pytest
 
-from core import severity
+from pbd_toolkit.core import severity
 
 
 @pytest.fixture(autouse=True)
@@ -220,7 +220,7 @@ class TestLoadCustomSeverityConfig:
             encoding="utf-8",
         )
 
-        with caplog.at_level(logging.WARNING, logger="core.severity"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(cfg))
 
         assert "REGEX_A" not in severity.SEVERITY_MAP
@@ -236,7 +236,7 @@ class TestLoadCustomSeverityConfig:
         cfg.write_text(json.dumps(["REGEX_A", "CRITICAL"]), encoding="utf-8")
         before = dict(severity.SEVERITY_MAP)
 
-        with caplog.at_level(logging.WARNING, logger="core.severity"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(cfg))
 
         assert severity.SEVERITY_MAP == before
@@ -272,7 +272,7 @@ class TestLoadCustomSeverityConfig:
         missing = tmp_path / "nope.json"
         before = dict(severity.SEVERITY_MAP)
 
-        with caplog.at_level(logging.WARNING, logger="core.severity"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(missing))
 
         assert severity.SEVERITY_MAP == before
@@ -282,7 +282,7 @@ class TestLoadCustomSeverityConfig:
         cfg = tmp_path / "broken.json"
         cfg.write_text("{not json", encoding="utf-8")
 
-        with caplog.at_level(logging.WARNING, logger="core.severity"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(cfg))
 
         assert any(
@@ -294,7 +294,7 @@ class TestLoadCustomSeverityConfig:
         cfg = tmp_path / "broken.yaml"
         cfg.write_text("severity_map: [unclosed\n", encoding="utf-8")
 
-        with caplog.at_level(logging.WARNING, logger="core.severity"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(cfg))
 
         assert any(
@@ -314,7 +314,7 @@ class TestLoadCustomSeverityConfig:
             return real_import(name, *args, **kwargs)
 
         monkeypatch.setattr(builtins, "__import__", fake_import)
-        with caplog.at_level(logging.WARNING, logger="core.severity"):
+        with caplog.at_level(logging.WARNING, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(cfg))
 
         assert "NER_X" not in severity.SEVERITY_MAP
@@ -325,7 +325,7 @@ class TestLoadCustomSeverityConfig:
         cfg.write_text("{}", encoding="utf-8")
         before = dict(severity.SEVERITY_MAP)
 
-        with caplog.at_level(logging.DEBUG, logger="core.severity"):
+        with caplog.at_level(logging.DEBUG, logger="pbd_toolkit.core.severity"):
             severity.load_custom_severity_config(str(cfg))
 
         assert severity.SEVERITY_MAP == before
