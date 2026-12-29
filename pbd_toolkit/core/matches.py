@@ -44,11 +44,10 @@ from pbd_toolkit.core.regex_runtime import (
 )
 from pbd_toolkit.core.resources import load_config_types
 from pbd_toolkit.core.severity import classify as _classify_severity
+from pbd_toolkit.core.writers import finding_row, write_csv_row
 
 if TYPE_CHECKING:
-    import _csv
-
-    from pbd_toolkit.core.protocols import OutputWriterProtocol
+    from pbd_toolkit.core.protocols import CsvRowWriter, OutputWriterProtocol
 
 # FIFO cap prevents unbounded memory growth during large directory scans.
 # At ~400 bytes per key tuple, 500 k entries ≈ 200 MB worst-case overhead.
@@ -191,7 +190,7 @@ class PiiMatchContainer:
     # Maps dedup_key → (list_index, set_of_engines) for confidence fusion
     _fusion_index: dict = field(default_factory=dict, init=False, repr=False)
     # CSV writer for output (injected dependency, only used for CSV format)
-    _csv_writer: _csv.Writer | None = field(default=None, init=False, repr=False)
+    _csv_writer: CsvRowWriter | None = field(default=None, init=False, repr=False)
     # Output format (csv, json, xlsx)
     _output_format: str = field(default="csv", init=False, repr=False)
     # Optional output writer for streaming formats (implements OutputWriterProtocol).
@@ -224,7 +223,7 @@ class PiiMatchContainer:
                 if valid:
                     self._whitelist_pattern = re.compile("|".join(valid))
 
-    def set_csv_writer(self, csv_writer: _csv.Writer | None) -> None:
+    def set_csv_writer(self, csv_writer: CsvRowWriter | None) -> None:
         """Set the CSV writer for output.
 
         Args:
@@ -476,22 +475,16 @@ class PiiMatchContainer:
             if not _meets_min_sev:
                 return
 
-            # Only write directly for CSV format
-            if self._output_format == "csv" and self._csv_writer:
-                # Keep CSV row shape stable: Match, File, Type, Score, Engine, Severity
-                row = [pm.text, pm.file, pm.type, pm.ner_score, pm.engine, pm.severity]
-                self._csv_writer.writerow(row)
-
-            # Stream to output writer for non-CSV formats that support streaming.
-            # CSV is handled above to keep backward-compatible behavior stable.
-            if self._output_format != "csv" and self._output_writer is not None:
-                supports_streaming = getattr(
-                    self._output_writer, "supports_streaming", False
+            # A CLI scan supplies both handles. Stream each finding only once.
+            if self._output_writer is not None:
+                if self._output_writer.supports_streaming:
+                    self._output_writer.write_match(pm)
+            elif self._output_format in ("csv", "csv-raw") and self._csv_writer:
+                write_csv_row(
+                    self._csv_writer,
+                    finding_row(pm),
+                    raw=self._output_format == "csv-raw",
                 )
-                if supports_streaming:
-                    write_match = getattr(self._output_writer, "write_match", None)
-                    if callable(write_match):
-                        write_match(pm)
 
     def add_matches_regex(self, matches: re.Match | None, path: str) -> None:
         """Add a match from the combined regex engine.

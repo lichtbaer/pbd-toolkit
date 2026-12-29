@@ -464,6 +464,30 @@ class TestSetup:
         finally:
             writer.finalize(metadata={})
 
+    def test_raw_csv_legacy_setup(self, monkeypatch, tmp_path):
+        from pbd_toolkit.core.matches import PiiMatch
+
+        _argv(
+            monkeypatch,
+            "--path",
+            ".",
+            "--regex",
+            "--format",
+            "csv-raw",
+            "--output-dir",
+            str(tmp_path),
+            "--no-header",
+        )
+        with pytest.warns(DeprecationWarning):
+            args, _, _, writer, path = cli_setup.setup()
+        try:
+            assert args.format == "csv-raw" and path.endswith("_findings.csv")
+            writer.write_match(PiiMatch("+123", "-file", "@label"))
+        finally:
+            writer.finalize()
+        with open(path, encoding="utf-8") as report:
+            assert report.read() == "+123,-file,@label,,,\n"
+
     def test_default_format_is_csv_with_header_flag(self, monkeypatch, tmp_path):
         _argv(
             monkeypatch,

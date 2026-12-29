@@ -33,9 +33,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import _csv
-
     from gliner import GLiNER
+
+    from pbd_toolkit.core.protocols import CsvRowWriter
 
 from pbd_toolkit.core import constants
 from pbd_toolkit.core.llm_endpoints import require_multimodal_base_url
@@ -222,7 +222,7 @@ class RuntimeConfig:
 
     logger: logging.Logger | None = field(default=None)
     verbose: bool = False
-    csv_writer: _csv.Writer | None = field(default=None)
+    csv_writer: CsvRowWriter | None = field(default=None)
     csv_file_handle: object | None = field(default=None)
 
 
@@ -313,7 +313,7 @@ class Config:
 
     # Dependencies
     logger: logging.Logger | None = field(default=None)
-    csv_writer: _csv.Writer | None = field(default=None)
+    csv_writer: CsvRowWriter | None = field(default=None)
     csv_file_handle: object | None = field(default=None)
 
     # Processing configuration
@@ -491,7 +491,7 @@ class Config:
         cls,
         args: argparse.Namespace,
         logger: logging.Logger,
-        csv_writer: _csv.Writer | None,
+        csv_writer: CsvRowWriter | None,
         csv_file_handle: object | None,
         translate_func: Callable[[str], str],
     ) -> Config:

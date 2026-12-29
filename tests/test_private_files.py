@@ -23,7 +23,9 @@ def _mode(path):
     return stat.S_IMODE(path.stat().st_mode)
 
 
-@pytest.mark.parametrize("fmt", ["csv", "json", "jsonl", "xlsx", "html", "sarif"])
+@pytest.mark.parametrize(
+    "fmt", ["csv", "csv-raw", "json", "jsonl", "xlsx", "html", "sarif"]
+)
 def test_all_files_of_a_scan_are_private(tmp_path, monkeypatch, fmt):
     if fmt == "xlsx":
         pytest.importorskip("openpyxl")
@@ -40,7 +42,8 @@ def test_all_files_of_a_scan_are_private(tmp_path, monkeypatch, fmt):
 
     files = [p for p in tmp_path.rglob("*") if p.is_file() and data not in p.parents]
     names = " ".join(p.name for p in files)
-    for expected in (f"_findings.{fmt}", "_log.txt", "_statistics.json"):
+    suffix = "csv" if fmt == "csv-raw" else fmt
+    for expected in (f"_findings.{suffix}", "_log.txt", "_statistics.json"):
         assert expected in names
     for expected in (".redacted.txt", ".pseudo.txt", ".db"):
         assert expected in names

@@ -308,10 +308,14 @@ different, add `--user "$(id -u):$(id -g)"` so that you can read them.
 Output format for findings (default: `csv`).
 
 Options:
-- `csv`: Comma-separated values
+- `csv` adds a leading apostrophe to formula-like text, including phone numbers with a leading plus.
+- `csv-raw` preserves original CSV values for machine imports. Never open raw files in a spreadsheet.
 - `json`: JSON with metadata
 - `jsonl`: JSON Lines (streaming; one match per line, final `_metadata` line)
-- `xlsx`: Excel spreadsheet
+- `xlsx` stores literal text and numeric scores in separate cell types.
+
+See [output formats](output-formats.md) for CSV migration, import settings and XLSX limits.
+An explicit `--format csv` overrides a configured raw export.
 
 ```bash
 pbd-toolkit scan /data --regex --format json
@@ -319,7 +323,7 @@ pbd-toolkit scan /data --regex --format json
 
 ### `--no-header`
 
-Don't include header row in CSV output (for backward compatibility).
+Omit the findings header in CSV, raw CSV and XLSX output.
 
 ```bash
 pbd-toolkit scan /data --regex --no-header

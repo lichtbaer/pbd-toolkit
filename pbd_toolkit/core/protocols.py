@@ -15,6 +15,12 @@ if TYPE_CHECKING:
     from pbd_toolkit.core.statistics import EngineUsage
 
 
+class CsvRowWriter(Protocol):
+    """Both csv.writer and the toolkit's protected CSV handle accept rows."""
+
+    def writerow(self, row: Iterable[Any], /) -> Any: ...
+
+
 @runtime_checkable
 class OutputWriterProtocol(Protocol):
     """Protocol for output writers injected into PiiMatchContainer."""

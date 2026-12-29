@@ -238,10 +238,10 @@ def scan(
         "--output-dir",
         help="Directory for output files (default: ./output/)",
     ),
-    format: str = typer.Option(
-        "csv",
+    format: str | None = typer.Option(
+        None,
         "--format",
-        help="Output format for findings (default: csv)",
+        help="Findings format (default csv). Use csv-raw only for machine imports, never for spreadsheets.",
         case_sensitive=False,
     ),
     summary_format: str = typer.Option(
@@ -264,7 +264,7 @@ def scan(
     no_header: bool = typer.Option(
         False,
         "--no-header",
-        help="Don't include header row in CSV output (for backward compatibility)",
+        help="Omit the findings header in CSV, raw CSV and XLSX reports.",
     ),
     deduplicate: bool = typer.Option(
         False,
@@ -626,11 +626,13 @@ def scan(
     os.makedirs(output_dir, exist_ok=True)
 
     # Get output format from args
-    output_format = args.format if hasattr(args, "format") else "csv"
+    # Apply the default after merging so explicit --format csv overrides csv-raw.
+    output_format = args.format or "csv"
 
     # Determine file extension and create output file path
     extension_map = {
         "csv": ".csv",
+        "csv-raw": ".csv",
         "json": ".json",
         "jsonl": ".jsonl",
         "xlsx": ".xlsx",

@@ -86,7 +86,7 @@ def test_extraction(corpus, documents):
             assert text.count(d["findings"][0]["text"]) == 1, d["file"]
 
 
-@pytest.mark.parametrize("fmt", ["json", "csv"])
+@pytest.mark.parametrize("fmt", ["json", "csv", "csv-raw"])
 def test_cli_reports(corpus, documents, fmt, tmp_path):
     result = CliRunner().invoke(
         app,
@@ -101,7 +101,8 @@ def test_cli_reports(corpus, documents, fmt, tmp_path):
         ],
     )
     assert result.exit_code == 0, result.output
-    (report,) = tmp_path.rglob(f"*_findings.{fmt}")
+    suffix = "csv" if fmt == "csv-raw" else fmt
+    (report,) = tmp_path.rglob(f"*_findings.{suffix}")
     if fmt == "json":
         data = json.loads(report.read_text(encoding="utf-8"))
         coverage = data["metadata"]["coverage"]
@@ -118,8 +119,13 @@ def test_cli_reports(corpus, documents, fmt, tmp_path):
                 (Path(row["File"]).name, canonical_for(row["Type"]), row["Match"])
                 for row in csv.DictReader(stream)
             )
+
+    # International phone numbers keep their plus in machine-readable exports.
+    def expected_text(text):
+        return "'" + text if fmt == "csv" and text.startswith("+") else text
+
     expected = Counter(
-        (Path(d["file"]).name, f["type"], f["text"])
+        (Path(d["file"]).name, f["type"], expected_text(f["text"]))
         for d in documents
         for f in d["findings"]
     )

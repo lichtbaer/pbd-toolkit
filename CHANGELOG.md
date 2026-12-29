@@ -6,6 +6,15 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ## [Unreleased]
 
+### Changed
+
+- CSV reports prefix formula-like text with an apostrophe, including phone
+  numbers with a leading plus. For unchanged fields in automated imports,
+  switch to `--format csv-raw`. Keep raw CSV away from spreadsheets.
+- XLSX reports store findings and metadata as literal text while keeping
+  numeric scores. Oversized scalar text fails the export. Long JSON metadata
+  spans consecutive rows with the same key. See the [migration notes](docs/user-guide/output-formats.md).
+
 ### Fixed
 
 - Regex and whitelist timeouts now stop the running search. Scans retain

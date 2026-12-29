@@ -3,7 +3,8 @@
 ## Overview
 
 The pbD Toolkit supports these output formats for findings:
-- **CSV** (default) - Comma-separated values
+- **CSV** (default) - Comma-separated values for spreadsheet import
+- **Raw CSV** - Original field values for machine imports
 - **JSON** - Structured JSON format with metadata
 - **JSONL** - JSON Lines format (streaming; one match per line)
 - **XLSX** - Excel spreadsheet format
@@ -20,18 +21,45 @@ pbd-toolkit scan /data --regex --format csv
 
 **Output**: `[timestamp]_findings.csv`
 
-**Format**:
+Both CSV modes use UTF-8 without a BOM, a comma delimiter, double quotes for
+fields with commas, quotes or line breaks, and doubled embedded quotes. Open
+files with a CSV parser and preserve newlines inside fields. The optional
+header and the six columns are the same in both modes.
+
 ```csv
-Match,File,Type,Score,Engine
-user@example.com,/data/file1.pdf,REGEX_EMAIL,,regex
-DE89370400440532013000,/data/file2.docx,REGEX_IBAN,,regex
-Max Mustermann,/data/file3.txt,NER_PERSON,0.85,gliner
+Match,File,Type,Score,Engine,Severity
+user@example.com,/data/file1.pdf,REGEX_EMAIL,0.8,regex,MEDIUM
+'+49 176 1234567,/data/file2.txt,REGEX_PHONE,0.8,regex,MEDIUM
 ```
 
-**Features**:
-- Header row included by default (can be disabled with `--no-header`)
-- UTF-8 encoding
-- Compatible with Excel, LibreOffice, and most CSV readers
+The default writer adds a single ASCII apostrophe at the **start** of text
+that could be read as a formula. It checks for `=`, `+`, `-`, `@`, their
+full-width forms, tab, carriage return and line feed. Leading whitespace,
+control characters and invisible Unicode format characters do not hide these
+markers. The original characters follow the apostrophe unchanged. This
+applies to findings, file paths, type, engine and severity labels. Numeric
+scores keep their normal representation.
+
+CSV has no type information. Quoting keeps fields together but each spreadsheet
+application decides how to interpret them. Use the comma delimiter and import
+text columns as text. Prefer XLSX for explicit cell types. Some importers display
+the apostrophe or reinterpret values after saving and reopening a CSV.
+
+### Raw CSV for machine imports
+
+```bash
+pbd-toolkit scan /data --regex --format csv-raw
+```
+
+Use `csv-raw` when a parser must read the original strings, including signed
+numbers, phone numbers and existing apostrophes. **Do not open raw exports in
+a spreadsheet.** Both modes produce `*_findings.csv`. Keep raw exports separate
+from files intended for manual review. As in earlier versions, absent values
+and empty strings both produce empty CSV fields.
+
+Use JSON or JSONL for lossless findings with context, offsets, metadata and
+nulls. Spreadsheet formatting never changes those reports, the stored match
+or the REST API's JSON response. The API does not export spreadsheets.
 
 ### JSON Format
 
@@ -149,24 +177,23 @@ pbd-toolkit scan /data --regex --format xlsx
 
 **Output**: `[timestamp]_findings.xlsx`
 
-**Format**:
-- Excel workbook with one sheet named "Findings"
-- Optional second sheet named "Metadata" (top-level metadata key/value pairs)
-- No styling is applied by default
+The **Findings** sheet uses the six CSV columns in the same order. Text cells
+are explicitly stored as strings, including values such as `=1+1`, `#N/A` and
+`+49 176 1234567`. No apostrophe is added. Scores stay numeric. Missing values
+are blank.
 
-**Columns**:
-1. Match - The found PII text
-2. File - Path to the file containing the match
-3. Type - PII type (e.g. `REGEX_EMAIL`, `NER_PERSON`)
-4. Score - Confidence score for AI-based matches (empty for regex matches)
-5. Engine - Engine name (e.g. `regex`, `gliner`, `spacy-ner`, `pydantic-ai`)
+The **Metadata** sheet contains top-level keys and values. Text keys and
+values use the same literal type. Numbers and booleans keep their native
+types. Lists and objects are stored as JSON. If the encoded JSON exceeds
+32,767 characters, the writer repeats the key on consecutive rows. Join
+those value fragments in row order before parsing the JSON.
 
-**Features**:
-- Compatible with Microsoft Excel, LibreOffice Calc, and Google Sheets
-- UTF-8 encoding support
+A finding, metadata key or scalar text value over 32,767 characters, or text
+that cannot be represented in XML, makes finalization fail. No partial
+workbook is published for this error. Use JSON or JSONL for these scans.
 
-**Requirements**:
-- `openpyxl` library (install via `pip install openpyxl` or `pip install -e ".[office]"`)
+The tests reload workbooks with openpyxl. Behavior across spreadsheet
+applications and import settings may vary.
 
 ## Format Comparison
 
@@ -253,10 +280,16 @@ pbd-toolkit \
 
 ## Backward Compatibility
 
-- **CSV remains the default format** - existing scripts work without changes
-- All existing CLI options work with all formats
-- `--no-header` only affects CSV format
-- Output file naming follows same pattern for all formats
+- CSV remains the default. Scripts that compare original text should select
+  `--format csv-raw` explicitly. Removing an apostrophe from every CSV field
+  could corrupt a legitimate leading apostrophe.
+- An explicit `--format csv` overrides `format: csv-raw` in a configuration file.
+- `--no-header` omits the findings header in both CSV modes and XLSX.
+- Python integrations can use `CsvWriter(path, raw=True)` or
+  `create_output_writer("csv-raw", path)`. The compatibility handle from
+  `get_writer()` applies the same policy to `writerow` and `writerows`.
+  For a bare `csv.writer` injected into `PiiMatchContainer`, select raw mode
+  with `set_output_format("csv-raw")`.
 
 ## Error Handling
 

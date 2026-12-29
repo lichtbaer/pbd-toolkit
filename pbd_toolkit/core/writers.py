@@ -8,14 +8,20 @@ import html
 import json
 import logging
 import os
+import re
 import shutil
+import tempfile
+import unicodedata
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, TextIO
 
 if TYPE_CHECKING:
     import _csv
 
+    from pbd_toolkit.core.matches import PiiMatch
+    from pbd_toolkit.core.protocols import CsvRowWriter
+
 from pbd_toolkit.core.exceptions import OutputError
-from pbd_toolkit.core.matches import PiiMatch
 from pbd_toolkit.core.private_files import create_private, open_private
 
 _logger = logging.getLogger(__name__)
@@ -57,31 +63,71 @@ class OutputWriter(abc.ABC):
         return None
 
 
-class CsvWriter(OutputWriter):
-    """Writes findings to a CSV file."""
+_FINDING_COLUMNS = ["Match", "File", "Type", "Score", "Engine", "Severity"]
 
-    def __init__(self, file_path: str, include_header: bool = True):
+
+def finding_row(match: PiiMatch) -> list[str | float | None]:
+    """Build a fresh row for CSV and XLSX without altering the finding."""
+    return [
+        match.text,
+        match.file,
+        match.type,
+        match.ner_score,
+        match.engine,
+        match.severity,
+    ]
+
+
+def _csv_cell(value: Any) -> Any:
+    """Prefix risky text before CSV quoting. Preserve the full original suffix."""
+    if isinstance(value, str):
+        for char in value:
+            if char in "=+-@＝＋－＠\t\r\n":
+                return "'" + value
+            # Importers may ignore spaces, controls and invisible format
+            # characters such as a BOM before interpreting a formula marker.
+            if not (char.isspace() or unicodedata.category(char) in ("Cc", "Cf")):
+                break
+    return value
+
+
+def write_csv_row(writer: CsvRowWriter, row: Iterable[Any], *, raw: bool) -> Any:
+    """Apply the policy once, including for a legacy csv.writer."""
+    # get_writer() returns a CsvWriter that applies its own configured mode.
+    if not raw and not isinstance(writer, CsvWriter):
+        row = [_csv_cell(value) for value in row]
+    return writer.writerow(row)
+
+
+class CsvWriter(OutputWriter):
+    """Write spreadsheet-oriented CSV by default, or raw CSV for data imports."""
+
+    def __init__(
+        self, file_path: str, include_header: bool = True, *, raw: bool = False
+    ):
+        self._raw = raw
         super().__init__(file_path, include_header)
         try:
             self._file: TextIO | None = open_private(file_path, "w", newline="")
             self._writer = csv.writer(self._file)
             if self.include_header:
-                self._writer.writerow(
-                    ["Match", "File", "Type", "Score", "Engine", "Severity"]
-                )
+                self._writer.writerow(_FINDING_COLUMNS)
         except OSError as e:
             raise OutputError(f"Failed to open output file: {e}")
 
     def write_match(self, match: PiiMatch) -> None:
-        row = [
-            match.text,
-            match.file,
-            match.type,
-            match.ner_score,
-            match.engine,
-            match.severity,
-        ]
-        self._writer.writerow(row)
+        self.writerow(finding_row(match))
+
+    def writerow(self, row: Iterable[Any]) -> Any:
+        return write_csv_row(self._writer, row, raw=self._raw)
+
+    def writerows(self, rows: Iterable[Iterable[Any]]) -> None:
+        for row in rows:
+            self.writerow(row)
+
+    @property
+    def dialect(self) -> _csv.Dialect:
+        return self._writer.dialect
 
     def finalize(self, metadata: dict | None = None) -> None:
         if self._file:
@@ -92,8 +138,9 @@ class CsvWriter(OutputWriter):
     def supports_streaming(self) -> bool:
         return True
 
-    def get_writer(self) -> _csv.Writer:
-        return self._writer
+    def get_writer(self) -> CsvWriter:
+        # Legacy callers must get the same policy as write_match().
+        return self
 
     @property
     def file_handle(self) -> TextIO | None:
@@ -297,6 +344,11 @@ class JsonlWriter(OutputWriter):
         return self._file
 
 
+_XLSX_CELL_LIMIT = 32_767
+# XML 1.0 Char production, excluding tab, CR and LF which are valid text.
+_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
 class XlsxWriter(OutputWriter):
     """Writes findings to an Excel file (streaming, write-only workbook)."""
 
@@ -313,37 +365,67 @@ class XlsxWriter(OutputWriter):
         self._openpyxl = openpyxl
         self._wb = openpyxl.Workbook(write_only=True)
         self._ws = self._wb.create_sheet("Findings")
+        self._error: str | None = None
         if self.include_header:
-            self._ws.append(["Match", "File", "Type", "Score", "Engine", "Severity"])
+            self._append(self._ws, _FINDING_COLUMNS)
+
+    def _append(self, sheet: Any, values: Iterable[Any]) -> None:
+        """Set the literal type after binding, which can infer formulas or errors."""
+        if self._error:
+            return
+
+        cells: list[Any] = []
+        for value in values:
+            if not isinstance(value, str):
+                cells.append(value)
+                continue
+            # Validate before openpyxl can truncate the value or include it in
+            # an exception. Report failure at finalize(), where the runner
+            # handles output errors separately from individual file errors.
+            if len(value) > _XLSX_CELL_LIMIT or _INVALID_XML.search(value):
+                self._error = (
+                    f"Cannot export a {sheet.title} cell to XLSX. Text must be valid "
+                    "XML and at most 32,767 characters. Use JSON or JSONL instead."
+                )
+                return
+            # An ordinary empty string is read back as None by openpyxl.
+            if value == "":
+                from openpyxl.cell.rich_text import CellRichText
+
+                value = CellRichText([""])
+            cell = self._openpyxl.cell.WriteOnlyCell(sheet, value=value)
+            cell.data_type = "s"
+            cells.append(cell)
+        sheet.append(cells)
 
     def write_match(self, match: PiiMatch) -> None:
-        self._ws.append(
-            [
-                match.text,
-                match.file,
-                match.type,
-                match.ner_score,
-                match.engine,
-                match.severity,
-            ]
-        )
+        self._append(self._ws, finding_row(match))
 
     def finalize(self, metadata: dict | None = None) -> None:
-        # Add metadata sheet
-        if metadata:
-            ws_meta = self._wb.create_sheet("Metadata")
-            ws_meta.append(["Key", "Value"])
-            # Flatten metadata if needed or just dump top level
-            for k, v in metadata.items():
-                if isinstance(v, (dict, list)):
-                    v = json.dumps(v)
-                ws_meta.append([k, v])
+        if metadata and not self._error:
+            sheet = self._wb.create_sheet("Metadata")
+            self._append(sheet, ["Key", "Value"])
+            for key, value in metadata.items():
+                if isinstance(value, (dict, list)):
+                    # Per-file statistics can exceed a cell even on ordinary
+                    # scans. Keep both columns and concatenate by key on read.
+                    encoded = json.dumps(value)
+                    for i in range(0, len(encoded), _XLSX_CELL_LIMIT):
+                        self._append(sheet, [key, encoded[i : i + _XLSX_CELL_LIMIT]])
+                else:
+                    self._append(sheet, [key, value])
 
         try:
+            if self._error:
+                # Saving drains openpyxl's write-only streams and removes its
+                # temporary sheets. Never publish a partial workbook.
+                with tempfile.TemporaryFile() as discarded:
+                    self._wb.save(discarded)
+                raise OutputError(self._error)
             create_private(self.file_path)
             self._wb.save(self.file_path)
         except OSError as e:
-            raise OutputError(f"Failed to save Excel file: {e}")
+            raise OutputError(f"Failed to save Excel file: {e}") from e
 
     @property
     def supports_streaming(self) -> bool:
@@ -680,4 +762,4 @@ def create_output_writer(
         return PrivacyStatisticsWriter(file_path, include_header)
 
     # Default to CSV
-    return CsvWriter(file_path, include_header)
+    return CsvWriter(file_path, include_header, raw=output_format == "csv-raw")
