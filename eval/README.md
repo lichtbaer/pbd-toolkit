@@ -100,3 +100,10 @@ pbd-toolkit eval-extraction eval/datasets/extraction/manifest.json --fail-under 
 The manifest lists source files with `expected` (and optional `forbidden`) snippets;
 extraction runs through the real `FileProcessorRegistry`.  Shipped fixtures are
 plain-text formats so the gate is hermetic and CI-friendly.
+
+## Bilingual synthetic fixtures (P1)
+
+Run `python -m scripts.generate_p1` from the repository root to generate the
+[German and English P1 datasets](p1/README.md), their scan directory and extraction
+manifest under `dist/p1/`. The P1 tests cover per-type detection, challenging
+negative examples, CLI JSON and CSV reports, and the API scanner service.

@@ -1,0 +1,20 @@
+de-iban Prüffehler bei IBAN DE88 3704 0044 0532 0130 00.
+de-karte Karte 4111 1111 1111 1112 ist ungültig.
+de-bic Der Code TESTDEFF steht auf der Innenseite.
+de-wort DEUTSCHLAND ist im Index enthalten.
+de-mail Bitte ersetzen Sie name@invalid durch eine vollständige Adresse.
+de-version Version 2.12.4 wurde installiert.
+de-plz Artikelnummer 1234 ist ausverkauft.
+de-datum Letzte Änderung am 2025-02-28.
+de-mrn Die Beispielkennung MRN: ABC ist zu kurz.
+de-formular Name: ______, Telefon: ______, Anschrift: ______.
+en-iban Checksum error in GB28 NWBK 6016 1331 9268 19.
+en-card Reject the test value 5555-5555-5555-4445.
+en-bic The internal warehouse tag reads TESTGB2LXXX.
+en-country BIC TESTQQXX has an invalid country code.
+en-email Unfinished email field: user@domain.
+en-build Build 2024.11.3 completed successfully.
+en-passport Passport template: ZZ123.
+en-serial Serial number 23456789 is printed below.
+en-mrn The placeholder Medical Record Number: ABC is incomplete.
+en-password Use the password reset form to continue.

@@ -29,18 +29,15 @@ class MarkdownProcessor(BaseFileProcessor):
         with open(file_path, encoding="utf-8", errors="replace") as f:
             content = f.read()
 
-        # Extract code blocks first (they may contain sensitive data)
-        code_blocks = []
-        code_block_pattern = r"```[\s\S]*?```|~~~[\s\S]*?~~~"
-        code_matches = re.finditer(code_block_pattern, content)
+        # Clean prose only. Emphasis stripping used to corrupt the underscores
+        # in [CODE_BLOCK_1], silently dropping the entire fenced block.
+        pieces = re.split(r"(```[\s\S]*?```|~~~[\s\S]*?~~~)", content)
+        for i in range(0, len(pieces), 2):
+            pieces[i] = self._strip_markup(pieces[i])
+        return "".join(pieces).strip()
 
-        for match in code_matches:
-            code_blocks.append(match.group())
-            # Replace with placeholder
-            content = content.replace(
-                match.group(), f"[CODE_BLOCK_{len(code_blocks)}]", 1
-            )
-
+    @staticmethod
+    def _strip_markup(content: str) -> str:
         # Remove inline code (keep content)
         content = re.sub(r"`([^`]+)`", r"\1", content)
 
@@ -73,14 +70,7 @@ class MarkdownProcessor(BaseFileProcessor):
         # Remove HTML tags if any
         content = re.sub(r"<[^>]+>", "", content)
 
-        # Restore code blocks
-        for i, code_block in enumerate(code_blocks):
-            content = content.replace(f"[CODE_BLOCK_{i + 1}]", f"\n{code_block}\n")
-
-        # Clean up multiple blank lines
-        content = re.sub(r"\n{3,}", "\n\n", content)
-
-        return content.strip()
+        return re.sub(r"\n{3,}", "\n\n", content)
 
     @staticmethod
     def can_process(extension: str, file_path: str = "", mime_type: str = "") -> bool:
