@@ -4,6 +4,11 @@ This directory provides an end-to-end performance runner for the CLI using
 the `Testdaten/synthetic_data_collection` dataset. It produces JSON reports
 per scenario and an aggregate summary.
 
+The repository includes 25 synthetic P0 files. The offline `regex_smoke` scenario
+scans all of them without a stop limit so that coverage can report a complete run.
+Expect 14 findings in 13 files. For regeneration and per-file checks see the
+[P0 instructions](../../eval/p0.md).
+
 ## Quick Start
 
 List scenarios:

@@ -1,0 +1,4 @@
+# Preserve exact fixture bytes, including PDF offsets and MIME line endings.
+Testdaten/synthetic_data_collection/* -text
+Testdaten/synthetic_data_collection/*.pdf binary
+Testdaten/synthetic_data_collection/*.eml -diff

@@ -1,5 +1,7 @@
 # Detection-quality evaluation harness
 
+[Synthetische Testdaten direkt nutzen (P0)](p0.md) · [Testdatenplan](testdatenplan.md)
+
 This package measures **precision / recall / F1** of the detection engines against an
 annotated ground-truth dataset, grouped by *canonical* entity type
 (`pbd_toolkit.core.entity_types`). It turns "good precision/recall balance" from a code comment into

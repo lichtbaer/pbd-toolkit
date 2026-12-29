@@ -1,0 +1,323 @@
+{
+  "profile": "regex",
+  "status": "scanned_completely",
+  "documents": [
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.txt",
+      "location": "letzte Zeile",
+      "expected": [
+        "Rückfrage",
+        "fall-txt@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-txt@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.csv",
+      "location": "Zeile 3, Spalte 2",
+      "expected": [
+        "Email: fall-csv@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-csv@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.json",
+      "location": "team[1].kontakt",
+      "expected": [
+        "fall-json@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-json@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.html",
+      "location": "Absatz",
+      "expected": [
+        "fall-html@example.test"
+      ],
+      "forbidden": [
+        "intern-hidden",
+        "script-hidden"
+      ],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-html@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.pdf",
+      "location": "Seite 2",
+      "expected": [
+        "Kontaktliste des Servicebereichs",
+        "fall-pdf@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-pdf@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.docx",
+      "location": "Tabelle 1, Zelle B2",
+      "expected": [
+        "Ende\nAnfang",
+        "fall-docx@example.test"
+      ],
+      "forbidden": [
+        "EndeAnfang"
+      ],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-docx@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.xlsx",
+      "location": "Kontakte!B2",
+      "expected": [
+        "Übersicht",
+        "Email: fall-xlsx@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-xlsx@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.eml",
+      "location": "Anhang kontakt.txt",
+      "expected": [
+        "Servicekontakt",
+        "fall-eml@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-eml@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.zip",
+      "location": "service/kontakt.txt",
+      "expected": [
+        "fall-zip@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-zip@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-positive.sqlite",
+      "location": "team.kontakt",
+      "expected": [
+        "Kontaktliste",
+        "fall-sqlite@example.test"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-sqlite@example.test"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.txt",
+      "location": "letzte Zeile",
+      "expected": [
+        "Rückfrage",
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.csv",
+      "location": "Zeile 3, Spalte 2",
+      "expected": [
+        "Email: Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.json",
+      "location": "team[1].kontakt",
+      "expected": [
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.html",
+      "location": "Absatz",
+      "expected": [
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [
+        "intern-hidden",
+        "script-hidden"
+      ],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.pdf",
+      "location": "Seite 2",
+      "expected": [
+        "Kontaktliste des Servicebereichs",
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.docx",
+      "location": "Tabelle 1, Zelle B2",
+      "expected": [
+        "Ende\nAnfang",
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [
+        "EndeAnfang"
+      ],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.xlsx",
+      "location": "Kontakte!B2",
+      "expected": [
+        "Übersicht",
+        "Email: Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.eml",
+      "location": "Anhang kontakt.txt",
+      "expected": [
+        "Servicekontakt",
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.zip",
+      "location": "service/kontakt.txt",
+      "expected": [
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/kontakt-negative.sqlite",
+      "location": "team.kontakt",
+      "expected": [
+        "Kontaktliste",
+        "Kontakt ausstehend"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/iban-valid.txt",
+      "location": "Zeile 1",
+      "expected": [
+        "IBAN DE89 3704 0044 0532 0130 00"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "IBAN",
+          "text": "DE89 3704 0044 0532 0130 00"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/iban-invalid.txt",
+      "location": "Zeile 1",
+      "expected": [
+        "IBAN DE88 3704 0044 0532 0130 00"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/bic-bank.txt",
+      "location": "Zeile 1",
+      "expected": [
+        "BIC COBADEFFXXX"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "BIC",
+          "text": "COBADEFFXXX"
+        }
+      ]
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/bic-isolated.txt",
+      "location": "Zeile 1",
+      "expected": [
+        "COBADEFFXXX"
+      ],
+      "forbidden": [],
+      "findings": []
+    },
+    {
+      "file": "../Testdaten/synthetic_data_collection/zahlung.csv",
+      "location": "Zeile 2",
+      "expected": [
+        "Email: fall-k@example.test",
+        "Karte: 4111 1111 1111 1111"
+      ],
+      "forbidden": [],
+      "findings": [
+        {
+          "type": "EMAIL",
+          "text": "fall-k@example.test"
+        },
+        {
+          "type": "CREDIT_CARD",
+          "text": "4111 1111 1111 1111"
+        }
+      ]
+    }
+  ]
+}
