@@ -489,7 +489,16 @@ class TextProcessor:
                 with self._process_lock:
                     for reason, count in skipped.items():
                         self.statistics.add_skip(reason, count)
-        if skipped and status in (FileStatus.COMPLETE, FileStatus.NO_TEXT):
+        # A MSG may contain no readable text because all its fields were
+        # skipped. Keep existing NO_TEXT semantics for other readers (e.g.
+        # image-only PDF), but do not report an unreadable MSG as empty.
+        if skipped and (
+            status is FileStatus.COMPLETE
+            or (
+                status is FileStatus.NO_TEXT
+                and any(reason.startswith("msg_") for reason in skipped)
+            )
+        ):
             status = FileStatus.PARTIAL
         return FileOutcome(status, (*reasons, *sorted(skipped)))
 

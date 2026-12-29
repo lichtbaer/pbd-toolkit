@@ -142,7 +142,10 @@ jobs:
       - name: Ruff
         run: |
           uv run --frozen ruff check pbd_toolkit scripts tests
-          uv run --frozen ruff format --check pbd_toolkit scripts tests
+          uv run --frozen ruff format --check pbd_toolkit scripts tests || {
+            uv run --frozen ruff format --diff pbd_toolkit scripts tests
+            exit 1
+          }
 
   wheel:
     runs-on: ubuntu-latest

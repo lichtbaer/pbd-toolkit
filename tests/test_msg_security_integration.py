@@ -84,6 +84,7 @@ def test_native_and_serialized_msg_pii(tmp_path):
 
 def test_nested_skip_becomes_incomplete_scan(tmp_path, monkeypatch):
     from typer.testing import CliRunner
+
     from pbd_toolkit.core import constants
     from pbd_toolkit.core.cli import app
 
@@ -190,3 +191,25 @@ def test_root_msg_diagnostics_do_not_repeat_exception_or_path(
     assert errors and "private-error@example.invalid" not in errors[0][0]
     assert "private-error@example.invalid" not in caplog.text
     assert "private-path@example.invalid" not in caplog.text
+
+
+def test_msg_with_no_readable_text_is_partial(tmp_path, mock_config, monkeypatch):
+    from pbd_toolkit.core.coverage import FileStatus
+    from pbd_toolkit.core.matches import PiiMatchContainer
+    from pbd_toolkit.core.processor import TextProcessor
+    from pbd_toolkit.core.scanner import FileInfo
+
+    path = tmp_path / "empty.msg"
+    path.touch()
+
+    def unreadable(*args, **kwargs):
+        skip_counters.record_skip("msg_body_unreadable")
+        return ""
+
+    monkeypatch.setattr(MsgProcessor, "extract_text", unreadable)
+    processor = TextProcessor(mock_config, PiiMatchContainer())
+    outcome = processor.analyse_file(
+        FileInfo(path=str(path), extension=".msg", size_mb=0)
+    )
+    assert outcome.status is FileStatus.PARTIAL
+    assert "msg_body_unreadable" in outcome.reasons
