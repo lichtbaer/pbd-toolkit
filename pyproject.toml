@@ -136,7 +136,7 @@ p4 = [
   "pillow-heif>=1.1,<2",
   "nibabel>=5.3,<6",
   "pynrrd>=1.1,<2",
-  "tifffile>=2025.1.10,<2026",
+  "tifffile>=2025.1.10,<2027",
 ]
 
 [tool.setuptools.packages.find]
