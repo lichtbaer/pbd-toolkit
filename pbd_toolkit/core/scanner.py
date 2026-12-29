@@ -10,7 +10,7 @@ from tqdm import tqdm
 
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.file_type_detector import FileTypeDetector
-from pbd_toolkit.file_processors import FileProcessorRegistry
+from pbd_toolkit.file_processors import FileProcessorRegistry, image_privacy
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 from pbd_toolkit.file_processors.registry import FileProcessorRegistryLike
 
@@ -309,7 +309,9 @@ class FileScanner:
                     processor = self.file_processor_registry.get_processor(
                         ext, full_path, mime_type_str
                     )
-                    if processor is None:
+                    if processor is None and not image_privacy.enabled(
+                        self.config, ext
+                    ):
                         # Unsupported file type: skip processing (but keep extension counts).
                         unsupported_extensions[ext] = (
                             unsupported_extensions.get(ext, 0) + 1

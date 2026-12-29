@@ -63,6 +63,9 @@ class ScanConfig:
     whitelist_path: str | None = None
     stop_count: int | None = None
     use_magic_detection: bool = False
+    image_privacy: bool = False
+    image_ocr: bool = False
+    image_faces: bool = False
     magic_detection_fallback: bool = True
     use_incremental: bool = False
     cache_path: str | None = None
@@ -311,6 +314,9 @@ class Config:
 
     # File type detection
     use_magic_detection: bool = False
+    image_privacy: bool = False
+    image_ocr: bool = False
+    image_faces: bool = False
     magic_detection_fallback: bool = True
 
     # Dependencies
@@ -529,6 +535,9 @@ class Config:
             use_openai_compatible=options.openai_compatible,
             use_multimodal=options.multimodal,
             use_pydantic_ai=options.pydantic_ai,
+            image_privacy=options.image_privacy,
+            image_ocr=options.image_ocr,
+            image_faces=options.image_faces,
             use_magic_detection=options.use_magic_detection,
             magic_detection_fallback=options.magic_fallback,
             use_vector_search=options.vector_search,

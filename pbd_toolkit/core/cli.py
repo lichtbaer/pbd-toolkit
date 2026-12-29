@@ -206,6 +206,21 @@ def scan(
         help="Path to a YAML or JSON file with additional PII exemplar categories for vector search. "
         "Existing built-in categories are extended; new names add new detection categories.",
     ),
+    image_privacy: bool = typer.Option(
+        ScanOptions.image_privacy,
+        "--image-privacy",
+        help="Scan image metadata, paths, codes and DICOM patient fields locally",
+    ),
+    image_ocr: bool = typer.Option(
+        ScanOptions.image_ocr,
+        "--image-ocr",
+        help="Read visible image text locally with Tesseract (includes --image-privacy)",
+    ),
+    image_faces: bool = typer.Option(
+        ScanOptions.image_faces,
+        "--image-faces",
+        help="Locate frontal faces locally with OpenCV (includes --image-privacy)",
+    ),
     # File type detection
     use_magic_detection: bool = typer.Option(
         ScanOptions.use_magic_detection,

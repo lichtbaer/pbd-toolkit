@@ -13,6 +13,7 @@ from defusedxml.ElementTree import parse
 from PIL import Image, ImageChops
 
 pytest.importorskip("pydicom", reason="uv sync --extra dev --group p4")
+pytest.importorskip("nibabel", reason="uv sync --extra dev --group p4")
 
 import nibabel as nib
 import nrrd
@@ -22,6 +23,7 @@ import pydicom
 import tifffile
 
 from scripts.evaluate_p4 import scanner, verify_channels
+from scripts.evaluate_p5 import evaluate
 from scripts.generate_p4 import generate, package, scenes, stamp
 
 pytestmark = pytest.mark.integration
@@ -212,3 +214,66 @@ def test_package(corpus, tmp_path):
         for line in lines:
             checksum, name = line.split("  ")
             assert sha256(z.read(name)).hexdigest() == checksum
+
+
+def test_local_image_channels(corpus, monkeypatch, tmp_path):
+    from pbd_toolkit.file_processors import image_privacy
+    from tests.test_image_privacy import run_scan
+
+    root, rows = corpus
+    # Exercise the real metadata, path, code and medical readers. Isolate
+    # thumbnail routing from OpenCV's version-dependent detections.
+    monkeypatch.setattr(
+        image_privacy,
+        "_faces",
+        lambda image: [(0, 0, 100, 100)] if image.size == (160, 160) else [],
+    )
+    report = run_scan(root / "scan", tmp_path / "reports", "--image-faces")
+    coverage = report["metadata"]["coverage"]
+    assert coverage["files"]["scanned_completely"] == 143
+    assert coverage["unsupported_by_extension"] == {
+        k: 1 for k in (".raw", ".dng", ".nii", ".nrrd")
+    }
+    assert coverage["partly_scanned_files"] == [
+        {
+            "file": str(root / "scan/formats/sample.svg"),
+            "reasons": ["image_svg_rendering_unsupported"],
+        }
+    ]
+    hits = {
+        (
+            Path(m["file"]).relative_to(root / "scan").as_posix(),
+            m["metadata"]["image_source"],
+        ): m["text"]
+        for m in report["findings"]
+    }
+    for row in rows:
+        name, channels = row["file"], row["channels"]
+        for field in ("PatientName", "PatientID", "PatientBirthDate"):
+            assert hits.get((name, "dicom." + field)) == channels.get("dicom", {}).get(
+                field
+            )
+        if code := channels.get("code"):
+            assert hits.get((name, code["format"])) == (
+                code["payload"] if code["sensitive"] else None
+            )
+        if name.endswith(".jpg"):
+            tags = channels.get("metadata", {})
+            assert hits.get((name, "exif.artist")) == tags.get("exif", {}).get("artist")
+            assert hits.get((name, "iptc.byline")) == tags.get("iptc")
+            assert hits.get((name, "xmp.creator")) == tags.get("xmp")
+            if exif := tags.get("exif"):
+                assert hits[name, "exif.gps"] == "1.000000, 1.000000"
+                assert hits[name, "exif.time"] == exif["time"]
+                assert hits[name, "exif.serial"] == exif["serial"]
+        if "filename" in channels:
+            assert hits[name, "filename"] == channels["filename"]
+    assert ("masked/thumbnail.jpg", "thumbnail.face") in hits
+    assert not any(key.startswith("visual/") for key, _ in hits)
+
+    checks = evaluate(root, report)["checks"]
+    assert checks["exif"] == {"tested": 108, "matched": 108}
+    assert checks["dicom_fields"] == {"tested": 36, "matched": 36}
+    assert checks["sensitive_codes"] == {"tested": 6, "matched": 6}
+    assert checks["neutral_codes_clear"] == {"tested": 2, "matched": 2}
+    assert checks["visible_text"] == {"tested": 62, "matched": 0}

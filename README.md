@@ -50,6 +50,7 @@ Then open `http://127.0.0.1:8000` in your browser.
   - Regular expressions for structured PII
   - AI-powered Named Entity Recognition (GLiNER, spaCy)
   - LLM-based detection (**recommended: `--pydantic-ai`**, legacy flags kept for compatibility)
+  - [Local image privacy checks](eval/p5.md) for metadata, DICOM patient fields, codes, OCR and face locations
   - **Multimodal image detection** (GPT-4 Vision, local models via vLLM/LocalAI)
   - **Vector search** (`--vector-search`): semantic similarity via sentence-transformers – fully local, no API required. Also works as a triage pre-filter to reduce LLM costs (`--vector-triage`)
 - **Wide File Format Support**: PDF, DOCX, HTML, TXT, CSV, JSON, XLSX, XLS, PPTX, PPT, ODT, RTF, ODS, EML, MSG, XML, YAML, and **image formats** (JPEG, PNG, GIF, BMP, TIFF, WebP)
@@ -78,6 +79,9 @@ pbd-toolkit scan /var/data-leak/ --regex --ner --format json --outname "scan-202
 
 # With magic number file type detection
 pbd-toolkit scan /var/data-leak/ --regex --use-magic-detection
+
+# Local image checks with the image-privacy extra
+pbd-toolkit scan /var/images/ --regex --image-privacy --format json
 
 # With multimodal image detection (OpenAI)
 pbd-toolkit scan /var/images/ --multimodal --multimodal-api-key YOUR_KEY \
