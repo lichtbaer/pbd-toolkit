@@ -27,6 +27,7 @@ import logging
 import re
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -35,6 +36,11 @@ from pbd_toolkit.core.entity_types import (
     canonical_for,
     context_requirement_for,
     validation_rule_for,
+)
+from pbd_toolkit.core.regex_runtime import (
+    RegexWorkerError,
+    evaluate_regex,
+    regex_session,
 )
 from pbd_toolkit.core.resources import load_config_types
 from pbd_toolkit.core.severity import classify as _classify_severity
@@ -52,6 +58,7 @@ _DEDUP_MAX_ENTRIES = 500_000
 # catastrophic backtracking.  Entries exceeding this limit are silently skipped and
 # a warning is logged so operators can fix their whitelist configuration.
 _MAX_WHITELIST_REGEX_LEN = 500
+_WHITELIST_TIMEOUT_SECONDS = 2
 
 # Default per-engine reliability weights for confidence fusion (weighted Noisy-OR).
 # They scale how much an additional engine's score contributes when it corroborates a
@@ -278,15 +285,14 @@ class PiiMatchContainer:
             raw = entry[6:]
             if len(raw) > max_regex_len:
                 _logger.warning(
-                    "Whitelist regex too long (%d chars), skipping: %.40s...",
+                    "Whitelist regex too long (%d chars), skipping",
                     len(raw),
-                    raw,
                 )
                 return ""  # empty fragment is harmless in alternation
             try:
                 re.compile(raw)
-            except re.error as exc:
-                _logger.warning("Invalid whitelist regex '%s': %s", raw, exc)
+            except re.error:
+                _logger.warning("Invalid whitelist regex, skipping")
                 return ""
             return raw
         if "*" in entry:
@@ -311,27 +317,47 @@ class PiiMatchContainer:
                 if valid:
                     self._whitelist_pattern = re.compile("|".join(valid))
 
-    def _is_whitelisted(self, text: str) -> bool:
-        """Check if text matches whitelist pattern with timeout protection."""
-        import concurrent.futures
+    def _whitelist_filter(
+        self,
+        deadline: float | None = None,
+        on_error: Callable[[str], None] | None = None,
+    ) -> Callable[[str], bool]:
+        """Snapshot the immutable pattern. Never hold the write lock during search."""
+        if self.whitelist and self._whitelist_pattern is None:
+            self._compile_whitelist_pattern()
+        with self._lock:
+            pattern = self._whitelist_pattern if self.whitelist else None
 
-        if self._whitelist_pattern is None:
-            return False
+        def is_whitelisted(text: str) -> bool:
+            nonlocal pattern
+            if pattern is None:
+                return False
+            hits: list[tuple[int, ...]] = []
+            try:
+                evaluate_regex(
+                    pattern,
+                    text,
+                    hits,
+                    search=True,
+                    timeout=_WHITELIST_TIMEOUT_SECONDS,
+                    deadline=deadline,
+                )
+                return bool(hits)
+            except (TimeoutError, RegexWorkerError) as exc:
+                # A failure cannot authorize suppression. Keep the remaining
+                # candidates too, without waiting another timeout for each one.
+                pattern = None
+                reason = (
+                    "Whitelist timed out"
+                    if isinstance(exc, TimeoutError)
+                    else "Whitelist evaluation failed"
+                )
+                _logger.warning("%s, retaining unchecked findings", reason)
+                if on_error is not None:
+                    on_error(reason)
+                return False
 
-        try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(self._whitelist_pattern.search, text)
-                result = future.result(timeout=2)
-                return result is not None
-        except concurrent.futures.TimeoutError:
-            _logger.warning(
-                "Whitelist regex timed out on text of %d chars",
-                len(text),
-            )
-            return False
-        except re.error as exc:
-            _logger.warning("Whitelist regex error: %s", exc)
-            return False
+        return is_whitelisted
 
     def _grouping_key(self, text: str, file: str, type: str) -> tuple[str, str, str]:
         """Key used for deduplication and confidence fusion.
@@ -361,28 +387,14 @@ class PiiMatchContainer:
         context_before: str | None = None,
         context_after: str | None = None,
         char_offset: int | None = None,
+        whitelist_filter: Callable[[str], bool] | None = None,
     ) -> None:
-        """Internal entry point for all match additions; enforces all filtering rules.
+        """Filter before locking, then atomically aggregate and stream the hit."""
+        check = whitelist_filter or self._whitelist_filter()
+        if check(text):
+            return
 
-        Caller does NOT need to hold ``_lock`` – this method acquires it internally.
-        """
         with self._lock:
-            whitelisted: bool = False
-
-            # Use pre-compiled regex pattern for efficient whitelist checking.
-            # The pattern is compiled at init or when set_whitelist() is called.
-            # Lazy fallback retained for safety if whitelist was set directly.
-            if self.whitelist:
-                if self._whitelist_pattern is None:
-                    patterns = [self._entry_to_regex(w) for w in self.whitelist if w]
-                    if patterns:
-                        self._whitelist_pattern = re.compile("|".join(patterns))
-                if self._whitelist_pattern and self._is_whitelisted(text):
-                    whitelisted = True
-
-            if whitelisted:
-                return
-
             # Confidence filtering: skip findings below threshold
             if self.min_confidence > 0.0 and ner_score is not None:
                 if ner_score < self.min_confidence:
@@ -614,12 +626,16 @@ class PiiMatchContainer:
         window = source_text[start:end].lower()
         return any(kw in window for kw in keywords)
 
+    @regex_session()
     def add_detection_results(
         self,
         results: list,
         file_path: str,
         source_text: str | None = None,
         context_chars: int = 0,
+        *,
+        deadline: float | None = None,
+        on_whitelist_error: Callable[[str], None] | None = None,
     ) -> None:
         """Add detection results from engine registry.
 
@@ -628,7 +644,10 @@ class PiiMatchContainer:
             file_path: Path to the file where matches were found
             source_text: Original text chunk (for context extraction)
             context_chars: Number of surrounding chars to capture (0 = disabled)
+            deadline: Optional absolute monotonic file deadline.
+            on_whitelist_error: Reports incomplete filtering to the scan.
         """
+        check = self._whitelist_filter(deadline, on_whitelist_error)
         for result in results:
             # Drop structured findings (IBAN, credit card, …) that fail checksum
             # validation regardless of which engine produced them.
@@ -665,4 +684,5 @@ class PiiMatchContainer:
                 context_before=ctx_before,
                 context_after=ctx_after,
                 char_offset=offset,
+                whitelist_filter=check,
             )

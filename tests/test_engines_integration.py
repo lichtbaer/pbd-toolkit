@@ -1,5 +1,6 @@
 """Integration tests for multiple engines working together."""
 
+import re
 from unittest.mock import Mock, patch
 
 import pytest
@@ -19,7 +20,7 @@ class TestMultipleEnginesIntegration:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = Mock()
+        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -29,12 +30,6 @@ class TestMultipleEnginesIntegration:
         mock_config.text_chunk_size = 0
         mock_config.text_chunk_overlap = 200
         mock_config.context_chars = 0
-
-        # Mock regex match
-        mock_match = Mock()
-        mock_match.group.return_value = "test@example.com"
-        mock_match.groups.return_value = (None, "test@example.com")
-        mock_config.regex_pattern.finditer = Mock(return_value=[mock_match])
 
         # Mock GLiNER match
         mock_config.ner_model.predict_entities.return_value = [
@@ -63,7 +58,7 @@ class TestMultipleEnginesIntegration:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = Mock()
+        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -73,12 +68,6 @@ class TestMultipleEnginesIntegration:
         mock_config.text_chunk_size = 0
         mock_config.text_chunk_overlap = 200
         mock_config.context_chars = 0
-
-        # Mock regex match
-        mock_match = Mock()
-        mock_match.group.return_value = "test@example.com"
-        mock_match.groups.return_value = (None, "test@example.com")
-        mock_config.regex_pattern.finditer = Mock(return_value=[mock_match])
 
         # Mock GLiNER match
         mock_config.ner_model.predict_entities.return_value = [
@@ -99,16 +88,14 @@ class TestMultipleEnginesIntegration:
             ):
                 processor.process_text("John Doe test@example.com", "/test/file.txt")
 
-        # Results should be in container
-        # Note: Actual matches depend on whitelist and other factors
-        assert pmc is not None
+        assert {m.engine for m in pmc.pii_matches} == {"regex", "gliner"}
 
     def test_engine_failure_doesnt_stop_others(self):
         """Test that one engine failure doesn't stop others."""
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = Mock()
+        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -118,12 +105,6 @@ class TestMultipleEnginesIntegration:
         mock_config.text_chunk_size = 0
         mock_config.text_chunk_overlap = 200
         mock_config.context_chars = 0
-
-        # Mock regex match (works)
-        mock_match = Mock()
-        mock_match.group.return_value = "test@example.com"
-        mock_match.groups.return_value = (None, "test@example.com")
-        mock_config.regex_pattern.finditer = Mock(return_value=[mock_match])
 
         # Mock GLiNER error (fails)
         mock_config.ner_model.predict_entities.side_effect = RuntimeError("GPU error")
@@ -138,5 +119,4 @@ class TestMultipleEnginesIntegration:
         ):
             processor.process_text("test@example.com", "/test/file.txt")
 
-        # Regex engine should have processed despite GLiNER error
-        assert len(processor.engines) >= 1
+        assert [m.text for m in pmc.pii_matches] == ["test@example.com"]

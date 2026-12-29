@@ -3,6 +3,8 @@
 import logging
 import socket
 import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import extract_msg
@@ -36,7 +38,26 @@ def no_external_io(monkeypatch, tmp_path):
     monkeypatch.setattr(socket.socket, "connect", deny)
     monkeypatch.setattr(socket.socket, "connect_ex", deny)
     monkeypatch.setattr(socket, "getaddrinfo", deny)
-    monkeypatch.setattr(subprocess, "Popen", deny)
+    # Only the isolated stdlib regex worker is part of detection. MSG
+    # extraction still has no subprocess, rendering or network permission.
+    popen = subprocess.Popen
+    helper = Path(__file__).resolve().parents[1] / "pbd_toolkit/core/_regex_worker.py"
+
+    def guarded_popen(args, *extra, **options):
+        if (
+            args != (sys.executable, "-I", "-S", str(helper))
+            or extra
+            or options
+            != {
+                "stdin": subprocess.PIPE,
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.DEVNULL,
+            }
+        ):
+            deny()
+        return popen(args, **options)
+
+    monkeypatch.setattr(subprocess, "Popen", guarded_popen)
     tmp = tmp_path / "embedded-temp"
     tmp.mkdir()
     monkeypatch.setattr("tempfile.tempdir", str(tmp))

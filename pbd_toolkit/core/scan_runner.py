@@ -34,6 +34,7 @@ from pbd_toolkit.core.exceptions import ModelError
 from pbd_toolkit.core.llm_endpoints import remote_destinations
 from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
 from pbd_toolkit.core.processor import TextProcessor
+from pbd_toolkit.core.regex_runtime import regex_session
 from pbd_toolkit.core.scanner import FileInfo, FileScanner
 from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.core.statistics_aggregator import StatisticsAggregator
@@ -198,6 +199,7 @@ class ScanRunner:
 
         logger.info("\n")
 
+    @regex_session()
     def run(self, request: ScanRequest) -> ScanRunResult:
         """Execute a complete scan and return decision data (never raises ``typer.Exit``).
 

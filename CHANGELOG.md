@@ -8,6 +8,9 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Fixed
 
+- Regex and whitelist timeouts now stop the running search. Scans retain
+  completed findings and mark the file as partly scanned. An interrupted
+  whitelist check keeps the unchecked findings visible.
 - MSG scans no longer copy extracted text, source filenames or engine exception
   details into verbose processing logs or diagnostic error summaries. Findings
   and structured coverage reports still retain the original evidence.

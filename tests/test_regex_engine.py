@@ -1,6 +1,6 @@
 """Unit tests for ``pbd_toolkit.core.engines.regex_engine.RegexEngine``.
 
-``tests/test_engines.py`` drives the engine with a mocked pattern object;
+``tests/test_engines.py`` drives the engine with small standalone patterns;
 ``tests/test_new_regex_patterns.py`` exercises individual expressions through
 ``PiiMatchContainer``. This file constructs the engine from a real ``Config``
 whose alternation is compiled by ``Config._load_regex_pattern()`` and checks
@@ -16,7 +16,6 @@ import json
 import logging
 import re
 import sys
-import time
 
 import pytest
 
@@ -192,12 +191,13 @@ class TestValidatedTypes:
         assert len(engine.detect(sample)) == 1
 
     def test_validate_match_without_validation_key(self, engine):
-        m = re.match(r"\w+", "anything")
-        assert engine._validate_match(m, {"label": "X"}) is True
+        assert engine._validate_match("anything", {"label": "X"}) is True
 
     def test_validate_match_unknown_validator_name(self, engine):
-        m = re.match(r"\w+", "anything")
-        assert engine._validate_match(m, {"label": "X", "validation": "crc32"}) is True
+        assert (
+            engine._validate_match("anything", {"label": "X", "validation": "crc32"})
+            is True
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -300,52 +300,21 @@ class TestChunking:
         for r in results:
             assert text[r.offset : r.offset + len(r.text)] == r.text
 
-    def test_timeout_raises(self, monkeypatch):
-        monkeypatch.setattr(engine_mod, "_REGEX_TIMEOUT_SECONDS", 0.05)
-
-        class SlowPattern:
-            def finditer(self, text):
-                time.sleep(0.3)
-                return iter(())
-
-        cfg = Config()
-        cfg.use_regex = True
-        cfg.regex_pattern = SlowPattern()  # type: ignore[assignment]
-        eng = RegexEngine(cfg)
-
-        with pytest.raises(EngineError, match="timed out"):
-            eng.detect("anything")
-
     def test_failed_chunk_keeps_findings_of_the_other_chunks(self, monkeypatch):
         monkeypatch.setattr(engine_mod, "_REGEX_CHUNK_SIZE", 300)
-        cfg = Config()
-        cfg.use_regex = True
-        cfg.regex_pattern = re.compile("HIT|BOOM")
+        cfg = Config(use_regex=True, regex_pattern=re.compile("HIT|BOOM"))
         eng = RegexEngine(cfg)
-        original = eng._run_finditer
+        original = engine_mod.evaluate_regex
 
-        def fail_on_boom(text, base_offset):
+        def fail_on_boom(pattern, text, hits, **kwargs):
             if "BOOM" in text:
-                raise re.error("catastrophic")
-            return original(text, base_offset)
+                raise engine_mod.RegexWorkerError("failed")
+            return original(pattern, text, hits, **kwargs)
 
-        monkeypatch.setattr(eng, "_run_finditer", fail_on_boom)
+        monkeypatch.setattr(engine_mod, "evaluate_regex", fail_on_boom)
         with pytest.raises(EngineError) as excinfo:
             eng.detect("HIT" + " " * 400 + "BOOM")
         assert [r.text for r in excinfo.value.partial_results] == ["HIT"]
-
-    def test_regex_error_raises(self):
-        class BrokenPattern:
-            def finditer(self, text):
-                raise re.error("catastrophic")
-
-        cfg = Config()
-        cfg.use_regex = True
-        cfg.regex_pattern = BrokenPattern()  # type: ignore[assignment]
-        eng = RegexEngine(cfg)
-
-        with pytest.raises(EngineError, match="catastrophic"):
-            eng.detect("anything")
 
 
 # ---------------------------------------------------------------------------

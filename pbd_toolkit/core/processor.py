@@ -43,6 +43,7 @@ from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.coverage import FileOutcome, FileStatus
 from pbd_toolkit.core.engines import EngineRegistry
 from pbd_toolkit.core.engines.base import DetectionEngine
+from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.engines.registry import EngineRegistryLike
 from pbd_toolkit.core.exceptions import EngineError
 from pbd_toolkit.core.matches import PiiMatchContainer
@@ -332,15 +333,11 @@ class TextProcessor:
             return
 
         if self.config.verbose:
-            if _diagnostic_path is not None:
-                self.config.logger.debug(
-                    "Processing text from %s (len=%d)", _diagnostic_path, len(text)
-                )
-            else:
-                snippet = text[:100].replace("\n", "\\n")
-                self.config.logger.debug(
-                    f"Processing text from {file_path} (len={len(text)}): '{snippet}...'"
-                )
+            self.config.logger.debug(
+                "Processing text from %s (len=%d)",
+                _diagnostic_path or file_path,
+                len(text),
+            )
 
         all_results = []
 
@@ -366,9 +363,13 @@ class TextProcessor:
             start_time = time.time()
             results = []
             for chunk, base_offset in text_chunks:
+                if _deadline is not None and time.monotonic() >= _deadline:
+                    self._add_error(_TIMEOUT_ERROR, file_path, error_callback)
+                    break
+                timed_out = False
                 try:
                     chunk_results = self._run_engine_detect(
-                        engine, chunk, labels=self.config.ner_labels
+                        engine, chunk, labels=self.config.ner_labels, deadline=_deadline
                     )
                 except Exception as e:
                     # Keep what this engine found so far and report the gap.
@@ -384,6 +385,9 @@ class TextProcessor:
                     )
                     if not isinstance(e, EngineError):
                         break  # e.g. out of memory: do not retry chunk by chunk
+                    timed_out = isinstance(engine, RegexEngine) and isinstance(
+                        e.__cause__, TimeoutError
+                    )
                     chunk_results = e.partial_results
                 # Translate chunk-local offsets to document-global offsets so the
                 # match container's context extraction and gating use source_text
@@ -393,6 +397,8 @@ class TextProcessor:
                         if getattr(r, "offset", None) is not None:
                             r.offset += base_offset
                 results.extend(chunk_results)
+                if timed_out:
+                    break
 
             processing_time = time.time() - start_time
             all_results.extend(results)
@@ -417,19 +423,20 @@ class TextProcessor:
 
         # Add all results to match container and update per-engine statistics
         if all_results:
-            _ctx_chars = self.config.context_chars
-            with self._process_lock:
-                # Always pass source_text: it powers context-based gating
-                # (e.g. BIC keyword proximity) even when context snippet capture
-                # (context_chars) is disabled.  context_chars only controls whether
-                # surrounding snippets are *stored* on the match.
-                self.match_container.add_detection_results(
-                    all_results,
-                    file_path,
-                    source_text=text,
-                    context_chars=_ctx_chars,
-                )
-                if self.statistics:
+            # The container serialises aggregation. Whitelist workers must be
+            # free to wait on their own deadlines without blocking other files.
+            self.match_container.add_detection_results(
+                all_results,
+                file_path,
+                source_text=text,
+                context_chars=self.config.context_chars,
+                deadline=_deadline,
+                on_whitelist_error=lambda reason: self._add_error(
+                    reason, file_path, error_callback
+                ),
+            )
+            if self.statistics:
+                with self._process_lock:
                     for result in all_results:
                         self.statistics.add_match(engine=result.engine_name)
 
@@ -439,6 +446,7 @@ class TextProcessor:
         text: str,
         labels: list[str] | None = None,
         image_path: str | None = None,
+        deadline: float | None = None,
     ):
         """Run a single engine detect call with appropriate synchronization.
 
@@ -459,6 +467,8 @@ class TextProcessor:
                     # which is the sole DetectionEngine implementation accepting
                     # image_path; the Protocol itself does not declare it.
                     return engine.detect(text, labels, image_path=image_path)  # type: ignore[call-arg]
+                if isinstance(engine, RegexEngine):
+                    return engine.detect(text, labels, deadline=deadline)
                 return engine.detect(text, labels)
             finally:
                 seconds = time.perf_counter() - start
@@ -581,6 +591,7 @@ class TextProcessor:
         diagnostic_path = "<MSG>" if is_msg else full_path
         file_start_time = time.monotonic()
         file_timeout = self.config.max_processing_time_seconds
+        deadline = file_start_time + file_timeout if file_timeout > 0 else None
 
         try:
             # Handle image files with PydanticAI engine (supports multimodal)
@@ -616,10 +627,16 @@ class TextProcessor:
                             )
                             return outcome(FileStatus.FAILED)
                         if results:
-                            with self._process_lock:
-                                self.match_container.add_detection_results(
-                                    results, full_path
-                                )
+                            self.match_container.add_detection_results(
+                                results,
+                                full_path,
+                                deadline=deadline,
+                                on_whitelist_error=lambda reason: report_error(
+                                    reason, full_path
+                                ),
+                            )
+                            if reported:
+                                return outcome(FileStatus.PARTIAL)
                         if self.config.verbose:
                             self.config.logger.debug(
                                 f"Processed image with PydanticAI engine: {full_path}"
@@ -636,9 +653,6 @@ class TextProcessor:
                             f"Multimodal detection not enabled, skipping image: {full_path}"
                         )
                 return outcome(FileStatus.UNSUPPORTED)
-
-            # Calculate deadline for this file
-            deadline = file_start_time + file_timeout if file_timeout > 0 else None
 
             # Extract text: some processors yield chunks (PDF, SQLite, MBOX, ZIP),
             # others return a single string.
