@@ -78,6 +78,46 @@ jobs:
           uv run --frozen python -m pbd_toolkit eval-extraction eval/datasets/extraction/manifest.json \
             --fail-under 1.0
 
+  p2-performance:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install "uv==${UV_VERSION}"
+      - name: Compare incremental scans on the same runner
+        run: |
+          # Use one generator for both revisions, each with its own locked scanner.
+          for tree in base candidate; do
+            (cd "$tree" && uv sync --frozen --python 3.12)
+          done
+          runner="$GITHUB_WORKSPACE/candidate/scripts/p2_load.py"
+          (cd base && .venv/bin/python "$runner" --hardware "$RUNNER_NAME" \
+            --output "$RUNNER_TEMP/base.json")
+          (cd candidate && .venv/bin/python "$runner" --hardware "$RUNNER_NAME" \
+            --baseline "$RUNNER_TEMP/base.json" --output "$RUNNER_TEMP/candidate.json")
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: p2-performance
+          path: |
+            ${{ runner.temp }}/base.json
+            ${{ runner.temp }}/candidate.json
+
   msg-fixtures:
     runs-on: ubuntu-latest
     steps:

@@ -1,5 +1,7 @@
 """spaCy-based NER detection engine."""
 
+import logging
+
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.engines.base import DetectionResult
 from pbd_toolkit.core.exceptions import EngineError
@@ -25,6 +27,7 @@ class SpacyNEREngine:
             config: Configuration object with spaCy settings
         """
         self.config = config
+        self.logger = getattr(config, "logger", None) or logging.getLogger(__name__)
         self.enabled = getattr(config, "use_spacy_ner", False)
         self.model_name = getattr(config, "spacy_model_name", "de_core_news_lg")
         self.model = None
@@ -38,24 +41,20 @@ class SpacyNEREngine:
         try:
             import spacy
 
-            self.config.logger.info(f"Loading spaCy model: {self.model_name}")
+            self.logger.info(f"Loading spaCy model: {self.model_name}")
             self.model = spacy.load(self.model_name)
-            self.config.logger.info(
-                f"spaCy model '{self.model_name}' loaded successfully"
-            )
+            self.logger.info(f"spaCy model '{self.model_name}' loaded successfully")
         except OSError:
-            self.config.logger.warning(
+            self.logger.warning(
                 f"spaCy model '{self.model_name}' not found. "
                 f"Install with: python -m spacy download {self.model_name}"
             )
             self.model = None
         except ImportError:
-            self.config.logger.warning(
-                "spaCy not installed. Install with: pip install spacy"
-            )
+            self.logger.warning("spaCy not installed. Install with: pip install spacy")
             self.model = None
         except Exception as e:
-            self.config.logger.error(f"Failed to load spaCy model: {e}")
+            self.logger.error(f"Failed to load spaCy model: {e}")
             self.model = None
 
     def detect(

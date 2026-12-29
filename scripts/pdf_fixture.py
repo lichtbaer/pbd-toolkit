@@ -1,4 +1,8 @@
-"""Shared text PDF builder for synthetic scanner fixtures."""
+"""Shared PDF builder for synthetic scanner fixtures."""
+
+import zlib
+
+from PIL import Image
 
 
 def _pdf_string(text: str) -> str:
@@ -6,8 +10,8 @@ def _pdf_string(text: str) -> str:
     return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def build_pdf(pages: list[str]) -> bytes:
-    """Build a minimal, valid, uncompressed PDF with one Helvetica text page per entry.
+def build_pdf(pages: list[str | Image.Image]) -> bytes:
+    """Build a minimal PDF with Helvetica text pages or raster-only image pages.
 
     An empty string produces a page without any content stream text (a "scanned"
     page from pdfminer's point of view).
@@ -18,17 +22,34 @@ def build_pdf(pages: list[str]) -> bytes:
         f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode("latin-1")
     )
     font_obj = 3 + 2 * len(pages)
+    images = []
     for i, text in enumerate(pages):
+        resources = f"/Font << /F1 {font_obj} 0 R >>"
+        if isinstance(text, Image.Image):
+            data = zlib.compress(text.convert("RGB").tobytes())
+            images.append(
+                (
+                    f"<< /Type /XObject /Subtype /Image /Width {text.width} /Height {text.height} "
+                    f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode "
+                    f"/Length {len(data)} >>\nstream\n"
+                ).encode()
+                + data
+                + b"\nendstream"
+            )
+            resources = f"/XObject << /Im {font_obj + len(images)} 0 R >>"
         page_obj = 3 + 2 * i
         content_obj = page_obj + 1
         objs.append(
             (
                 f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-                f"/Resources << /Font << /F1 {font_obj} 0 R >> >> "
+                f"/Resources << {resources} >> "
                 f"/Contents {content_obj} 0 R >>"
             ).encode("latin-1")
         )
-        if text:
+        if isinstance(text, Image.Image):
+            scale = min(540 / text.width, 720 / text.height)
+            stream = f"q {text.width * scale:g} 0 0 {text.height * scale:g} 36 36 cm /Im Do Q"
+        elif text:
             ops = " ".join(f"({_pdf_string(line)}) Tj T*" for line in text.split("\n"))
             stream = f"BT /F1 12 Tf 72 720 Td 14 TL {ops} ET"
         else:
@@ -39,6 +60,8 @@ def build_pdf(pages: list[str]) -> bytes:
             )
         )
     objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+
+    objs.extend(images)
 
     out = b"%PDF-1.4\n"
     offsets = []

@@ -2,7 +2,7 @@
 
 Ziel ist ein Verzeichnis, das sich nach dem Auschecken direkt scannen lässt. Für jede Datei soll vorab feststehen, welche Inhalte lesbar sind, welche Funde ein bestimmtes Scanprofil liefern soll und ob der Scan vollständig war. So lässt sich bei einem fehlenden Treffer unterscheiden, ob die Dateiauswahl, die Textextraktion oder die Erkennung versagt hat.
 
-**P0 ist umgesetzt.** Die [Anleitung](p0.md) beschreibt den Offline-Scan, die Neuerzeugung und das ZIP-Paket. P1 verteilt sich auf die [zweisprachigen Fachtexte](https://github.com/lichtbaer/pbd-toolkit/pull/195) und die [Format- und Berichtsprüfungen](p1-coverage.md). P2 ist geplant. Die Ziele für den Ausbau der Annotationen und den Performancevergleich stammen aus [Phase 5 des Qualitätsplans](../docs/about/quality-plan.md#phase-5-detection-quality-and-performance-l-ongoing).
+Die [P0-Anleitung](p0.md) beschreibt den Offline-Scan, die Neuerzeugung und das ZIP-Paket. P1 verteilt sich auf die [zweisprachigen Fachtexte](p1/README.md) und die [Format- und Berichtsprüfungen](p1-coverage.md). [P2](p2/README.md) ergänzt Lasttests, OCR, Bild- und Sprachmodelle sowie Fehlerfälle. Die Ziele für den Ausbau der Annotationen und den Performancevergleich stammen aus [Phase 5 des Qualitätsplans](../docs/about/quality-plan.md#phase-5-detection-quality-and-performance-l-ongoing).
 
 ## Ausgangslage
 

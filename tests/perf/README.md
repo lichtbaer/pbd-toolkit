@@ -52,3 +52,10 @@ The runner ensures `--summary-format json` and writes output files to
 - LLM scenarios require configured backends:
   - `openai_compatible_smoke_*`: set `OPENAI_API_KEY` (or use `--openai-api-key`).
 - For reproducible results, keep hardware and environment stable.
+
+## Incremental load benchmark
+
+For a separate regex-only CLI comparison with 1,000 or 10,000 files see
+[the P2 guide](../../eval/p2/README.md). The PR job uses the same runner and
+generator for both revisions. Each phase checks the findings and cache counts
+before comparing median runtimes. No model or external endpoint is needed.
