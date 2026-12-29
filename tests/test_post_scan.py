@@ -7,6 +7,7 @@ acceptance criterion.
 """
 
 import logging
+from pathlib import Path
 
 from pbd_toolkit.core.coverage import ScanCoverage
 from pbd_toolkit.core.matches import PiiMatch
@@ -79,7 +80,7 @@ class TestRedactionHandler:
         redacted_paths = handler.handle(result)
 
         assert str(src) in redacted_paths
-        redacted_text = open(redacted_paths[str(src)]).read()
+        redacted_text = Path(redacted_paths[str(src)]).read_text(encoding="utf-8")
         assert "[REDACTED:REGEX_EMAIL]" in redacted_text
         assert "test@example.com" not in redacted_text
 
@@ -116,7 +117,7 @@ class TestPseudonymizationHandler:
         pseudo_paths = handler.handle(result)
 
         assert str(src) in pseudo_paths
-        pseudo_text = open(pseudo_paths[str(src)]).read()
+        pseudo_text = Path(pseudo_paths[str(src)]).read_text(encoding="utf-8")
         assert "test@example.com" not in pseudo_text
 
 
@@ -240,7 +241,7 @@ class TestPseudonymizationKeyFile:
                 output_dir=str(tmp_path / f"pseudo{i}"), key_file=str(key_file)
             )
             paths = handler.handle(result)
-            outputs.append(open(paths[str(src)]).read())
+            outputs.append(Path(paths[str(src)]).read_text(encoding="utf-8"))
 
         assert key_file.exists()
         assert outputs[0] == outputs[1]

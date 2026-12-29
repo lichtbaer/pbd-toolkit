@@ -183,9 +183,9 @@ def test_other_containers(corpus):
     np.testing.assert_array_equal(volume, np.asarray(nii.dataobj))
 
 
-def test_scanner_reports_unsupported(corpus):
+def test_scanner_reports_unsupported(corpus, tmp_path):
     root, rows = corpus
-    result = scanner(root, rows)
+    result = scanner(root, rows, tmp_path / "reports")
     assert result["regex_findings"] == 0
     assert result["regex_coverage"]["files"]["unsupported_type"] == 148
     assert not result["regex_coverage"]["complete"]
@@ -194,6 +194,8 @@ def test_scanner_reports_unsupported(corpus):
         ".png",
         ".tiff",
     }
+    # Packaging must see only the original corpus, regardless of test order.
+    assert not (root / "reports").exists()
 
 
 def test_package(corpus, tmp_path):

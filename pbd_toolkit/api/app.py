@@ -87,6 +87,9 @@ def create_app(
     effective_scan_workers = scan_workers or int(
         os.environ.get("PBD_SCAN_WORKERS", _DEFAULT_SCAN_WORKERS)
     )
+    # Reject invalid executor settings before opening either SQLite connection.
+    if effective_scan_workers < 1:
+        raise ValueError("scan_workers must be greater than 0")
     effective_trust_proxy = (
         trust_proxy_headers
         if trust_proxy_headers is not None

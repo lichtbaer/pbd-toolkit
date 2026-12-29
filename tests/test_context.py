@@ -2,9 +2,19 @@
 
 from unittest.mock import Mock
 
+import pytest
+
 from pbd_toolkit.core.context import ApplicationContext
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.statistics import Statistics
+from pbd_toolkit.core.writers import CsvWriter
+
+
+@pytest.fixture
+def csv_writer(tmp_path):
+    writer = CsvWriter(str(tmp_path / "out.csv"))
+    yield writer
+    writer.finalize()
 
 
 class TestApplicationContext:
@@ -77,20 +87,14 @@ class TestApplicationContext:
 
         assert context._("test") == "translated_test"
 
-    def test_from_cli_args_with_csv_writer(self, mock_config, temp_dir):
+    def test_from_cli_args_with_csv_writer(self, mock_config, csv_writer):
         """Test from_cli_args with CsvWriter sets csv_writer and csv_file_handle."""
         from argparse import Namespace
-        from pathlib import Path
 
         args = Namespace(format="csv")
         logger = Mock()
         statistics = Statistics()
         match_container = PiiMatchContainer()
-
-        out_path = Path(temp_dir) / "out.csv"
-        from pbd_toolkit.core.writers import CsvWriter
-
-        writer = CsvWriter(str(out_path))
 
         context = ApplicationContext.from_cli_args(
             args=args,
@@ -98,7 +102,7 @@ class TestApplicationContext:
             logger=logger,
             statistics=statistics,
             match_container=match_container,
-            output_writer=writer,
+            output_writer=csv_writer,
         )
 
         assert context.output_format == "csv"
@@ -120,34 +124,20 @@ class TestApplicationContext:
         )
         assert context._("hello") == "hello"
 
-    def test_context_with_output_writer(self, mock_config):
+    def test_context_with_output_writer(self, mock_config, csv_writer):
         """Test context with output writer."""
-        import os
-        import tempfile
-
-        from pbd_toolkit.core.writers import CsvWriter
-
         logger = Mock()
         statistics = Statistics()
         match_container = PiiMatchContainer()
 
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".csv") as f:
-            temp_path = f.name
+        context = ApplicationContext(
+            config=mock_config,
+            logger=logger,
+            statistics=statistics,
+            match_container=match_container,
+            output_writer=csv_writer,
+        )
 
-        try:
-            writer = CsvWriter(temp_path, include_header=True)
-
-            context = ApplicationContext(
-                config=mock_config,
-                logger=logger,
-                statistics=statistics,
-                match_container=match_container,
-                output_writer=writer,
-            )
-
-            assert context.output_writer == writer
-            assert context.csv_writer is not None
-            assert context.csv_file_handle is not None
-        finally:
-            if os.path.exists(temp_path):
-                os.unlink(temp_path)
+        assert context.output_writer == csv_writer
+        assert context.csv_writer is not None
+        assert context.csv_file_handle is not None

@@ -4,6 +4,7 @@ import logging
 import os
 import sqlite3
 import stat
+from contextlib import closing
 
 import pytest
 
@@ -60,7 +61,7 @@ def test_cache_holds_no_findings_and_is_private(scan):
     (scan.data / "iban.txt").write_text(IBAN)
     (scan.data / "clean.txt").write_text("nothing here\n")
     scan()
-    with sqlite3.connect(scan.cache) as conn:
+    with closing(sqlite3.connect(scan.cache)) as conn:
         paths = [row[0] for row in conn.execute("SELECT path FROM file_cache")]
     assert paths == [str(scan.data / "clean.txt")]
     if os.name == "posix":
@@ -200,12 +201,13 @@ def test_fingerprint_depends_on_installed_packages(make_config, monkeypatch):
 def test_cache_of_an_older_version_is_discarded(tmp_path):
     db, file = tmp_path / "old.db", tmp_path / "a.txt"
     file.write_text("x")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn:
         conn.execute(
             "CREATE TABLE file_cache (path TEXT PRIMARY KEY, sha256 TEXT NOT NULL, "
             "mtime REAL NOT NULL, size INTEGER NOT NULL, last_scan TEXT NOT NULL)"
         )
         conn.execute("INSERT INTO file_cache VALUES (?, 'x', 0, 0, '')", (str(file),))
+        conn.commit()
     cache = ScanCache(cache_path=str(db))
     try:
         assert cache.stats() == {"total_entries": 0}

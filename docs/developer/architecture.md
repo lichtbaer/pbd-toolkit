@@ -269,7 +269,7 @@ start, the scan reports [incomplete coverage](../user-guide/cli.md#fail-on-incom
 
 **Platform coverage.** The lifecycle tests use pipes and `Popen.kill()` without
 requiring `fork` or Unix signals in application code. Linux CI covers CPython
-3.11 and 3.12. Windows and macOS remain unverified. Run
+3.11, 3.12 and 3.13. Windows and macOS remain unverified. Run
 `python -m pytest tests/test_regex_deadlines.py tests/test_regex_engine.py`
 on each platform to check cancellation, blocked writes, shutdown and reuse.
 

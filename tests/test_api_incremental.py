@@ -6,6 +6,7 @@ import stat
 import tempfile
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -121,7 +122,7 @@ def test_cache_effective_mode_and_rechecks(api, monkeypatch):
         result = _scan(api)
         assert result["total_matches"] == 1
         assert result["coverage"]["files"]["unchanged"] == 1
-    with sqlite3.connect(cache) as db:
+    with closing(sqlite3.connect(cache)) as db:
         assert db.execute("SELECT path FROM file_cache").fetchall() == [(str(clean),)]
 
     # A stricter rule filters the email, and then relaxing it must reveal it again.

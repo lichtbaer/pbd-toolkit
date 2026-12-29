@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from contextlib import closing
 
 import pytest
 
@@ -243,61 +244,50 @@ class TestScanRunnerRegistryInjection:
 class TestScannerServiceSnapshots:
     """``ScannerService`` pins one snapshot pair for its whole lifetime."""
 
-    def _service(self, tmp_path):
+    @pytest.fixture
+    def service(self, tmp_path):
         from pbd_toolkit.analytics.store import AnalyticsStore
         from pbd_toolkit.api.scanner_service import ScannerService
 
-        store = AnalyticsStore(db_path=str(tmp_path / "analytics.db"))
-        return ScannerService(store, allowed_scan_roots=[str(tmp_path)])
+        with closing(AnalyticsStore(db_path=str(tmp_path / "analytics.db"))) as store:
+            service = ScannerService(store, allowed_scan_roots=[str(tmp_path)])
+            try:
+                yield service
+            finally:
+                service.shutdown()
 
-    def test_snapshots_are_populated(self, tmp_path):
+    def test_snapshots_are_populated(self, service):
         """Regression: the snapshots must not be empty.
 
         ``pbd_toolkit/api/app.py`` imports neither ``pbd_toolkit.file_processors`` nor ``pbd_toolkit.core.engines``,
         so a snapshot taken without forcing those imports first would capture an
         empty registry and every API scan would silently process zero files.
         """
-        service = self._service(tmp_path)
-        try:
-            assert service._file_processor_registry.get_all_processors()
-            assert "regex" in service._engine_registry.list_engines()
-        finally:
-            service.shutdown()
+        assert service._file_processor_registry.get_all_processors()
+        assert "regex" in service._engine_registry.list_engines()
 
-    def test_snapshots_are_isolated_from_later_registration(self, tmp_path):
+    def test_snapshots_are_isolated_from_later_registration(self, service):
         """A processor registered after construction must not leak into the snapshot."""
-        service = self._service(tmp_path)
-        try:
-            before = len(service._file_processor_registry.get_all_processors())
+        before = len(service._file_processor_registry.get_all_processors())
 
-            class _FakeProcessor:
-                def can_process(self, extension, file_path="", mime_type=""):
-                    return extension == ".neverseen"
+        class _FakeProcessor:
+            def can_process(self, extension, file_path="", mime_type=""):
+                return extension == ".neverseen"
 
-                def extract_text(self, file_path):  # pragma: no cover - not called
-                    return ""
+            def extract_text(self, file_path):  # pragma: no cover - not called
+                return ""
 
-            with FileProcessorRegistry.isolated():
-                FileProcessorRegistry.register(_FakeProcessor())
-                assert (
-                    len(service._file_processor_registry.get_all_processors()) == before
-                )
-                assert (
-                    service._file_processor_registry.get_processor(".neverseen") is None
-                )
-        finally:
-            service.shutdown()
+        with FileProcessorRegistry.isolated():
+            FileProcessorRegistry.register(_FakeProcessor())
+            assert len(service._file_processor_registry.get_all_processors()) == before
+            assert service._file_processor_registry.get_processor(".neverseen") is None
 
-    def test_engine_snapshot_isolated_from_later_registration(self, tmp_path):
+    def test_engine_snapshot_isolated_from_later_registration(self, service):
         """An engine registered after construction must not leak into the snapshot."""
-        service = self._service(tmp_path)
-        try:
-            with EngineRegistry.isolated():
-                EngineRegistry.register("never-seen", _StubEngine)
-                assert "never-seen" not in service._engine_registry.list_engines()
-                assert EngineRegistry.is_registered("never-seen")
-        finally:
-            service.shutdown()
+        with EngineRegistry.isolated():
+            EngineRegistry.register("never-seen", _StubEngine)
+            assert "never-seen" not in service._engine_registry.list_engines()
+            assert EngineRegistry.is_registered("never-seen")
 
 
 class _StubEngine(DetectionEngine):

@@ -15,7 +15,7 @@ Thank you for your interest in contributing to this fork of the pbD Toolkit!
 
 ### Prerequisites
 
-- Python 3.11 or higher
+- CPython 3.11, 3.12 or 3.13
 - Git
 - (Optional) Virtual environment
 
@@ -30,12 +30,12 @@ cd pbd-toolkit
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Recommended: install dev + feature extras (same baseline as CI)
+# Install dev and feature extras. Use uv below to include the P4 test group.
 pip install -e ".[dev,office,images,magic,llm,api]"
 
 # Or reproduce CI exactly from the lockfile with uv (https://docs.astral.sh/uv/):
-#   uv sync --extra dev --extra office --extra images --extra magic --extra llm --extra api
-#   uv run python -m pytest -q
+#   uv sync --frozen --extra dev --extra office --extra images --extra magic --extra llm --extra api --group p4
+#   uv run --frozen python -m pytest -q
 # CI installs with `uv sync --frozen`, so a change to dependencies in
 # pyproject.toml must be accompanied by a regenerated lockfile: run `uv lock`
 # and commit uv.lock (the lint job fails with `uv lock --check` otherwise).
@@ -151,7 +151,11 @@ The version is defined only in `pyproject.toml`. Versions follow
    ```
 
 3. The `Release` workflow checks the tag, the changelog and all CI jobs. It then creates a
-   **draft** release with the tested wheel and source distribution.
+   **draft** release with the tested wheel and source distribution. CI builds
+   the wheel once from the source distribution. Before upload it tests that
+   wheel outside the checkout on 3.12 and 3.13, then exercises spaCy and the
+   authenticated API on 3.13. See the [profile checks](../getting-started/installation.md#python-313-compatibility)
+   for optional offline inference checks.
 4. Read the draft on GitHub and publish it. Nothing is uploaded to PyPI.
 
 If the workflow fails, nothing was released. Delete the tag, fix the problem and tag again.
