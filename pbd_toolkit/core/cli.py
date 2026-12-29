@@ -1221,6 +1221,7 @@ def evaluate(
 
     report = result.as_dict()
     micro_f1 = report["micro"]["f1"]
+    fp_per_100 = round(100 * result.micro.fp / len(documents), 4) if documents else None
 
     if output_format.lower() == "json":
         typer.echo(
@@ -1229,6 +1230,7 @@ def evaluate(
                     "dataset": dataset,
                     "engines": engine_list,
                     "documents": len(documents),
+                    "false_positives_per_100_documents": fp_per_100,
                     **report,
                 },
                 indent=2,
@@ -1257,7 +1259,9 @@ def evaluate(
             f"{'micro':<20}{micro['precision']:>8.3f}{micro['recall']:>8.3f}"
             f"{micro['f1']:>8.3f}{micro['tp']:>6}{micro['fp']:>6}{micro['fn']:>6}"
         )
-        typer.echo(f"{'macro F1':<20}{report['macro_f1']:>8.3f}\n")
+        typer.echo(f"{'macro F1':<20}{report['macro_f1']:>8.3f}")
+        if fp_per_100 is not None:
+            typer.echo(f"{'FP / 100 docs':<20}{fp_per_100:>8.3f}\n")
 
     if fail_under is not None and micro_f1 < fail_under:
         typer.echo(

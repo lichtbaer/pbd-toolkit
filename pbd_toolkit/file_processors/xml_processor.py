@@ -43,6 +43,13 @@ class XmlProcessor(BaseFileProcessor):
     Handles both small and large XML files.
     """
 
+    @staticmethod
+    def can_process(extension: str, file_path: str = "", mime_type: str = "") -> bool:
+        return extension.lower() == ".xml" or mime_type in {
+            "application/xml",
+            "text/xml",
+        }
+
     def extract_text(self, file_path: str) -> str:
         """Extract text from an XML file.
 

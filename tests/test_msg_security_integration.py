@@ -16,7 +16,7 @@ from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.file_processors import embedded
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
-from tests.test_file_processors_edge import _build_msg
+from scripts.msg_fixture import _build_msg
 from tests.test_mail_attachments import _msg_with_embedded_msg
 
 IBAN = "DE89370400440532013000"  # existing public checksum test vector

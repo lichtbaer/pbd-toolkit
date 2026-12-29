@@ -2,7 +2,7 @@
 
 Ziel ist ein Verzeichnis, das sich nach dem Auschecken direkt scannen lässt. Für jede Datei soll vorab feststehen, welche Inhalte lesbar sind, welche Funde ein bestimmtes Scanprofil liefern soll und ob der Scan vollständig war. So lässt sich bei einem fehlenden Treffer unterscheiden, ob die Dateiauswahl, die Textextraktion oder die Erkennung versagt hat.
 
-**P0 ist umgesetzt.** Die [Anleitung](p0.md) beschreibt den Offline-Scan, die Neuerzeugung und das ZIP-Paket. P1 und P2 sind geplant. Die Ziele für den Ausbau der Annotationen und den Performancevergleich stammen aus [Phase 5 des Qualitätsplans](../docs/about/quality-plan.md#phase-5-detection-quality-and-performance-l-ongoing).
+**P0 ist umgesetzt.** Die [Anleitung](p0.md) beschreibt den Offline-Scan, die Neuerzeugung und das ZIP-Paket. P1 verteilt sich auf die [zweisprachigen Fachtexte](https://github.com/lichtbaer/pbd-toolkit/pull/195) und die [Format- und Berichtsprüfungen](p1-coverage.md). P2 ist geplant. Die Ziele für den Ausbau der Annotationen und den Performancevergleich stammen aus [Phase 5 des Qualitätsplans](../docs/about/quality-plan.md#phase-5-detection-quality-and-performance-l-ongoing).
 
 ## Ausgangslage
 
@@ -68,7 +68,7 @@ P1 erweitert die alltäglichen Fachfälle und die Extraktionsprüfung. P2 brauch
 | P2 | JPG, JPEG, PNG, GIF, BMP, TIFF, WEBP | Gerenderte Testformulare und Screenshots mit Kontaktfeld, daneben ein leeres Formular. Bildverarbeitung mit kompatiblem multimodalem Modell getrennt von PDF-OCR messen |
 | P2 | DOC, 7Z, TAR.GZ, verschlüsselte oder beschädigte Dokumente | Kontrollfälle für fehlende Unterstützung bzw. Fehler. Status und Fortsetzung beim nächsten lesbaren Dokument prüfen |
 
-**Bekannte Abweichung.** Bei direkter Abfrage mit der Endung allein liefert `FileProcessorRegistry.get_processor` für `.xml`, `.tif` und `.log` keinen Prozessor. `XmlProcessor` erbt die Standardmethode `can_process` mit Ergebnis `False`. Für `.tiff` wird der Bildprozessor gewählt. Diese Fälle als offene Abweichungen mit gewünschtem und beobachtetem Verhalten führen. Erst nach erfolgreicher Auswahl als reguläre Positivfälle zählen.
+**Stand nach den P1-Formatprüfungen.** Die Registry erkennt `.xml` und `.tif` direkt. Die Bildanalyse bleibt modellabhängig. Logdateien ohne unterstützte Endung lassen sich über die optionale MIME-Erkennung als Klartext lesen. Das [P1-Paket](p1-coverage.md) prüft auch den Unterschied zwischen `app.env` und einer versteckten `.env`.
 
 ## Welche Daten soll der Scanner finden?
 

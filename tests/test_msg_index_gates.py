@@ -12,7 +12,7 @@ from extract_msg.exceptions import StandardViolationError
 
 from pbd_toolkit.core import skip_counters
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
-from tests.test_file_processors_edge import (
+from scripts.msg_fixture import (
     _msg_bin_prop,
     _msg_int_prop,
     _msg_str_prop,

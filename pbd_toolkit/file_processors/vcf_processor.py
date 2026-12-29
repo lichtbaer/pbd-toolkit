@@ -1,6 +1,7 @@
 """vCard (VCF) file processor for extracting contact information."""
 
 import logging
+import re
 
 from pbd_toolkit.file_processors.base_processor import BaseFileProcessor
 
@@ -29,7 +30,8 @@ class VcfProcessor(BaseFileProcessor):
             FileNotFoundError: If file does not exist
         """
         with open(file_path, encoding="utf-8", errors="replace") as f:
-            content = f.read()
+            # RFC 5545/6350 fold a line at a newline followed by one space or tab.
+            content = re.sub(r"\n[ \t]", "", f.read())
 
         # vCard format is text-based, but we can clean it up
         # Remove vCard formatting codes but keep the content

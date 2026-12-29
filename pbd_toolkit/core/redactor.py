@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pbd_toolkit.core.matches import PiiMatch
 from pbd_toolkit.core.private_files import open_private
+from pbd_toolkit.core.source_matches import source_matches
 
 
 def redact_text(text: str, matches: list[PiiMatch]) -> str:
@@ -125,7 +126,7 @@ def redact_files(
                 with open(file_path, encoding="utf-8", errors="replace") as f:
                     content = f.read()
 
-                redacted = redact_text(content, file_matches)
+                redacted = redact_text(content, source_matches(content, file_matches))
 
                 with open_private(out_path) as f:
                     f.write(redacted)

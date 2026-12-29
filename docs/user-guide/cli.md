@@ -416,7 +416,9 @@ verbose: false
 
 ### `--redact`, `--redact-dir`
 
-Write a redacted copy of every file that contains findings (PII replaced by `[REDACTED:TYPE]`). Text formats are rewritten; binary formats get a `.redacted.txt` companion. Output goes to `--redact-dir` (default: `<output-dir>/redacted/`).
+Write copies with findings replaced by `[REDACTED:TYPE]` in `--redact-dir` (default `<output-dir>/redacted/`). Binary formats get a `.redacted.txt` summary.
+
+For both redaction and pseudonymization, the tool locates all case-insensitive occurrences of each detected value in the source text, even when the report is deduplicated. If a value cannot be located literally, for example after decoding HTML entities, the tool logs a warning and skips that copy. Check the output file count and review the copies before sharing. The regular findings report still contains the original values. Whitelisted and undetected values can remain in the copies.
 
 ### `--pseudonymize`, `--pseudonymize-dir`, `--pseudonymize-key-file`
 
