@@ -46,12 +46,12 @@ The [Docker images](docker.md#build-variants) still use Python 3.12.
 | Profile | Verification on 3.13 |
 |---|---|
 | Base wheel | German and English CLI scans with an IBAN and a synthetic MSG with attachments |
-| CI extras (`dev,office,images,magic,llm,api`) | Frozen install, unit and integration tests, typing, lint, regex quality and extraction checks including DOCX, PDF and MSG. LLM tests use doubles. |
+| CI extras (`dev,office,images,magic,llm,api`) and test group `p4` | Frozen install, unit and integration tests, typing, lint, regex quality and extraction checks including DOCX, PDF and MSG. LLM tests use doubles. |
 | Installed `api,spacy` wheel | Authenticated API scan with a temporary SQLite database and a small German spaCy NER pipeline trained and reloaded locally |
 | `ocr` | Local image-only PDF with English Tesseract and Poppler. Install the [native tools and language packs](#ocr-for-scanned-pdfs) separately. |
 | `gliner,vector` | Local CPU inference with a synthetic BERT backbone, GLiNER, SentenceTransformers and separate FAISS index tests |
 
-The local `--all-extras` install passed `uv pip check`. Of 217 external
+The local `--all-extras` install (without test group `p4`) passed `uv pip check`. Of 217 external
 packages selected by the lock on this platform, 215 have compatible wheels.
 `odfpy==1.4.1` and `red-black-tree-mod==1.22` require builds from source,
 even for the base install. Prepare those wheels before an offline deployment.
