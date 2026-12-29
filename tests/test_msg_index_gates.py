@@ -22,7 +22,7 @@ from tests.test_file_processors_edge import (
 CANARY = "gap@example.invalid"
 
 
-def build_index_fixture(path, kind, index, *, broken_first=False):
+def build_index_fixture(path, kind, index, *, broken_first=False, storage_name=None):
     writer = OleWriter()
     indices = (0, index)
     recips = len(indices) if kind == "recip" else 0
@@ -43,6 +43,8 @@ def build_index_fixture(path, kind, index, *, broken_first=False):
         writer.addEntry(f"__nameid_version1.0/__substg1.0_{stream}", b"")
     for idx in indices:
         base = f"__{kind}_version1.0_#{idx:08X}"
+        if idx == index and storage_name is not None:
+            base = storage_name
         writer.addEntry(base, storage=True)
         address = "first@example.invalid" if idx == 0 else CANARY
         if broken_first and idx == 0:

@@ -4,6 +4,14 @@ Changes that users notice. The format follows [Keep a Changelog](https://keepach
 the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version
 (0.9 to 0.10) may contain changes that need action.
 
+## [Unreleased]
+
+### Fixed
+
+- MSG scans no longer copy extracted text, source filenames or engine exception
+  details into verbose processing logs or diagnostic error summaries. Findings
+  and structured coverage reports still retain the original evidence.
+
 ## [0.9.0] - 2026-12-22
 
 The first release. The lists below are for users who ran an earlier state from source.
