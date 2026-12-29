@@ -127,6 +127,13 @@ class TestRunDoctorConfigValidation:
         # Nothing else was probed.
         assert report.details == {}
 
+    @pytest.mark.parametrize("data", [[], None, "regex"])
+    def test_invalid_root_object(self, data, monkeypatch):
+        monkeypatch.setattr(doctor_mod, "load_config_types", lambda: data)
+        report = run_doctor()
+        assert report.ok is False
+        assert _has(report, "Expected a configuration object", "error")
+
     def test_missing_top_level_keys(self, monkeypatch, no_optional_deps, no_network):
         monkeypatch.setattr(doctor_mod, "load_config_types", lambda: {})
 
@@ -169,10 +176,7 @@ class TestRunDoctorConfigValidation:
         errors = _msgs(report, "error")
         assert "regex[0] missing/invalid 'label'" in errors
         assert "regex[0] missing/invalid 'expression'" in errors
-        assert any(
-            "regex[0] 'None': missing/invalid regex_compiled_pos" in w
-            for w in _msgs(report, "warning")
-        )
+        assert not _has(report, "regex_compiled_pos")
         assert report.ok is False
 
     def test_regex_empty_strings_are_invalid(self, cfg, no_optional_deps, no_network):
@@ -183,6 +187,28 @@ class TestRunDoctorConfigValidation:
         errors = _msgs(report, "error")
         assert "regex[0] missing/invalid 'label'" in errors
         assert "regex[0] missing/invalid 'expression'" in errors
+
+    def test_named_captures_without_legacy_positions(
+        self, cfg, no_optional_deps, no_network
+    ):
+        cfg["regex"] = [
+            {"label": "word", "expression": "(?i)(?P<tag>xy)"},
+            {"label": "word", "expression": "(?:a)(b)"},
+        ]
+        report = run_doctor()
+        assert report.ok and not _has(report, "regex_compiled_pos")
+        assert _has(report, "All 2 regex pattern(s) compile successfully")
+
+    @pytest.mark.parametrize(
+        "expression", ["z{4294967296}", r"(x)\1", "(?P<_pbd_bad>x)"]
+    )
+    def test_compiler_rejections_are_reported(
+        self, cfg, no_optional_deps, no_network, expression
+    ):
+        cfg["regex"][1]["expression"] = expression
+        report = run_doctor()
+        assert not report.ok and _has(report, "regex[1] 'REGEX_DIGITS'", "error")
+        assert not _has(report, "compile successfully")
 
     def test_invalid_regex_expression(self, cfg, no_optional_deps, no_network):
         cfg["regex"][1]["expression"] = "("
@@ -219,7 +245,7 @@ class TestRunDoctorConfigValidation:
         report = run_doctor()
 
         assert any(
-            "regex[0] 'REGEX_EMAIL': missing/invalid regex_compiled_pos" in w
+            "regex[0] 'REGEX_EMAIL': invalid legacy regex_compiled_pos (ignored)" in w
             for w in _msgs(report, "warning")
         )
         assert report.ok is True
@@ -238,8 +264,7 @@ class TestRunDoctorConfigValidation:
             for e in _msgs(report, "error")
         )
         assert report.ok is False
-        # Individual compile check still passed, so the per-pattern summary is present.
-        assert _has(report, "All 2 regex pattern(s) compile successfully")
+        assert not _has(report, "compile successfully")
 
     def test_python_too_old_is_error(
         self, cfg, monkeypatch, no_optional_deps, no_network

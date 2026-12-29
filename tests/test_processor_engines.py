@@ -1,11 +1,11 @@
 """Tests for TextProcessor with engine registry."""
 
-import re
 from unittest.mock import Mock, patch
 
 from pbd_toolkit.core.config import Config, NerStats
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.processor import TextProcessor
+from pbd_toolkit.core.regex_rules import compile_regex_rules
 
 
 class TestTextProcessorWithEngines:
@@ -16,7 +16,9 @@ class TestTextProcessorWithEngines:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = False
-        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
+        mock_config.regex_pattern = compile_regex_rules(
+            [{"label": "REGEX_EMAIL", "expression": r"test@example\.com"}]
+        )
         mock_config.ner_labels = []
         mock_config.verbose = False
         mock_config.logger = Mock()
@@ -36,7 +38,9 @@ class TestTextProcessorWithEngines:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
+        mock_config.regex_pattern = compile_regex_rules(
+            [{"label": "REGEX_EMAIL", "expression": r"test@example\.com"}]
+        )
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -54,14 +58,8 @@ class TestTextProcessorWithEngines:
         processor = TextProcessor(mock_config, pmc)
 
         # Process text
-        with patch(
-            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {1: {"label": "REGEX_EMAIL"}},
-        ):
-            with patch(
-                "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted", {}
-            ):
-                processor.process_text("test@example.com", "/test/file.txt")
+        with patch("pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted", {}):
+            processor.process_text("test@example.com", "/test/file.txt")
 
         assert [m.text for m in pmc.pii_matches] == ["test@example.com"]
 

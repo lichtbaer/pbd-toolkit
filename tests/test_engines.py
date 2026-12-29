@@ -1,6 +1,5 @@
 """Tests for detection engines."""
 
-import re
 from unittest.mock import Mock, patch
 
 import pytest
@@ -10,6 +9,7 @@ from pbd_toolkit.core.engines import EngineRegistry
 from pbd_toolkit.core.engines.gliner_engine import GLiNEREngine
 from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.exceptions import EngineError
+from pbd_toolkit.core.regex_rules import compile_regex_rules
 
 
 class TestEngineRegistry:
@@ -187,44 +187,42 @@ class TestRegexEngine:
         """Test regex engine detection."""
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
-        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
+        mock_config.regex_pattern = compile_regex_rules(
+            [{"label": "REGEX_EMAIL", "expression": r"test@example\.com"}]
+        )
 
-        # Mock config_regex_sorted
-        with patch(
-            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {1: {"label": "REGEX_EMAIL"}},
-        ):
-            engine = RegexEngine(mock_config)
-            results = engine.detect("test@example.com")
+        engine = RegexEngine(mock_config)
+        results = engine.detect("test@example.com")
 
-            assert len(results) == 1
-            assert results[0].text == "test@example.com"
-            assert results[0].engine_name == "regex"
-            assert results[0].entity_type == "REGEX_EMAIL"
+        assert len(results) == 1
+        assert results[0].text == "test@example.com"
+        assert results[0].engine_name == "regex"
+        assert results[0].entity_type == "REGEX_EMAIL"
 
     def test_regex_engine_validation(self):
         """Test regex engine with validation."""
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
-        mock_config.regex_pattern = re.compile(r"(\d{16})")
-
-        # Mock config with validation
-        config_entry = {"label": "REGEX_CREDIT_CARD", "validation": "luhn"}
+        mock_config.regex_pattern = compile_regex_rules(
+            [
+                {
+                    "label": "REGEX_CREDIT_CARD",
+                    "validation": "luhn",
+                    "expression": r"\d{16}",
+                }
+            ]
+        )
 
         with patch(
-            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {0: config_entry},
-        ):
-            with patch(
-                "pbd_toolkit.core.engines.regex_engine.CreditCardValidator"
-            ) as mock_validator:
-                mock_validator.validate.return_value = (True, "visa")
+            "pbd_toolkit.core.engines.regex_engine.CreditCardValidator"
+        ) as mock_validator:
+            mock_validator.validate.return_value = (True, "visa")
 
-                engine = RegexEngine(mock_config)
-                engine.detect("4111111111111111")
+            engine = RegexEngine(mock_config)
+            engine.detect("4111111111111111")
 
-                # Should validate and include if valid
-                mock_validator.validate.assert_called()
+            # Should validate and include if valid
+            mock_validator.validate.assert_called()
 
 
 class TestGLiNEREngine:

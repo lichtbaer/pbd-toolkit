@@ -22,6 +22,10 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Fixed
 
+- Captures inside a regex rule no longer shift the labels or validators of later
+  rules. Existing JSON and YAML entries may keep `regex_compiled_pos`. Replace
+  numeric backreferences and conditions with [named references](docs/developer/config-reference.md#matching-and-migration).
+  Invalid regex rules now stop regex scans and `test-pattern` with a configuration error.
 - REST scans honor `incremental: true`. The service reuses a private cache
   until shutdown and reports skipped files in `coverage.files.unchanged`.
   See [API cache requirements](docs/user-guide/api-server.md#incremental-scans).
