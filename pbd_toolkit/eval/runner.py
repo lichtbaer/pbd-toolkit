@@ -16,6 +16,7 @@ import logging
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.entity_types import canonical_for
 from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.regex_runtime import regex_session
 from pbd_toolkit.eval.dataset import Document
 from pbd_toolkit.eval.metrics import Annotation, EvaluationResult, evaluate
 
@@ -79,6 +80,7 @@ def _predictions_for_text(
     return predictions
 
 
+@regex_session()
 def run_evaluation(
     documents: list[Document], engines: list[str] | None = None
 ) -> EvaluationResult:

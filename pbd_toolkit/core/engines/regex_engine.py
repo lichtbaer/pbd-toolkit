@@ -21,9 +21,7 @@ loaded at runtime from an external YAML or JSON file via
 ``RegexEngine.load_custom_patterns(path)``.
 """
 
-import concurrent.futures
 import logging
-import re
 
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.engines.base import DetectionResult
@@ -31,11 +29,16 @@ from pbd_toolkit.core.exceptions import EngineError
 
 # Exposed for test patching and runtime type mapping
 from pbd_toolkit.core.matches import config_regex_sorted
+from pbd_toolkit.core.regex_runtime import (
+    RegexWorkerError,
+    evaluate_regex,
+    regex_session,
+)
 
 _logger = logging.getLogger(__name__)
 
 # ReDoS protection constants
-_REGEX_CHUNK_SIZE = 1_048_576  # 1 MB per chunk
+_REGEX_CHUNK_SIZE = 1_048_576  # characters per chunk
 _REGEX_TIMEOUT_SECONDS = 10  # seconds per chunk
 
 try:
@@ -94,14 +97,20 @@ class RegexEngine:
         self.enabled = config.use_regex
         self.pattern = config.regex_pattern
 
+    @regex_session()
     def detect(
-        self, text: str, labels: list[str] | None = None
+        self,
+        text: str,
+        labels: list[str] | None = None,
+        *,
+        deadline: float | None = None,
     ) -> list[DetectionResult]:
         """Detect PII using regex patterns.
 
         Args:
             text: Text content to analyze
             labels: Ignored for regex (uses all configured patterns)
+            deadline: Optional absolute monotonic file deadline.
 
         Returns:
             List of detection results
@@ -118,12 +127,17 @@ class RegexEngine:
 
         for chunk, base_offset in chunks:
             try:
-                results.extend(self._detect_chunk(chunk, base_offset))
+                results.extend(self._run_finditer(chunk, base_offset, deadline))
             except EngineError as exc:
+                results.extend(exc.partial_results)
                 failure = exc
+                if isinstance(exc.__cause__, TimeoutError):
+                    break
 
         if failure is not None:
-            raise EngineError(str(failure), partial_results=results) from failure
+            raise EngineError(
+                str(failure), partial_results=results
+            ) from failure.__cause__
         return results
 
     def _split_text(self, text: str) -> list[tuple[str, int]]:
@@ -137,33 +151,40 @@ class RegexEngine:
             start = end - overlap if end < len(text) else end
         return chunks
 
-    def _detect_chunk(self, text: str, base_offset: int) -> list[DetectionResult]:
-        """Detect PII in a single chunk with timeout protection."""
-        try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(self._run_finditer, text, base_offset)
-                return future.result(timeout=_REGEX_TIMEOUT_SECONDS)
-        except concurrent.futures.TimeoutError as exc:
-            raise EngineError(
-                f"Regex detection timed out after {_REGEX_TIMEOUT_SECONDS}s "
-                f"on a chunk of {len(text)} characters"
-            ) from exc
-        except re.error as exc:
-            raise EngineError(f"Regex detection failed: {exc}") from exc
-
-    def _run_finditer(self, text: str, base_offset: int) -> list[DetectionResult]:
-        """Run finditer and collect results (executed in worker thread)."""
+    def _run_finditer(
+        self, text: str, base_offset: int, deadline: float | None = None
+    ) -> list[DetectionResult]:
+        """Validate completed spans even if the worker failed later in the chunk."""
         if self.pattern is None:
             return []
+        hits: list[tuple[int, ...]] = []
+        failure: TimeoutError | RegexWorkerError | None = None
+        try:
+            evaluate_regex(
+                self.pattern,
+                text,
+                hits,
+                search=False,
+                timeout=_REGEX_TIMEOUT_SECONDS,
+                deadline=deadline,
+            )
+        except (TimeoutError, RegexWorkerError) as exc:
+            failure = exc
+
         results = []
-        for match in self.pattern.finditer(text):
-            entity_type, config_entry = self._get_entity_type(match)
+        for start, end, *groups in hits:
+            value = text[start:end]
+            config_entry = next(
+                (config_regex_sorted[i] for i in groups if i in config_regex_sorted),
+                None,
+            )
+            entity_type = config_entry["label"] if config_entry else None
             # If this isn't the "combined" pattern with groups, fall back to a generic label
             if not entity_type:
                 entity_type = "REGEX_MATCH"
 
             # Validate if required
-            if config_entry and not self._validate_match(match, config_entry):
+            if config_entry and not self._validate_match(value, config_entry):
                 continue
 
             # Validated patterns (Luhn, IBAN checksum, …) get confidence 1.0 because
@@ -175,41 +196,24 @@ class RegexEngine:
             )
             results.append(
                 DetectionResult(
-                    text=match.group(),
+                    text=value,
                     entity_type=entity_type,
                     confidence=_confidence,
                     engine_name="regex",
-                    offset=match.start() + base_offset,
+                    offset=start + base_offset,
                 )
             )
+        if failure is not None:
+            message = (
+                "Regex detection timed out"
+                if isinstance(failure, TimeoutError)
+                else "Regex detection failed"
+            )
+            raise EngineError(message, partial_results=results) from failure
         return results
 
-    def _get_entity_type(self, match) -> tuple[str | None, dict | None]:
-        """Determine entity type from regex match position.
-
-        Args:
-            match: Regex match object
-
-        Returns:
-            Tuple of (entity_type, config_entry) or (None, None)
-        """
-        for idx, item in enumerate(match.groups()):
-            if item is not None:
-                if idx in config_regex_sorted:
-                    config_entry = config_regex_sorted[idx]
-                    return config_entry["label"], config_entry
-        return None, None
-
-    def _validate_match(self, match, config_entry: dict) -> bool:
-        """Validate a regex match if validation is required.
-
-        Args:
-            match: Regex match object
-            config_entry: Configuration entry for this match type
-
-        Returns:
-            True if match is valid, False otherwise
-        """
+    def _validate_match(self, value: str, config_entry: dict) -> bool:
+        """Check the matched text against the configured validator."""
         if "validation" not in config_entry:
             return True
 
@@ -218,23 +222,23 @@ class RegexEngine:
         if validation_type == "luhn":
             if CreditCardValidator is None:
                 return True
-            is_valid, _card_type = CreditCardValidator.validate(match.group())
+            is_valid, _card_type = CreditCardValidator.validate(value)
             return is_valid
 
         if validation_type == "iban":
             if IbanValidator is None:
                 return True
-            return IbanValidator.validate(match.group())
+            return IbanValidator.validate(value)
 
         if validation_type == "tax_id":
             if TaxIdValidator is None:
                 return True
-            return TaxIdValidator.validate(match.group())
+            return TaxIdValidator.validate(value)
 
         if validation_type == "bic":
             if BicValidator is None:
                 return True
-            return BicValidator.validate(match.group())
+            return BicValidator.validate(value)
 
         return True
 

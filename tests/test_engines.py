@@ -1,5 +1,6 @@
 """Tests for detection engines."""
 
+import re
 from unittest.mock import Mock, patch
 
 import pytest
@@ -186,15 +187,7 @@ class TestRegexEngine:
         """Test regex engine detection."""
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
-        mock_config.regex_pattern = Mock()
-
-        # Mock regex match
-        mock_match = Mock()
-        mock_match.group.return_value = "test@example.com"
-        mock_match.groups.return_value = (None, "test@example.com", None)
-        mock_match.start.return_value = 0
-
-        mock_config.regex_pattern.finditer = Mock(return_value=[mock_match])
+        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
 
         # Mock config_regex_sorted
         with patch(
@@ -213,35 +206,14 @@ class TestRegexEngine:
         """Test regex engine with validation."""
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
-        mock_config.regex_pattern = Mock()
-
-        # Mock credit card match
-        mock_match = Mock()
-        mock_match.group.return_value = "4111111111111111"
-        mock_match.start.return_value = 0
-        mock_match.groups.return_value = (
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            "4111111111111111",
-        )
-
-        mock_config.regex_pattern.finditer = Mock(return_value=[mock_match])
+        mock_config.regex_pattern = re.compile(r"(\d{16})")
 
         # Mock config with validation
         config_entry = {"label": "REGEX_CREDIT_CARD", "validation": "luhn"}
 
         with patch(
             "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {11: config_entry},
+            {0: config_entry},
         ):
             with patch(
                 "pbd_toolkit.core.engines.regex_engine.CreditCardValidator"

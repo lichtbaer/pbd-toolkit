@@ -27,6 +27,11 @@ At least one of these must be specified:
 
 Enable regular expression-based pattern matching.
 
+The scanner runs each search in a local Python process. Each chunk of up to
+1,048,576 characters has a 10-second budget, including time waiting for a worker.
+The remaining per-file time limit can shorten this budget. When a search times
+out, the scanner stops it and keeps matches already received for validation.
+
 ```bash
 pbd-toolkit scan /data --regex
 ```
@@ -267,6 +272,11 @@ example.com
 
 Any finding containing these strings will be excluded from output.
 
+Each whitelist check has up to two seconds, subject to the same worker queue
+and file deadline as regex detection. If the check times out or fails, the
+finding and the unchecked remainder of that batch pass through the other
+filters. Only a completed whitelist match can exclude a finding.
+
 ### `--stop-count`
 
 Stop analysis after processing N files (useful for testing).
@@ -454,6 +464,12 @@ The `ci` and `credentials` profiles set `fail_on_severity: HIGH`.
 Exit with code `6` (`EXIT_SCAN_INCOMPLETE`) if any content was not read. This covers files
 of an unsupported type, files that failed or were only partly read, files without text (such
 as scanned PDFs without OCR), unreadable directories, and a scan that ended at `--stop-count`.
+
+Regex and whitelist timeouts and worker failures count as incomplete even if
+the file produced zero findings. The JSON report and API session coverage show
+`complete: false` and count the file under `files.partly_scanned`. Incremental
+scans retry the file. An API session can have status `completed` and still
+have incomplete coverage.
 
 Use `--exclude` for files that do not matter, so that every file is either read or left out
 on purpose:

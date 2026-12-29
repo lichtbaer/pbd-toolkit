@@ -221,7 +221,7 @@ ownership centralized in one place (issue #79):
 
 - `ScanRunner` (`pbd_toolkit/core/scan_runner.py`) is the **sole owner** of the file-worker
   thread pool: it decides whether to create a `ThreadPoolExecutor` from the
-  resolved `worker_count` (`--mode safe` → 1, i.e. no executor at all; `--jobs`
+  resolved `worker_count` (`--mode safe` → 1, i.e. no file executor; `--jobs`
   or `--mode fast`/`balanced` → a real pool), submits work to it via the
   `file_callback` it hands to `FileScanner.scan`, and shuts it down in a
   `finally` block so cleanup happens even if scanning raises.
@@ -235,6 +235,49 @@ ownership centralized in one place (issue #79):
   always take the sequential path through the same `ScanRunner`.
 - Each detection engine handles thread safety internally (locks for model calls)
 - Match storage uses locks for thread safety
+
+### Regex workers
+
+Python's `re` can hold the GIL throughout a search. A thread waiting on the
+result cannot reliably interrupt it. `core/regex_runtime.py` shares up to four
+local Python interpreters per application process across detection and
+whitelist checks, including overlapping API scans. Each interpreter has one
+thread for pipe I/O. Sequential scans reuse one worker. The last scan or
+standalone operation closes the remaining workers.
+
+The fixed command runs `core/_regex_worker.py` with `sys.executable -I -S`.
+The helper uses only the standard library. The pattern, flags and input travel
+over stdin. The helper sends back only positions and participating group
+indices, or a whitelist hit, followed by a completion marker. Child stderr is
+discarded. The parent assigns labels, validates checksums and applies filters.
+Whitelist checks run outside the match storage lock.
+
+Each operation takes the earlier of the monotonic file deadline and its own
+deadline. Queueing and pipe I/O consume this budget. On cancellation the
+parent kills and reaps the child before joining the I/O thread and returning
+the slot. The next request can start a replacement. OS scheduling, request
+encoding, process creation and cleanup can add latency. This bounds searches,
+with no hard real-time guarantee for the entire scan. If the interpreter cannot
+start, the scan reports [incomplete coverage](../user-guide/cli.md#fail-on-incomplete).
+
+**Platform coverage.** The lifecycle tests use pipes and `Popen.kill()` without
+requiring `fork` or Unix signals in application code. Linux CI covers CPython
+3.11 and 3.12. Windows and macOS remain unverified. Run
+`python -m pytest tests/test_regex_deadlines.py tests/test_regex_engine.py`
+on each platform to check cancellation, blocked writes, shutdown and reuse.
+
+**Local timings.** Median milliseconds across five scans after one warm-up
+on Linux x86-64, CPython 3.12.14. Each run called `ScanRunner.run` with the
+regex engine and one file worker, including worker startup and cleanup.
+All runs checked coverage and match counts. These synthetic measurements show
+the startup cost and vary with host load.
+
+| Input | Before (`ff90e9d`) | Isolated workers |
+|---|---:|---:|
+| One short text with two emails | 0.9 | 27.0 |
+| 250 such files | 135.4 | 154.5 |
+| 250 files with six emails each, half whitelisted | 520.0 | 430.4 |
+| Five 84 kB ASCII files with two emails each | 296.0 | 341.1 |
 
 ## Error Handling
 

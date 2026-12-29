@@ -48,6 +48,10 @@ adds further filtering of embedded HTML/CSS data. The scan does not call
 the upstream PDF conversion API; its filtering is separately checked at
 the intercepted subprocess boundary with synthetic, non-resolving URLs.
 
+MSG extraction itself starts no subprocesses. For detection on extracted text,
+the integration test allows only the toolkit's local [regex worker](architecture.md#regex-workers)
+with its fixed interpreter arguments and private pipes.
+
 The exact extract-msg pin in pyproject.toml and requirements-dev.txt
 prevents an untested parser version from entering a fresh installation.
 The lock update is limited to extract-msg and its new CSS dependencies

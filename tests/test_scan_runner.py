@@ -164,14 +164,8 @@ def test_runner_does_not_raise_typer_exit(tmp_path):
 # subclass so the pool is still real (no behavior faked) but instantiation and
 # shutdown are observable.
 #
-# ``concurrent.futures.ThreadPoolExecutor`` is also used, unrelated to file-
-# level concurrency, for per-chunk regex timeout protection (see
-# ``pbd_toolkit/core/engines/regex_engine.py`` and ``pbd_toolkit/core/matches.py``) — every regex scan
-# creates one of *those* per text chunk. The spy below must stay a fully
-# functional drop-in replacement (including the context-manager protocol) so
-# it doesn't break that unrelated usage, and it only records instances
-# constructed from ``pbd_toolkit/core/scan_runner.py`` itself so the two concerns aren't
-# conflated.
+# The isolated regex runtime also uses an executor for pipe I/O. Only
+# instances constructed in scan_runner.py count as file-worker pools.
 
 _RealThreadPoolExecutor = _real_concurrent_futures.ThreadPoolExecutor
 
