@@ -218,7 +218,9 @@ class MsgProcessor(ContainerProcessor):
                             layout.child_prefix(prefix, entry) if layout else ()
                         )
                         texts.append(
-                            self._message_text(data, nesting.inner(), layout, child_prefix)
+                            self._message_text(
+                                data, nesting.inner(), layout, child_prefix
+                            )
                         )
                     finally:
                         close = getattr(data, "close", None)

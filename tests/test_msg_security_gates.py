@@ -17,7 +17,9 @@ class TestMsgSecurityGates(unittest.TestCase):
 
     def extract(self, msg):
         with patch.object(
-            msg_processor, "extract_msg", SimpleNamespace(Message=lambda _, **kwargs: msg)
+            msg_processor,
+            "extract_msg",
+            SimpleNamespace(Message=lambda _, **kwargs: msg),
         ):
             return MsgProcessor().extract_text("fixture.msg")
 
@@ -26,9 +28,12 @@ class TestMsgSecurityGates(unittest.TestCase):
         self.assertIn("email@example.invalid", result)
 
     def test_native_embedded_objects_share_attachment_limit(self):
-        children = tuple(attachment(Message(
-            body=f"child-{i}@example.invalid", attachments=()
-        ), f"{i}.msg") for i in range(3))
+        children = tuple(
+            attachment(
+                Message(body=f"child-{i}@example.invalid", attachments=()), f"{i}.msg"
+            )
+            for i in range(3)
+        )
         with patch.object(embedded, "_MAX_ATTACHMENTS", 2):
             text = self.extract(Message(attachments=children))
         self.assertIn("child-0@example.invalid", text)
@@ -44,10 +49,12 @@ class TestMsgSecurityGates(unittest.TestCase):
             def data(self):
                 raise ValueError("synthetic decoder error")
 
-        msg = Message(attachments=(
-            BrokenAttachment(),
-            attachment(Message(body="sibling@example.invalid", attachments=())),
-        ))
+        msg = Message(
+            attachments=(
+                BrokenAttachment(),
+                attachment(Message(body="sibling@example.invalid", attachments=())),
+            )
+        )
         self.assertIn("sibling@example.invalid", self.extract(msg))
         self.assertEqual(skip_counters.drain(), {"msg_attachment_unreadable": 1})
         self.assertTrue(msg.closed)

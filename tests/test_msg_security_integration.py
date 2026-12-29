@@ -43,7 +43,7 @@ def findings(text):
     cfg._load_regex_pattern()
     cfg.use_regex = True
     results = RegexEngine(cfg).detect(text)
-    assert all(text[r.offset:r.offset + len(r.text)] == r.text for r in results)
+    assert all(text[r.offset : r.offset + len(r.text)] == r.text for r in results)
     return {(r.entity_type, r.text) for r in results}
 
 
@@ -60,7 +60,9 @@ def test_real_headers_html_and_file_attachment_pii(tmp_path, no_external_io):
             ("Person C", "bcc@example.invalid", 3),
         ],
         html=b'<html><body>html@example.invalid<img src="https://tracking.invalid/pixel"></body></html>',
-        attachments=[("name@example.invalid.csv", "test.csv", "Test", f"IBAN\n{IBAN}\n".encode())],
+        attachments=[
+            ("name@example.invalid.csv", "test.csv", "Test", f"IBAN\n{IBAN}\n".encode())
+        ],
     )
     text = MsgProcessor().extract_text(path)
     hits = findings(text)
@@ -74,11 +76,17 @@ def test_real_headers_html_and_file_attachment_pii(tmp_path, no_external_io):
 def test_native_and_serialized_msg_pii(tmp_path):
     child = tmp_path / "native.msg"
     _msg_with_embedded_msg(child, "child@example.invalid")
-    outer = _build_msg(tmp_path / "by-value.msg", subject="Outer", body="outer@example.invalid",
-                       attachments=[("nested.msg", "nested.msg", "Nested", child.read_bytes())])
+    outer = _build_msg(
+        tmp_path / "by-value.msg",
+        subject="Outer",
+        body="outer@example.invalid",
+        attachments=[("nested.msg", "nested.msg", "Nested", child.read_bytes())],
+    )
     text = MsgProcessor().extract_text(outer)
-    assert {("REGEX_EMAIL", "child@example.invalid"),
-            ("REGEX_EMAIL", "outer@example.invalid")} <= findings(text)
+    assert {
+        ("REGEX_EMAIL", "child@example.invalid"),
+        ("REGEX_EMAIL", "outer@example.invalid"),
+    } <= findings(text)
     assert skip_counters.drain() == {}
 
 
@@ -93,10 +101,23 @@ def test_nested_skip_becomes_incomplete_scan(tmp_path, monkeypatch):
     _msg_with_embedded_msg(data / "native.msg", "child@example.invalid")
     monkeypatch.setattr(embedded, "_MAX_DEPTH", 0)
     out = tmp_path / "report"
-    result = CliRunner().invoke(app, ["scan", str(data), "--regex", "--format", "json",
-        "--output-dir", str(out), "--fail-on-incomplete", "--quiet"])
+    result = CliRunner().invoke(
+        app,
+        [
+            "scan",
+            str(data),
+            "--regex",
+            "--format",
+            "json",
+            "--output-dir",
+            str(out),
+            "--fail-on-incomplete",
+            "--quiet",
+        ],
+    )
     assert result.exit_code == constants.EXIT_SCAN_INCOMPLETE, result.output
     import json
+
     (report,) = out.rglob("*_findings.json")
     coverage = json.loads(report.read_text())["metadata"]["coverage"]
     assert coverage["complete"] is False
@@ -104,22 +125,29 @@ def test_nested_skip_becomes_incomplete_scan(tmp_path, monkeypatch):
     assert "msg_attachment_too_deep" in coverage["partly_scanned_files"][0]["reasons"]
 
 
-@pytest.mark.parametrize("markup", [
-    '<img src="https://tracking.invalid/pixel" srcset="https://tracking.invalid/2 2x">',
-    '<svg><image xlink:href="https://tracking.invalid/svg" /></svg>',
-    '<style>p {background-image:url("https://tracking.invalid/css")}</style>',
-    '<p style="background-image:url(https://tracking.invalid/inline)">inline</p>',
-    '<img src="http:tracking.invalid/pixel">',
-    '<meta http-equiv="refresh" content="0;url=https://tracking.invalid/redirect">',
-    '<iframe src="https://tracking.invalid/1"></iframe><iframe src="https://tracking.invalid/2"></iframe>',
-])
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<img src="https://tracking.invalid/pixel" srcset="https://tracking.invalid/2 2x">',
+        '<svg><image xlink:href="https://tracking.invalid/svg" /></svg>',
+        '<style>p {background-image:url("https://tracking.invalid/css")}</style>',
+        '<p style="background-image:url(https://tracking.invalid/inline)">inline</p>',
+        '<img src="http:tracking.invalid/pixel">',
+        '<meta http-equiv="refresh" content="0;url=https://tracking.invalid/redirect">',
+        '<iframe src="https://tracking.invalid/1"></iframe><iframe src="https://tracking.invalid/2"></iframe>',
+    ],
+)
 def test_upstream_pdf_filter_at_subprocess_boundary(tmp_path, monkeypatch, markup):
     # This API is intentionally NOT used by MsgProcessor. Probe separately.
     # Return bytes as a fake PDF; never run an executable.
     from extract_msg.msg_classes import message_base
 
-    path = _build_msg(tmp_path / "safe-probe.msg", subject="Probe", body="",
-                      html=f"<html><body><p>visible</p>{markup}</body></html>".encode())
+    path = _build_msg(
+        tmp_path / "safe-probe.msg",
+        subject="Probe",
+        body="",
+        html=f"<html><body><p>visible</p>{markup}</body></html>".encode(),
+    )
     observed = []
 
     def capture(args, *, input, **kwargs):
@@ -150,8 +178,12 @@ def test_html_report_treats_extracted_text_as_data(tmp_path):
 
     # Encoded literal markup can validly survive text extraction. The HTML
     # writer, not the extractor, is the rendering security boundary.
-    path = _build_msg(tmp_path / "literal.msg", subject="Literal", body="",
-                      html=b"<p>&lt;img src='https://tracking.invalid/pixel'&gt;</p>")
+    path = _build_msg(
+        tmp_path / "literal.msg",
+        subject="Literal",
+        body="",
+        html=b"<p>&lt;img src='https://tracking.invalid/pixel'&gt;</p>",
+    )
     text = MsgProcessor().extract_text(path)
     literal = "<img src='https://tracking.invalid/pixel'>"
     assert literal in text

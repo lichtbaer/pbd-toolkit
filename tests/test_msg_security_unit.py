@@ -27,8 +27,10 @@ class TestMsgSecurityUnit(unittest.TestCase):
         skip_counters.drain()
         self.addCleanup(skip_counters.drain)
         for obj, attr in (
-            (socket.socket, "connect"), (socket.socket, "connect_ex"),
-            (socket, "getaddrinfo"), (subprocess, "Popen"),
+            (socket.socket, "connect"),
+            (socket.socket, "connect_ex"),
+            (socket, "getaddrinfo"),
+            (subprocess, "Popen"),
         ):
             ctx = patch.object(obj, attr, side_effect=AssertionError("unexpected I/O"))
             guard = ctx.start()
@@ -37,7 +39,9 @@ class TestMsgSecurityUnit(unittest.TestCase):
 
     def extract(self, msg):
         with patch.object(
-            msg_processor, "extract_msg", SimpleNamespace(Message=lambda _, **kwargs: msg)
+            msg_processor,
+            "extract_msg",
+            SimpleNamespace(Message=lambda _, **kwargs: msg),
         ):
             return MsgProcessor().extract_text("fixture.msg")
 
@@ -52,7 +56,9 @@ class TestMsgSecurityUnit(unittest.TestCase):
 
     def test_tuple_headers_and_nested_attachment_collection(self):
         inner = Message(body="nested@example.invalid", attachments=())
-        msg = Message(to=["recipient@example.invalid", None], attachments=(attachment(inner),))
+        msg = Message(
+            to=["recipient@example.invalid", None], attachments=(attachment(inner),)
+        )
         result = self.extract(msg)
         self.assertIn("recipient@example.invalid", result)
         self.assertIn("nested@example.invalid", result)
@@ -75,10 +81,12 @@ class TestMsgSecurityUnit(unittest.TestCase):
             def body(self):
                 raise ValueError("synthetic decoder error")
 
-        msg = Message(attachments=(
-            attachment(Broken(attachments=())),
-            attachment(Message(body="sibling@example.invalid", attachments=())),
-        ))
+        msg = Message(
+            attachments=(
+                attachment(Broken(attachments=())),
+                attachment(Message(body="sibling@example.invalid", attachments=())),
+            )
+        )
         self.assertIn("sibling@example.invalid", self.extract(msg))
         self.assertEqual(skip_counters.drain(), {"msg_body_unreadable": 1})
         self.assertTrue(msg.closed)
@@ -101,7 +109,9 @@ class TestMsgSecurityUnit(unittest.TestCase):
         with patch.object(embedded, "_MAX_ROOT_ATTACHMENTS", 2):
             text = self.extract(root)
         self.assertIn("leaf@example.invalid", text)
-        self.assertEqual(skip_counters.drain(), {"msg_attachment_root_limit_reached": 1})
+        self.assertEqual(
+            skip_counters.drain(), {"msg_attachment_root_limit_reached": 1}
+        )
 
     def test_native_descriptor_is_not_read_at_depth_limit(self):
         class Child(Message):
@@ -132,11 +142,15 @@ class TestMsgSecurityUnit(unittest.TestCase):
 
         root = Nesting()
         with patch.object(embedded, "_MAX_ROOT_ATTACHMENT_BYTES", 5):
-            self.assertTrue(embedded.reserve_attachment_bytes(root, "msg_attachment", 3))
-            self.assertFalse(embedded.reserve_attachment_bytes(
-                root.inner(), "msg_attachment", 3
-            ))
-        self.assertEqual(skip_counters.drain(), {"msg_attachment_root_bytes_exceeded": 1})
+            self.assertTrue(
+                embedded.reserve_attachment_bytes(root, "msg_attachment", 3)
+            )
+            self.assertFalse(
+                embedded.reserve_attachment_bytes(root.inner(), "msg_attachment", 3)
+            )
+        self.assertEqual(
+            skip_counters.drain(), {"msg_attachment_root_bytes_exceeded": 1}
+        )
 
     def test_metadata_failure_does_not_prevent_file_payload_scan(self):
         class BadMetadata:
@@ -146,10 +160,14 @@ class TestMsgSecurityUnit(unittest.TestCase):
 
             data = b"synthetic"
 
-        with patch.object(msg_processor, "read_embedded", return_value="payload@example.invalid"):
+        with patch.object(
+            msg_processor, "read_embedded", return_value="payload@example.invalid"
+        ):
             text = self.extract(Message(attachments=(BadMetadata(),)))
         self.assertIn("payload@example.invalid", text)
-        self.assertEqual(skip_counters.drain(), {"msg_attachment_metadata_unreadable": 1})
+        self.assertEqual(
+            skip_counters.drain(), {"msg_attachment_metadata_unreadable": 1}
+        )
 
     def test_layout_count_and_size_gate_precede_initialization(self):
         from pbd_toolkit.file_processors.embedded import Nesting
@@ -160,15 +178,20 @@ class TestMsgSecurityUnit(unittest.TestCase):
         layout = MsgLayout.from_directory(
             [(one,), (two,)], [((one, "data"), 10), ((two, "data"), 1)]
         )
-        with patch.object(embedded, "_MAX_ATTACHMENT_BYTES", 2), patch.object(
-            embedded, "_MAX_ATTACHMENTS", 1
+        with (
+            patch.object(embedded, "_MAX_ATTACHMENT_BYTES", 2),
+            patch.object(embedded, "_MAX_ATTACHMENTS", 1),
         ):
             with patch.object(Message, "initAttachmentFunc", create=True) as init:
                 MsgProcessor()._message_text(Message(), Nesting(), layout)
                 init.assert_not_called()
-        self.assertEqual(skip_counters.drain(), {
-            "msg_attachment_oversized": 1, "msg_attachment_limit_reached": 1,
-        })
+        self.assertEqual(
+            skip_counters.drain(),
+            {
+                "msg_attachment_oversized": 1,
+                "msg_attachment_limit_reached": 1,
+            },
+        )
 
     def test_static_html_encoding_inline_entities_and_attributes(self):
         from pbd_toolkit.file_processors.msg_html import extract_html_text
@@ -192,7 +215,8 @@ class TestMsgSecurityUnit(unittest.TestCase):
                 (*prefix, "__attach_version1.0_#00000000"),
                 (*prefix, "__attach_version1.0_#00000002"),
                 (*prefix, "__attach_version1.0_#00000800"),
-            ], []
+            ],
+            [],
         )
         self.assertEqual(len(layout.indices((), "attach")), 1)
         self.assertEqual(len(layout.indices(prefix, "attach")), 2)

@@ -28,7 +28,9 @@ class MsgLayout:
     def from_file(cls, file_path: str) -> MsgLayout:
         import olefile
 
-        with olefile.OleFileIO(file_path, raise_defects=olefile.DEFECT_INCORRECT) as ole:
+        with olefile.OleFileIO(
+            file_path, raise_defects=olefile.DEFECT_INCORRECT
+        ) as ole:
             return cls.from_directory(
                 ole.listdir(streams=False, storages=True),
                 (

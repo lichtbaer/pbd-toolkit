@@ -22,7 +22,9 @@ def build_corpus(directory: Path) -> None:
         sender_email="sender@example.invalid",
         recipients=[("Fixture", "recipient@example.invalid", 1)],
         html=b"<p>html<b>email</b>&#64;example.invalid</p>",
-        attachments=[("test.csv", "test.csv", "Test", b"email\nfile@example.invalid\n")],
+        attachments=[
+            ("test.csv", "test.csv", "Test", b"email\nfile@example.invalid\n")
+        ],
     )
     native = directory / "native.msg"
     _msg_with_embedded_msg(native, "child@example.invalid")

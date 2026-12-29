@@ -29,9 +29,13 @@ def build_index_fixture(path, kind, index, *, broken_first=False):
     attaches = len(indices) if kind == "attach" else 0
     next_rec = index + 1 if recips else 0
     next_att = index + 1 if attaches else 0
-    writer.addEntry("__properties_version1.0", b"\0" * 8 +
-                    struct.pack("<IIII", next_rec, next_att, recips, attaches) +
-                    b"\0" * 8 + _msg_str_prop(0x0037, "index fixture"))
+    writer.addEntry(
+        "__properties_version1.0",
+        b"\0" * 8
+        + struct.pack("<IIII", next_rec, next_att, recips, attaches)
+        + b"\0" * 8
+        + _msg_str_prop(0x0037, "index fixture"),
+    )
     writer.addEntry("__substg1.0_0037001F", _utf16("index fixture"))
     writer.addEntry("__substg1.0_001A001F", _utf16("IPM.Note"))
     writer.addEntry("__nameid_version1.0", storage=True)
@@ -44,17 +48,24 @@ def build_index_fixture(path, kind, index, *, broken_first=False):
         if broken_first and idx == 0:
             continue  # deliberately missing attachment properties and payload
         if kind == "recip":
-            props = (_msg_str_prop(0x3001, "Fixture") +
-                     _msg_str_prop(0x39FE, address) +
-                     _msg_int_prop(0x0C15, 1) + _msg_int_prop(0x3000, idx))
+            props = (
+                _msg_str_prop(0x3001, "Fixture")
+                + _msg_str_prop(0x39FE, address)
+                + _msg_int_prop(0x0C15, 1)
+                + _msg_int_prop(0x3000, idx)
+            )
             writer.addEntry(f"{base}/__substg1.0_3001001F", _utf16("Fixture"))
             writer.addEntry(f"{base}/__substg1.0_39FE001F", _utf16(address))
             writer.addEntry(f"{base}/__substg1.0_3003001F", _utf16(address))
         else:
             data = f"email\n{address}\n".encode()
             name = f"attachment-{idx}.csv"
-            props = (_msg_str_prop(0x3707, name) + _msg_str_prop(0x3704, name) +
-                     _msg_int_prop(0x3705, 1) + _msg_bin_prop(0x3701, data))
+            props = (
+                _msg_str_prop(0x3707, name)
+                + _msg_str_prop(0x3704, name)
+                + _msg_int_prop(0x3705, 1)
+                + _msg_bin_prop(0x3701, data)
+            )
             writer.addEntry(f"{base}/__substg1.0_3707001F", _utf16(name))
             writer.addEntry(f"{base}/__substg1.0_3704001F", _utf16(name))
             writer.addEntry(f"{base}/__substg1.0_37010102", data)
@@ -90,9 +101,7 @@ def test_malformed_indexes_not_silently_complete(tmp_path, kind, index):
 
 def test_missing_first_attachment_does_not_hide_valid_sibling(tmp_path):
     skip_counters.drain()
-    path = build_index_fixture(
-        tmp_path / "broken.msg", "attach", 1, broken_first=True
-    )
+    path = build_index_fixture(tmp_path / "broken.msg", "attach", 1, broken_first=True)
     try:
         assert CANARY in MsgProcessor().extract_text(path)
         assert skip_counters.drain()["msg_attachment_unreadable"] == 1
