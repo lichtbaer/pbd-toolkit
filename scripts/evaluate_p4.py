@@ -22,8 +22,8 @@ from scripts.generate_p4 import generate
 from scripts.p4_formats import encoded
 
 
-def scanner(root: Path, rows: list[dict]) -> dict:
-    output = root / "reports"
+def scanner(root: Path, rows: list[dict], output: Path | None = None) -> dict:
+    output = output or root / "reports"
     result = CliRunner().invoke(
         app,
         [
