@@ -137,12 +137,12 @@ class TestConfigLoaderMergeWithArgs:
             verbose=False,
             outname=None,
             whitelist=None,
-            format="csv",
+            format=None,
             output_dir="./output/",
         )
         result = ConfigLoader.merge_with_args(config, args)
         assert result.outname == "output.csv"
-        # format was at default "csv", so config can override
+        # An omitted format lets the config choose the export.
         assert result.format == "json"
 
     def test_merge_with_args_partial_config(self):

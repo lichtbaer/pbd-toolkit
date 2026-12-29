@@ -281,9 +281,11 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--format",
-        choices=["csv", "json", "xlsx"],
-        default="csv",
-        help=translate_func("Output format for findings (default: csv)"),
+        choices=["csv", "csv-raw", "json", "xlsx"],
+        default=None,
+        help=translate_func(
+            "Findings format (default csv). Use csv-raw only for machine imports, never for spreadsheets."
+        ),
     )
     parser.add_argument(
         "--summary-format",
@@ -297,7 +299,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
         "--no-header",
         action="store_true",
         help=translate_func(
-            "Don't include header row in CSV output (for backward compatibility)"
+            "Omit the findings header in CSV, raw CSV and XLSX reports."
         ),
     )
 
@@ -333,6 +335,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
         except (ValueError, FileNotFoundError, PermissionError) as e:
             parser.error(f"Configuration file error: {e}")
 
+    args.format = args.format or "csv"
     return args
 
 
@@ -489,7 +492,7 @@ def setup() -> tuple[
     output_format = args.format if args and hasattr(args, "format") else "csv"
 
     # Determine file extension and create output file path
-    extension_map = {"csv": ".csv", "json": ".json", "xlsx": ".xlsx"}
+    extension_map = {"csv": ".csv", "csv-raw": ".csv", "json": ".json", "xlsx": ".xlsx"}
     extension = extension_map.get(output_format, ".csv")
     output_file_path = output_dir + outslug + "_findings" + extension
 

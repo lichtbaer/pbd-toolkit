@@ -77,7 +77,7 @@ class ConfigLoader:
         "whitelist": None,
         "stop_count": None,
         "output_dir": "./output/",
-        "format": "csv",
+        "format": None,  # distinguish an explicit safe CSV request from no option
         "summary_format": "human",
         "exclude": [],
         # Performance / execution

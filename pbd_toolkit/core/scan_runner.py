@@ -42,10 +42,8 @@ from pbd_toolkit.core.writers import OutputWriter
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 
 if TYPE_CHECKING:
-    import _csv
-
     from pbd_toolkit.core.engines.registry import EngineRegistryLike
-    from pbd_toolkit.core.protocols import AnalyticsStoreProtocol
+    from pbd_toolkit.core.protocols import AnalyticsStoreProtocol, CsvRowWriter
     from pbd_toolkit.file_processors.registry import FileProcessorRegistryLike
 
 _SEVERITY_LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -71,7 +69,7 @@ class ScanRequest:
     output_file_path: str | None = None
     output_dir: str | None = None
     outslug: str | None = None
-    csv_writer: _csv.Writer | None = None
+    csv_writer: CsvRowWriter | None = None
     csv_file_handle: TextIO | None = None
 
     # PiiMatchContainer construction flags (CLI passes real values; API simplified).

@@ -237,7 +237,8 @@ LANGUAGE=en pbd-toolkit scan /data --regex
 ### Output Format
 
 - Default: `csv`
-- Options: `csv`, `json`, `xlsx`
+- Choose `csv` for spreadsheet import or `csv-raw` for machine imports only.
+  See [output formats](../user-guide/output-formats.md) for JSON, JSONL and XLSX.
 - Override with: `--format json`
 
 ### NER Threshold

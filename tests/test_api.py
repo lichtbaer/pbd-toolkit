@@ -114,6 +114,23 @@ class TestScanEndpoints:
         data = resp.json()
         assert data["total"] == 2
 
+    def test_json_findings_preserve_literal_fields(self, client, tmp_path):
+        from tests.test_analytics_queries import finding
+
+        store = client.app.state.analytics_store
+        sid = store.create_session(scan_path=str(tmp_path), config_summary={})
+        path = str(tmp_path / "=1+1")
+        match = finding(path, "+label", engine="@engine")
+        store.complete_session(sid, findings=[match])
+        response = client.get(f"/api/v1/scans/{sid}/findings")
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/json")
+        (row,) = response.json()["findings"]
+        assert row["file_path"] == path
+        assert row["pii_type"] == "+label"
+        assert row["engine"] == "@engine"
+        assert match.text not in response.text
+
     def test_get_scan_findings_with_filter(self, seeded_client):
         sid = seeded_client["session_id"]
         resp = seeded_client["client"].get(

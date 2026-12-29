@@ -15,7 +15,7 @@ from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.core.writers import OutputWriter
 
 if TYPE_CHECKING:
-    import _csv
+    from pbd_toolkit.core.protocols import CsvRowWriter
 
 
 @dataclass
@@ -39,7 +39,7 @@ class ApplicationContext:
     translate_func: Callable[[str], str] = lambda x: x
 
     # Backward compatibility: CSV writer and file handle
-    csv_writer: _csv.Writer | None = None
+    csv_writer: CsvRowWriter | None = None
     csv_file_handle: TextIO | None = None
 
     # What the scan has and has not read
@@ -55,7 +55,7 @@ class ApplicationContext:
         Some parts of the codebase (and tests) still expect `csv_writer` and
         `csv_file_handle` to be available when a CSV output writer is used.
         """
-        if self.output_writer and self.output_format == "csv":
+        if self.output_writer and self.output_format in ("csv", "csv-raw"):
             try:
                 from pbd_toolkit.core.writers import CsvWriter
 
@@ -107,7 +107,7 @@ class ApplicationContext:
         csv_writer = None
         csv_file_handle = None
 
-        if output_writer and output_format == "csv":
+        if output_writer and output_format in ("csv", "csv-raw"):
             from pbd_toolkit.core.writers import CsvWriter
 
             if isinstance(output_writer, CsvWriter):
