@@ -95,6 +95,9 @@ def scan_fingerprint(config: Any, **options: Any) -> str:
         for f in dataclasses.fields(config)
         if f.name not in _IRRELEVANT_CONFIG_FIELDS
     }
+    if config.image_privacy or config.image_ocr or config.image_faces:
+        # Directory findings are relative to the selected root.
+        fields["image_root"] = os.path.abspath(config.path)
     exemplars = getattr(config, "vector_custom_exemplars", None)
     payload = {
         "config": fields,
@@ -107,7 +110,10 @@ def scan_fingerprint(config: Any, **options: Any) -> str:
             for dist in metadata.distributions()
         ),
         "ocr": [shutil.which("tesseract")]
-        + [os.environ.get(name) for name in ("PBD_OCR_LANG", "PBD_OCR_DPI")],
+        + [
+            os.environ.get(name)
+            for name in ("PBD_OCR_LANG", "PBD_OCR_DPI", "TESSDATA_PREFIX")
+        ],
     }
     text = json.dumps(payload, sort_keys=True, default=_to_jsonable)
     return hashlib.sha256(text.encode()).hexdigest()

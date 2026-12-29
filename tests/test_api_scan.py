@@ -182,3 +182,23 @@ def test_symlink_escaping_the_root_is_rejected_without_listing_roots(tmp_path):
     # The caller's own path may be echoed; the configured roots must not be.
     assert "Allowed roots" not in str(excinfo.value)
     assert str(service._allowed_roots) not in str(excinfo.value)
+
+
+def test_service_scans_image_metadata(tmp_path):
+    from PIL import Image, PngImagePlugin
+
+    folder = tmp_path / "scan"
+    folder.mkdir()
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Author", "api@example.test")
+    Image.new("RGB", (32, 32)).save(folder / "photo.png", pnginfo=info)
+    store = AnalyticsStore(db_path=str(tmp_path / "analytics.db"))
+    service = ScannerService(store, allowed_scan_roots=[str(folder)])
+    try:
+        session_id = service.start_scan(str(folder), image_privacy=True)
+        service.shutdown()
+        session = AnalyticsQueries(store._db).get_session_detail(session_id)
+    finally:
+        store.close()
+    assert session["status"] == "completed"
+    assert session["total_matches"] == 1

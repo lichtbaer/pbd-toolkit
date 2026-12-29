@@ -35,6 +35,18 @@ class ScanRequest(BaseModel):
             f"({', '.join(sorted(_VALID_PROFILES))})"
         ),
     )
+    image_privacy: bool = Field(
+        ScanOptions.image_privacy,
+        description="Scan image metadata, paths, codes and DICOM patient fields locally",
+    )
+    image_ocr: bool = Field(
+        ScanOptions.image_ocr,
+        description="Read visible image text locally with Tesseract (includes --image-privacy)",
+    )
+    image_faces: bool = Field(
+        ScanOptions.image_faces,
+        description="Locate frontal faces locally with OpenCV (includes --image-privacy)",
+    )
     deduplicate: bool = Field(
         ScanOptions.deduplicate, description="Remove duplicate findings"
     )

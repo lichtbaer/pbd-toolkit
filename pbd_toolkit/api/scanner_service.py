@@ -121,6 +121,9 @@ class ScannerService:
         text_chunk_size: int | None = None,
         min_confidence: float | None = None,
         context_chars: int | None = None,
+        image_privacy: bool | None = None,
+        image_ocr: bool | None = None,
+        image_faces: bool | None = None,
     ) -> str:
         """Validate and resolve the request before recording or submitting it."""
         path = self._validate_scan_path(path)
@@ -132,6 +135,9 @@ class ScannerService:
             incremental=incremental,
             text_chunk_size=text_chunk_size,
             min_confidence=min_confidence,
+            image_privacy=image_privacy,
+            image_ocr=image_ocr,
+            image_faces=image_faces,
             context_chars=context_chars,
         )
         if options.incremental:

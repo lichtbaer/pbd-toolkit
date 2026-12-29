@@ -83,6 +83,9 @@ class ScanOptions:
     vector_index_no_text: bool = False
     vector_custom_exemplars: str | None = None
     use_magic_detection: bool = False
+    image_privacy: bool = False
+    image_ocr: bool = False
+    image_faces: bool = False
     magic_fallback: bool = True
     outname: str | None = None
     whitelist: str | None = None
@@ -152,12 +155,19 @@ class ScanOptions:
 
     def summary(self) -> dict[str, Any]:
         """Only report effective, non-sensitive settings to analytics."""
-        return {
+        summary: dict[str, Any] = {
             "engines": [engine.value for engine in self.engines],
             "profile": self.profile,
             "deduplicate": self.deduplicate or self.confidence_fusion,
             "incremental": self.incremental_enabled,
         }
+        if self.image_privacy or self.image_ocr or self.image_faces:
+            summary.update(
+                image_privacy=True,
+                image_ocr=self.image_ocr,
+                image_faces=self.image_faces,
+            )
+        return summary
 
 
 OPTION_NAMES = frozenset(f.name for f in fields(ScanOptions))

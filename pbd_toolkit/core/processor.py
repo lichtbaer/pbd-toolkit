@@ -35,6 +35,7 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import nullcontext
+from pathlib import Path
 
 import docx.opc.exceptions
 
@@ -42,7 +43,7 @@ from pbd_toolkit.core import skip_counters
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.coverage import FileOutcome, FileStatus
 from pbd_toolkit.core.engines import EngineRegistry
-from pbd_toolkit.core.engines.base import DetectionEngine
+from pbd_toolkit.core.engines.base import DetectionEngine, DetectionResult
 from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.engines.registry import EngineRegistryLike
 from pbd_toolkit.core.exceptions import EngineError
@@ -50,7 +51,7 @@ from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.scan_options import EngineName
 from pbd_toolkit.core.scanner import FileInfo
 from pbd_toolkit.core.statistics import Statistics
-from pbd_toolkit.file_processors import FileProcessorRegistry
+from pbd_toolkit.file_processors import FileProcessorRegistry, image_privacy
 from pbd_toolkit.file_processors.image_processor import ImageProcessor
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 from pbd_toolkit.file_processors.registry import FileProcessorRegistryLike
@@ -63,6 +64,7 @@ _ASCII_CONTROL_TRANSLATION = {
 }
 
 # Reported when a file was only partly analysed (--max-processing-time).
+_LOCAL_TEXT_ENGINES = {"regex", "gliner", "spacy-ner"}
 _TIMEOUT_ERROR = "Processing time limit reached"
 
 
@@ -290,6 +292,7 @@ class TextProcessor:
         _deadline: float | None = None,
         error_callback: Callable[[str, str], None] | None = None,
         _diagnostic_path: str | None = None,
+        _image_metadata: dict | None = None,
     ) -> None:
         """Process text content with all enabled detection engines.
 
@@ -300,6 +303,8 @@ class TextProcessor:
             error_callback: Optional callback for engine errors: (message, file_path)
             _diagnostic_path: Safe diagnostic label supplied by the file processor.
                 When set, omit content, raw paths and exception details from logs.
+            _image_metadata: Attach provenance and restrict this text to local
+                detectors, including when a remote engine is enabled for other files.
         """
         if not text.strip():
             return
@@ -308,7 +313,7 @@ class TextProcessor:
         self._ensure_engines_current()
 
         # Vector triage pre-filter: skip chunk if no PII signal detected
-        if self.config.use_vector_triage:
+        if _image_metadata is None and self.config.use_vector_triage:
             if not self._vector_triage_pass(text):
                 return
 
@@ -339,6 +344,8 @@ class TextProcessor:
 
         # Run all enabled engines
         for engine in self.engines:
+            if _image_metadata is not None and engine.name not in _LOCAL_TEXT_ENGINES:
+                continue
             # Check per-file deadline before starting the next engine
             if _deadline is not None and time.monotonic() > _deadline:
                 self.config.logger.warning(
@@ -411,6 +418,9 @@ class TextProcessor:
 
         # Add all results to match container and update per-engine statistics
         if all_results:
+            if _image_metadata is not None:
+                for result in all_results:
+                    result.metadata.update(_image_metadata)
             # The container serialises aggregation. Whitelist workers must be
             # free to wait on their own deadlines without blocking other files.
             self.match_container.add_detection_results(
@@ -570,18 +580,23 @@ class TextProcessor:
             ext, full_path, mime_type
         )
 
-        if processor is None:
+        local_image = image_privacy.enabled(self.config, ext)
+        if processor is None and not local_image:
             if self.config.verbose:
                 self.config.logger.debug(f"Skipping unsupported file type: {full_path}")
             return outcome(FileStatus.UNSUPPORTED)
 
         is_msg = isinstance(processor, MsgProcessor)
-        diagnostic_path = "<MSG>" if is_msg else full_path
+        diagnostic_path = "<IMAGE>" if local_image else "<MSG>" if is_msg else full_path
         file_start_time = time.monotonic()
         file_timeout = self.config.max_processing_time_seconds
         deadline = file_start_time + file_timeout if file_timeout > 0 else None
 
         try:
+            if local_image:
+                self._process_image(full_path, ext.lower(), deadline, report_error)
+                return outcome(FileStatus.PARTIAL if reported else FileStatus.COMPLETE)
+            assert processor is not None
             # Handle image files with PydanticAI engine (supports multimodal)
             if isinstance(processor, ImageProcessor):
                 if (
@@ -701,13 +716,59 @@ class TextProcessor:
             return fail(error_msg)
         except Exception as excpt:
             error_msg = f"Unexpected error: {type(excpt).__name__}"
-            if not is_msg:
+            if not is_msg and not local_image:
                 error_msg += f": {excpt}"
             self.config.logger.error(
                 f"{error_msg}: {diagnostic_path}",
-                exc_info=self.config.verbose and not is_msg,
+                exc_info=self.config.verbose and not is_msg and not local_image,
             )
             return fail(error_msg)
+
+    def _process_image(
+        self,
+        path: str,
+        ext: str,
+        deadline: float | None,
+        report_error: Callable[[str, str], None],
+    ) -> None:
+        if not any(engine.name in _LOCAL_TEXT_ENGINES for engine in self.engines):
+            skip_counters.record_skip("image_no_local_text_engine")
+        signals = image_privacy.signals(Path(path), ext, self.config, deadline)
+        for index, signal in enumerate(signals):
+            if index >= 1024:
+                skip_counters.record_skip("image_signal_limit")
+                break
+            if deadline is not None and time.monotonic() >= deadline:
+                report_error(_TIMEOUT_ERROR, path)
+                break
+            if len(signal.text) > image_privacy.MAX_TEXT:
+                skip_counters.record_skip("image_text_limit")
+            text = signal.text[: image_privacy.MAX_TEXT]
+            if not signal.label:
+                self.process_text(
+                    text,
+                    path,
+                    _deadline=deadline,
+                    error_callback=report_error,
+                    _diagnostic_path="<IMAGE>",
+                    _image_metadata=signal.metadata,
+                )
+                continue
+            result = DetectionResult(
+                text,
+                signal.label,
+                engine_name="image-privacy",
+                metadata=signal.metadata,
+            )
+            self.match_container.add_detection_results(
+                [result],
+                path,
+                deadline=deadline,
+                on_whitelist_error=lambda reason: report_error(reason, path),
+            )
+            if self.statistics:
+                with self._process_lock:
+                    self.statistics.add_match(engine=result.engine_name)
 
     def _vector_triage_pass(self, text: str) -> bool:
         """Return True if the vector engine detects a PII signal in *text*.

@@ -32,6 +32,7 @@ SEVERITY_MAP: dict[str, str] = {
     "REGEX_SSN_US": "CRITICAL",  # US Social Security Number
     "REGEX_SSN_AT": "CRITICAL",  # Austrian SSN
     "REGEX_SSN_CH": "CRITICAL",  # Swiss AHV number
+    "IMAGE_PATIENT_ID": "CRITICAL",
     "REGEX_MRN": "CRITICAL",  # Medical record number
     "NER_PASSWORD": "CRITICAL",  # Passwords / credentials
     "NER_BIOMETRIC": "CRITICAL",  # Biometric data (GDPR Art. 9)
@@ -43,6 +44,9 @@ SEVERITY_MAP: dict[str, str] = {
     "REGEX_TAX_ID": "HIGH",  # Tax identification number
     "REGEX_PASSPORT": "HIGH",  # Passport number
     "REGEX_PERSONALAUSWEIS": "HIGH",  # German national ID card
+    "IMAGE_PATIENT_NAME": "HIGH",
+    "IMAGE_BIRTH_DATE": "HIGH",
+    "IMAGE_GPS": "HIGH",
     "NER_HEALTH": "HIGH",  # Health data (GDPR Art. 9)
     "NER_MEDICAL_CONDITION": "HIGH",  # Medical conditions
     "NER_MEDICATION": "HIGH",  # Medication / prescriptions
@@ -55,6 +59,9 @@ SEVERITY_MAP: dict[str, str] = {
     "OLLAMA_MONEY": "HIGH",  # Ollama: monetary values / salaries
     # ── MEDIUM ──────────────────────────────────────────────────────────────
     # Personally identifiable; limited harm risk when found in isolation.
+    "IMAGE_FACE": "MEDIUM",
+    "IMAGE_AUTHOR": "MEDIUM",
+    "IMAGE_DEVICE": "MEDIUM",
     "REGEX_EMAIL": "MEDIUM",
     "REGEX_PHONE": "MEDIUM",
     "NER_PERSON": "MEDIUM",  # Person name
@@ -65,6 +72,7 @@ SEVERITY_MAP: dict[str, str] = {
     "OLLAMA_DATE": "LOW",
     # ── LOW ─────────────────────────────────────────────────────────────────
     # Quasi-identifiers or informational; low harm potential alone.
+    "IMAGE_TIMESTAMP": "LOW",
     "REGEX_IPV4": "LOW",
     "REGEX_WORDS": "LOW",
     "REGEX_SIGNAL_WORDS_EXTENDED": "LOW",
