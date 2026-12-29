@@ -185,9 +185,9 @@ def test_other_containers(corpus):
     np.testing.assert_array_equal(volume, np.asarray(nii.dataobj))
 
 
-def test_scanner_reports_unsupported(corpus):
+def test_scanner_reports_unsupported(corpus, tmp_path):
     root, rows = corpus
-    result = scanner(root, rows)
+    result = scanner(root, rows, tmp_path / "reports")
     assert result["regex_findings"] == 0
     assert result["regex_coverage"]["files"]["unsupported_type"] == 148
     assert not result["regex_coverage"]["complete"]
@@ -214,7 +214,7 @@ def test_package(corpus, tmp_path):
             assert sha256(z.read(name)).hexdigest() == checksum
 
 
-def test_local_image_channels(corpus, monkeypatch):
+def test_local_image_channels(corpus, monkeypatch, tmp_path):
     from pbd_toolkit.file_processors import image_privacy
     from tests.test_image_privacy import run_scan
 
@@ -226,7 +226,7 @@ def test_local_image_channels(corpus, monkeypatch):
         "_faces",
         lambda image: [(0, 0, 100, 100)] if image.size == (160, 160) else [],
     )
-    report = run_scan(root / "scan", "--image-faces")
+    report = run_scan(root / "scan", tmp_path / "reports", "--image-faces")
     coverage = report["metadata"]["coverage"]
     assert coverage["files"]["scanned_completely"] == 143
     assert coverage["unsupported_by_extension"] == {

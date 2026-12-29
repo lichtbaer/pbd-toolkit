@@ -20,8 +20,7 @@ from pbd_toolkit.core.scanner import FileInfo
 from pbd_toolkit.file_processors import image_privacy
 
 
-def run_scan(root: Path, *flags: str, expected=0):
-    out = root.parent / "image-reports"
+def run_scan(root: Path, out: Path, *flags: str, expected=0):
     result = CliRunner().invoke(
         app,
         [
@@ -54,6 +53,7 @@ def test_failure_keeps_metadata_and_reports_gaps(tmp_path, monkeypatch):
     monkeypatch.setattr(image_privacy, "_faces", Mock(side_effect=ImportError))
     report = run_scan(
         folder,
+        tmp_path / "reports",
         "--image-ocr",
         "--image-faces",
         "--fail-on-incomplete",
