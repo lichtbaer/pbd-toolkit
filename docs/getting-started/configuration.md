@@ -181,7 +181,7 @@ Each regex pattern defines:
 
 - `label`: Internal identifier (e.g., `REGEX_EMAIL`)
 - `value`: Display name in output (e.g., `"Regex: Email address"`)
-- `regex_compiled_pos`: Position in compiled regex (0-based index)
+- `regex_compiled_pos`: Optional legacy value ignored during detection
 - `expression`: The regular expression pattern
 
 Example:
@@ -258,10 +258,12 @@ LANGUAGE=en pbd-toolkit scan /data --regex
 
 ### Adding New Regex Patterns
 
-1. Edit `config_types.json`
-2. Add a new entry to the `regex` array
-3. Ensure `regex_compiled_pos` is unique and sequential
-4. Test your pattern
+1. Add a `label` and `expression` to the `regex` array in `pbd_toolkit/core/config_types.json`.
+2. Order the rules by priority for matches at the same start position.
+3. Run `pbd-toolkit doctor` and test with `pbd-toolkit test-pattern --text "probe@example.test"`.
+
+See [authoring regex rules](../developer/config-reference.md#authoring-regex-rules)
+for loading external YAML or JSON files in Python and migrating numeric backreferences.
 
 ### Modifying NER Labels
 

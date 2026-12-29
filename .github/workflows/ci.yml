@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep in sync with requires-python / classifiers in pyproject.toml.
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     name: test (py${{ matrix.python-version }})
     steps:
       - name: Checkout
@@ -54,8 +54,20 @@ jobs:
           uv sync --frozen --python "${{ matrix.python-version }}" ${SYNC_EXTRAS} --group p4
           uv pip check --python .venv/bin/python
 
+      - name: Check formatting, lint and Python 3.13 types
+        if: matrix.python-version == '3.13'
+        run: |
+          .venv/bin/ruff check pbd_toolkit scripts tests
+          .venv/bin/ruff format --check pbd_toolkit scripts tests
+          .venv/bin/python -m mypy --python-version 3.13
+
       - name: Run tests
         run: |
+          # 3.13 reports unclosed SQLite connections when they are collected.
+          # pytest wraps warnings raised by finalizers as unraisable exceptions.
+          if [ "${{ matrix.python-version }}" = "3.13" ]; then
+            export PYTEST_ADDOPTS="-W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning"
+          fi
           # Coverage flags live here rather than in pyproject addopts so local
           # runs stay fast; fail_under comes from [tool.coverage.report].
           # pytest-randomly shuffles test order and prints the seed; rerun a
@@ -82,6 +94,46 @@ jobs:
           uv run --frozen python -m pbd_toolkit eval-extraction eval/datasets/extraction/manifest.json \
             --fail-under 1.0
 
+  p2-performance:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install "uv==${UV_VERSION}"
+      - name: Compare incremental scans on the same runner
+        run: |
+          # Use one generator for both revisions, each with its own locked scanner.
+          for tree in base candidate; do
+            (cd "$tree" && uv sync --frozen --python 3.12)
+          done
+          runner="$GITHUB_WORKSPACE/candidate/scripts/p2_load.py"
+          (cd base && .venv/bin/python "$runner" --hardware "$RUNNER_NAME" \
+            --output "$RUNNER_TEMP/base.json")
+          (cd candidate && .venv/bin/python "$runner" --hardware "$RUNNER_NAME" \
+            --baseline "$RUNNER_TEMP/base.json" --output "$RUNNER_TEMP/candidate.json")
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: p2-performance
+          path: |
+            ${{ runner.temp }}/base.json
+            ${{ runner.temp }}/candidate.json
+
   msg-fixtures:
     runs-on: ubuntu-latest
     steps:
@@ -99,7 +151,7 @@ jobs:
       - name: Generate the synthetic corpus with the previous parser
         run: bash scripts/test_msg_parsers.sh generate "$RUNNER_TEMP/msg-fixtures" 3.12
 
-      - name: Share exactly the same bytes across both Python versions
+      - name: Share exactly the same bytes across all Python versions
         uses: actions/upload-artifact@v7
         with:
           name: msg-fixtures
@@ -112,7 +164,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -140,7 +192,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -220,7 +272,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          # Last entry is the build interpreter. The same artifacts must
+          # pass both installs before upload and reuse in release.yml.
+          python-version: |
+            3.13
+            3.12
 
       - name: Install uv
         run: python -m pip install "uv==${UV_VERSION}"
@@ -228,23 +284,34 @@ jobs:
       - name: Build the source distribution, and the wheel from it
         run: uv build --out-dir dist
 
-      - name: Install the wheel in a clean environment
+      - name: Export pinned constraints for the base install and optional tests
         run: |
-          # Without extras, as in a plain `pip install pbd-toolkit`, but with the
-          # locked versions so that this job does not fail without a commit.
-          uv export --frozen --format requirements-txt --no-hashes --no-emit-project \
-            -o "$RUNNER_TEMP/locked.txt"
-          uv venv --python 3.12 "$RUNNER_TEMP/clean"
-          uv pip install --python "$RUNNER_TEMP/clean/bin/python" \
-            --constraint "$RUNNER_TEMP/locked.txt" dist/*.whl
+          uv export --frozen --extra api --extra spacy --format requirements-txt \
+            --no-hashes --no-emit-project -o "$RUNNER_TEMP/locked.txt"
 
-      - name: Test the installed wheel
-        # Not in the checkout, where Python would import the source tree.
+      - name: Test the same release wheel on Python 3.12 and 3.13
         working-directory: ${{ runner.temp }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/test_wheel.sh" \
-            "$GITHUB_WORKSPACE"/dist/*.whl "$RUNNER_TEMP/clean/bin"
-          "$RUNNER_TEMP/clean/bin/python" -I "$GITHUB_WORKSPACE/scripts/test_msg_install.py"
+          wheels=("$GITHUB_WORKSPACE"/dist/*.whl)
+          test "${#wheels[@]}" -eq 1
+          for py in 3.12 3.13; do
+            bin="$RUNNER_TEMP/clean-$py/bin"
+            uv venv --python "$py" "$RUNNER_TEMP/clean-$py"
+            uv pip install --python "$bin/python" --constraint locked.txt "${wheels[0]}"
+            uv pip check --python "$bin/python"
+            bash "$GITHUB_WORKSPACE/scripts/test_wheel.sh" "${wheels[0]}" "$bin"
+            "$bin/python" -I "$GITHUB_WORKSPACE/scripts/test_msg_install.py"
+          done
+
+      - name: Exercise installed spaCy and authenticated API on Python 3.13
+        working-directory: ${{ runner.temp }}
+        run: |
+          python="$RUNNER_TEMP/clean-3.13/bin/python"
+          wheels=("$GITHUB_WORKSPACE"/dist/*.whl)
+          # httpx2 is the transport for Starlette's in-process TestClient.
+          uv pip install --python "$python" --constraint locked.txt "${wheels[0]}[api,spacy]" httpx2
+          uv pip check --python "$python"
+          "$python" -I "$GITHUB_WORKSPACE/scripts/test_wheel_extras.py"
 
       - name: Keep the tested files for the release
         uses: actions/upload-artifact@v7

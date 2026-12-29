@@ -13,6 +13,7 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import closing
 
 import pytest
 
@@ -67,7 +68,7 @@ class TestLifecycle:
         c = ScanCache(cache_path=str(db))
         try:
             assert db.exists()
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn:
                 tables = {
                     r[0]
                     for r in conn.execute(

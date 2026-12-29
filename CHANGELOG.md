@@ -6,6 +6,11 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ## [Unreleased]
 
+### Added
+
+- CPython 3.13 support on Linux x86-64. CI tests the same release wheel
+  on 3.12 and 3.13. See the [tested profiles](docs/getting-started/installation.md#python-313-compatibility).
+
 ### Changed
 
 - CLI and REST scans share typed options. Explicit values, including false
@@ -22,6 +27,16 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Fixed
 
+- The GLiNER extra now requires GLiNER 0.2.31 or later in the 0.2 series
+  and Transformers 5.27.1 or later in the 5.x series. This fixes an import
+  failure with PyTorch 2.16.
+- Reports and failed database setup close SQLite connections. Rejected
+  scan configurations no longer leave an empty findings file open.
+
+- Captures inside a regex rule no longer shift the labels or validators of later
+  rules. Existing JSON and YAML entries may keep `regex_compiled_pos`. Replace
+  numeric backreferences and conditions with [named references](docs/developer/config-reference.md#matching-and-migration).
+  Invalid regex rules now stop regex scans and `test-pattern` with a configuration error.
 - REST scans honor `incremental: true`. The service reuses a private cache
   until shutdown and reports skipped files in `coverage.files.unchanged`.
   See [API cache requirements](docs/user-guide/api-server.md#incremental-scans).

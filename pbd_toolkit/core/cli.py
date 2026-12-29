@@ -590,34 +590,14 @@ def scan(
     extension = extension_map.get(output_format, ".csv")
     output_file_path = output_dir + outslug + "_findings" + extension
 
-    # Create output writer
-    include_header = not args.no_header
-    from pbd_toolkit.core.writers import create_output_writer
-
-    output_writer = create_output_writer(
-        output_format, output_file_path, include_header=include_header
-    )
-
     # Setup logger
     logger = setup.__setup_logger(args, outslug=outslug, output_dir=output_dir)
-
-    # Get CSV writer and handle from output writer if CSV format
-    csv_writer = None
-    csv_file_handle = None
-    if output_writer and hasattr(output_writer, "get_writer"):
-        from pbd_toolkit.core.writers import CsvWriter
-
-        if isinstance(output_writer, CsvWriter):
-            csv_writer = output_writer.get_writer()
-            csv_file_handle = output_writer.file_handle
 
     # Create configuration
     try:
         config_obj = Config.from_options(
             args,
             logger=logger,
-            csv_writer=csv_writer,
-            csv_file_handle=csv_file_handle,
             translate_func=translate_func,
         )
     except RuntimeError as e:
@@ -659,6 +639,19 @@ def scan(
             err=True,
         )
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
+
+    # Writers open files immediately. Validate first so early exits cannot
+    # leak a handle or leave a findings file for a scan that never started.
+    from pbd_toolkit.core.writers import CsvWriter, create_output_writer
+
+    output_writer = create_output_writer(
+        output_format, output_file_path, include_header=not args.no_header
+    )
+    csv_writer = None
+    csv_file_handle = None
+    if isinstance(output_writer, CsvWriter):
+        config_obj.csv_writer = csv_writer = output_writer.get_writer()
+        config_obj.csv_file_handle = csv_file_handle = output_writer.file_handle
 
     # Analytics database (optional)
     _analytics_enabled = args.analytics
@@ -1396,14 +1389,14 @@ def report(
         )
         raise typer.Exit(code=constants.EXIT_GENERAL_ERROR)
 
-    db_obj = AnalyticsDatabase(db_path=db)
-    queries = AnalyticsQueries(db=db_obj)
+    with contextlib.closing(AnalyticsDatabase(db_path=db)) as db_obj:
+        queries = AnalyticsQueries(db=db_obj)
+        sessions_result = queries.get_sessions(limit=last)
+        severity_overall = queries.get_severity_breakdown()
+        top_types = queries.get_pii_type_distribution()[:5]
 
-    sessions_result = queries.get_sessions(limit=last)
     sessions = sessions_result.get("sessions", [])
     total_sessions = sessions_result.get("total", 0)
-    severity_overall = queries.get_severity_breakdown()
-    top_types = queries.get_pii_type_distribution()[:5]
 
     if output_format.lower() == "json":
         output = {
@@ -1806,22 +1799,28 @@ def test_pattern(
         )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
+    # Validate before importing the engine registry and its NER label table.
+    regex_config = None
+    if regex:
+        import logging
+
+        regex_config = Config(
+            use_regex=True, verbose=False, logger=logging.getLogger(__name__)
+        )
+        try:
+            regex_config._load_regex_pattern()
+        except ValueError as exc:
+            typer.echo(translate_func("Configuration error: {}").format(exc), err=True)
+            raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR) from exc
+
     from pbd_toolkit.core.exceptions import EngineError
     from pbd_toolkit.core.matches import PiiMatchContainer
 
     container = PiiMatchContainer()
-
-    if regex:
-        import logging
-
-        from pbd_toolkit.core.config import Config
+    if regex_config is not None:
         from pbd_toolkit.core.engines.regex_engine import RegexEngine
 
-        cfg_obj = Config(
-            use_regex=True, verbose=False, logger=logging.getLogger(__name__)
-        )
-        cfg_obj._load_regex_pattern()
-        engine = RegexEngine(cfg_obj)
+        engine = RegexEngine(regex_config)
         if engine.is_available():
             try:
                 results = engine.detect(text)

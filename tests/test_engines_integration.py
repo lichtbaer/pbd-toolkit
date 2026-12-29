@@ -1,6 +1,5 @@
 """Integration tests for multiple engines working together."""
 
-import re
 from unittest.mock import Mock, patch
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from pbd_toolkit.core.config import Config, NerStats
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.processor import TextProcessor
+from pbd_toolkit.core.regex_rules import compile_regex_rules
 
 pytestmark = pytest.mark.integration
 
@@ -20,7 +20,9 @@ class TestMultipleEnginesIntegration:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
+        mock_config.regex_pattern = compile_regex_rules(
+            [{"label": "REGEX_EMAIL", "expression": r"test@example\.com"}]
+        )
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -41,14 +43,10 @@ class TestMultipleEnginesIntegration:
 
         # Process text with both engines
         with patch(
-            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {1: {"label": "REGEX_EMAIL"}},
+            "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
+            {"Person's Name": {"label": "NER_PERSON"}},
         ):
-            with patch(
-                "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
-                {"Person's Name": {"label": "NER_PERSON"}},
-            ):
-                processor.process_text("John Doe test@example.com", "/test/file.txt")
+            processor.process_text("John Doe test@example.com", "/test/file.txt")
 
         # Both engines should have run
         assert len(processor.engines) >= 2
@@ -58,7 +56,9 @@ class TestMultipleEnginesIntegration:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
+        mock_config.regex_pattern = compile_regex_rules(
+            [{"label": "REGEX_EMAIL", "expression": r"test@example\.com"}]
+        )
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -79,14 +79,10 @@ class TestMultipleEnginesIntegration:
 
         # Process text
         with patch(
-            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {1: {"label": "REGEX_EMAIL"}},
+            "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
+            {"Person's Name": {"label": "NER_PERSON"}},
         ):
-            with patch(
-                "pbd_toolkit.core.engines.gliner_engine.config_ainer_sorted",
-                {"Person's Name": {"label": "NER_PERSON"}},
-            ):
-                processor.process_text("John Doe test@example.com", "/test/file.txt")
+            processor.process_text("John Doe test@example.com", "/test/file.txt")
 
         assert {m.engine for m in pmc.pii_matches} == {"regex", "gliner"}
 
@@ -95,7 +91,9 @@ class TestMultipleEnginesIntegration:
         mock_config = Mock(spec=Config)
         mock_config.use_regex = True
         mock_config.use_ner = True
-        mock_config.regex_pattern = re.compile(r"(other)|(test@example\.com)")
+        mock_config.regex_pattern = compile_regex_rules(
+            [{"label": "REGEX_EMAIL", "expression": r"test@example\.com"}]
+        )
         mock_config.ner_model = Mock()
         mock_config.ner_labels = ["Person's Name"]
         mock_config.ner_threshold = 0.5
@@ -113,10 +111,6 @@ class TestMultipleEnginesIntegration:
         processor = TextProcessor(mock_config, pmc)
 
         # Process text - regex should still work
-        with patch(
-            "pbd_toolkit.core.engines.regex_engine.config_regex_sorted",
-            {1: {"label": "REGEX_EMAIL"}},
-        ):
-            processor.process_text("test@example.com", "/test/file.txt")
+        processor.process_text("test@example.com", "/test/file.txt")
 
         assert [m.text for m in pmc.pii_matches] == ["test@example.com"]

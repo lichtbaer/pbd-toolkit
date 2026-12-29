@@ -37,6 +37,7 @@ from pbd_toolkit.core.entity_types import (
     context_requirement_for,
     validation_rule_for,
 )
+from pbd_toolkit.core.regex_rules import rule_for_group
 from pbd_toolkit.core.regex_runtime import (
     RegexWorkerError,
     evaluate_regex,
@@ -77,20 +78,7 @@ _logger = logging.getLogger("pbd-toolkit")
 
 # configure support match types
 config = load_config_types()
-config_ainer = config["ai-ner"]
-config_regex = config["regex"]
-
-config_regex_sorted: dict[int, dict] = {}
-
-# The regex engine compiles all patterns into a single alternation (e.g. bank account |
-# email | phone | …) for performance: one pass over the text matches every type at once.
-# The trade-off is that the matched capture-group *position* is the only way to determine
-# which PII type fired.  This dict maps group position → config entry for O(1) lookup.
-for conf in config_regex:
-    config_regex_sorted[conf["regex_compiled_pos"]] = conf
-
-# NER engines return a label string (e.g. "PERSON", "IBAN") rather than a group index,
-# so a term → config entry mapping is sufficient.
+config_ainer = config.get("ai-ner", [])
 config_ainer_sorted: dict[str, dict] = {}
 
 for conf in config_ainer:
@@ -487,45 +475,26 @@ class PiiMatchContainer:
                 )
 
     def add_matches_regex(self, matches: re.Match | None, path: str) -> None:
-        """Add a match from the combined regex engine.
+        """Record a full match, resolving its outer rule by name."""
+        if matches is None or matches.start() == matches.end():
+            return
+        entry = rule_for_group(matches.lastgroup)
+        if entry and "validation" in entry:
+            from pbd_toolkit.validators import get_validator
 
-        The combined regex matches multiple PII types in a single pass (email, phone,
-        IBAN, …).  The capture-group index identifies which type fired; ``config_regex_sorted``
-        maps that index to the config entry.  Post-match validation (Luhn, IBAN checksum,
-        etc.) is applied before recording to eliminate false positives common in raw regex
-        matching.
-        """
-        if matches is not None:
-            type: str | None = None
-            config_entry: dict | None = None
+            validator = get_validator(entry["validation"])
+            if validator is not None:
+                result = validator.validate(matches.group())
+                if not (result[0] if isinstance(result, tuple) else result):
+                    return
 
-            for idx, item in enumerate(matches.groups()):
-                if item is not None:
-                    config_entry = config_regex_sorted.get(idx)
-                    if config_entry is None:
-                        return  # unknown regex group index, skip
-                    type = config_entry["label"]
-                    break
-
-            # Validate if validation is required
-            if config_entry and "validation" in config_entry:
-                from pbd_toolkit.validators import get_validator
-
-                validator = get_validator(config_entry["validation"])
-                if validator is not None:
-                    result = validator.validate(matches.group())
-                    # CreditCardValidator returns Tuple[bool, str|None]; others return bool
-                    is_valid = result[0] if isinstance(result, tuple) else result
-                    if not is_valid:
-                        return
-
-            # `type` may legitimately be None here (e.g. a standalone compiled
-            # pattern with no capture groups, outside the "combined" alternation
-            # this method is primarily designed for) — __add_match tolerates it
-            # (guards internally with `if type`), so this is intentional, not a
-            # bug: see `_run_finditer`'s "REGEX_MATCH" fallback in regex_engine.py
-            # for the equivalent case in the primary detection path.
-            self.__add_match(text=matches.group(), file=path, type=type, engine="regex")  # type: ignore[arg-type]
+        self.__add_match(
+            text=matches.group(),
+            file=path,
+            type=entry["label"] if entry else "REGEX_MATCH",
+            engine="regex",
+            char_offset=matches.start(),
+        )
 
     def add_matches_ner(self, matches: list[dict] | None, path: str) -> None:
         """Add matches from the GLiNER NER engine.

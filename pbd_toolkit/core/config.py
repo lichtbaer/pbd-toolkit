@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
 from pbd_toolkit.core import constants
 from pbd_toolkit.core.llm_endpoints import require_multimodal_base_url
+from pbd_toolkit.core.regex_rules import compile_regex_rules
 from pbd_toolkit.core.resources import load_config_types
 from pbd_toolkit.core.scan_options import OPTION_NAMES, ScanOptions
 
@@ -595,8 +596,8 @@ class Config:
         if config.use_multimodal:
             config.multimodal_api_base = require_multimodal_base_url(config)
 
-        # Load regex pattern
-        config._load_regex_pattern()
+        if config.use_regex:
+            config._load_regex_pattern()
 
         # Load NER model if needed
         if config.use_ner:
@@ -648,49 +649,24 @@ class Config:
             self.engine_concurrency_limits = cleaned
 
     def _load_regex_pattern(self) -> None:
-        """Load and compile regex pattern from config file."""
+        """Clear stale rules and fail the scan if the replacement cannot compile."""
+        self.regex_pattern = None
         try:
-            config_data = load_config_types()
-            regex_entries = config_data.get("regex", [])
-            # Validate positional mapping contract: the combined regex is compiled as a
-            # sequence of capturing groups, and match group index (0-based) is used to
-            # map back to config entries. This only works reliably when the configured
-            # regex_compiled_pos values are unique and match the entry order.
-            if self.logger and regex_entries:
-                seen: set[int] = set()
-                invalid_pos = False
-                for i, entry in enumerate(regex_entries):
-                    pos = entry.get("regex_compiled_pos")
-                    if not isinstance(pos, int):
-                        invalid_pos = True
-                        continue
-                    if pos in seen:
-                        invalid_pos = True
-                    seen.add(pos)
-                    if pos != i:
-                        # This is a soft warning: the mapping logic in matches/engines
-                        # relies on pos==index today.
-                        self.logger.warning(
-                            "Regex config mapping may be inconsistent: "
-                            f"entry '{entry.get('label', '<unknown>')}' has regex_compiled_pos={pos} "
-                            f"but appears at index {i}."
-                        )
-                if invalid_pos:
-                    self.logger.warning(
-                        "Regex config contains invalid or duplicate 'regex_compiled_pos' values. "
-                        "Match type mapping may be incorrect."
-                    )
-            regex_supported = [
-                r"{}".format(entry["expression"]) for entry in regex_entries
-            ]
-
-            if regex_supported:
-                rxstr_all = "(" + ")|(".join(regex_supported) + ")"
-                # Make regex detection robust to case variants by default.
-                self.regex_pattern = re.compile(rxstr_all, flags=re.IGNORECASE)
-        except (FileNotFoundError, json.JSONDecodeError, KeyError, re.error) as e:
-            self.logger.warning(f"Failed to load regex pattern: {e}")
-            self.regex_pattern = None
+            data = load_config_types()
+            if not isinstance(data, dict):
+                raise ValueError("Expected a configuration object")
+            entries = data.get("regex", [])
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Failed to load regex rules: {exc}") from exc
+        pattern = compile_regex_rules(entries)
+        if self.logger and any(
+            entry.get("regex_compiled_pos", i) != i for i, entry in enumerate(entries)
+        ):
+            self.logger.warning(
+                "Ignoring inconsistent legacy regex_compiled_pos values. "
+                "Each expression uses its own label and validator."
+            )
+        self.regex_pattern = pattern
 
     def _load_ner_model(self) -> None:
         """Load NER model and labels.

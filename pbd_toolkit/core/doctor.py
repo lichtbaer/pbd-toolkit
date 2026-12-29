@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import re
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from pbd_toolkit.core.regex_rules import compile_regex_rules
 from pbd_toolkit.core.resources import load_config_types
 
 
@@ -91,11 +91,14 @@ def run_benchmark(
         cfg = _lct()
         regex_entries = cfg.get("regex", [])
         if regex_entries:
-            patterns = [r"{}".format(e["expression"]) for e in regex_entries]
-            combined = "(" + ")|(".join(patterns) + ")"
-            pattern = re.compile(combined, flags=re.IGNORECASE)
+            from pbd_toolkit.core.config import Config
+            from pbd_toolkit.core.engines.regex_engine import RegexEngine
+
+            engine = RegexEngine(
+                Config(use_regex=True, regex_pattern=compile_regex_rules(regex_entries))
+            )
             t0 = time.perf_counter()
-            matches = list(pattern.finditer(text))
+            matches = engine.detect(text)
             elapsed = time.perf_counter() - t0
             issues.append(
                 DoctorIssue(
@@ -203,6 +206,8 @@ def run_doctor(
     # --- Load config_types.json ---
     try:
         cfg = load_config_types()
+        if not isinstance(cfg, dict):
+            raise ValueError("Expected a configuration object")
     except Exception as e:
         return DoctorReport(
             ok=False,
@@ -219,17 +224,17 @@ def run_doctor(
     if not isinstance(cfg.get("ai-ner", None), list):
         issues.append(DoctorIssue("error", "config['ai-ner'] must be a list"))
 
-    # Validate regex entries + mapping contract + compile test
+    # Legacy positions are diagnostic only. Compile using the actual scan path.
     regex_entries = (
         cfg.get("regex", []) if isinstance(cfg.get("regex", None), list) else []
     )
     seen_pos: set[int] = set()
     mapping_mismatch = 0
-    compile_errors = 0
-    patterns: list[str] = []
+    invalid_schema = False
 
     for idx, entry in enumerate(regex_entries):
         if not isinstance(entry, dict):
+            invalid_schema = True
             issues.append(DoctorIssue("error", f"regex[{idx}] must be an object"))
             continue
 
@@ -237,27 +242,19 @@ def run_doctor(
         expr = entry.get("expression")
         pos = entry.get("regex_compiled_pos")
 
-        if not isinstance(label, str) or not label:
-            issues.append(DoctorIssue("error", f"regex[{idx}] missing/invalid 'label'"))
-        if not isinstance(expr, str) or not expr:
-            issues.append(
-                DoctorIssue("error", f"regex[{idx}] missing/invalid 'expression'")
-            )
-        else:
-            patterns.append(expr)
-            try:
-                re.compile(expr)
-            except re.error as e:
-                compile_errors += 1
+        for field_name, value in (("label", label), ("expression", expr)):
+            if not isinstance(value, str) or not value:
+                invalid_schema = True
                 issues.append(
-                    DoctorIssue("error", f"regex[{idx}] '{label}': invalid regex: {e}")
+                    DoctorIssue("error", f"regex[{idx}] missing/invalid '{field_name}'")
                 )
-
+        if "regex_compiled_pos" not in entry:
+            continue
         if not isinstance(pos, int):
             issues.append(
                 DoctorIssue(
                     "warning",
-                    f"regex[{idx}] '{label}': missing/invalid regex_compiled_pos",
+                    f"regex[{idx}] '{label}': invalid legacy regex_compiled_pos (ignored)",
                 )
             )
         else:
@@ -276,27 +273,23 @@ def run_doctor(
             DoctorIssue(
                 "warning",
                 f"{mapping_mismatch} regex entries have regex_compiled_pos that does not match their list index; "
-                "match type mapping may be incorrect.",
+                "these legacy positions are ignored.",
             )
         )
-
-    if patterns and compile_errors == 0:
-        try:
-            combined = "(" + ")|(".join(patterns) + ")"
-            re.compile(combined, flags=re.IGNORECASE)
-        except re.error as e:
-            issues.append(
-                DoctorIssue("error", f"Combined regex failed to compile: {e}")
-            )
 
     details["regex_count"] = len(regex_entries)
-    if compile_errors == 0 and regex_entries:
-        issues.append(
-            DoctorIssue(
-                "info",
-                f"All {len(regex_entries)} regex pattern(s) compile successfully ✓",
+    if not invalid_schema and isinstance(cfg.get("regex"), list):
+        try:
+            compile_regex_rules(regex_entries)
+        except ValueError as exc:
+            issues.append(DoctorIssue("error", str(exc)))
+        else:
+            issues.append(
+                DoctorIssue(
+                    "info",
+                    f"All {len(regex_entries)} regex pattern(s) compile successfully ✓",
+                )
             )
-        )
 
     # --- Optional dependency checks with version info ---
     dep_results: dict[str, str] = {}

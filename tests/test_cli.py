@@ -61,13 +61,15 @@ class TestCliScan:
 
     def test_scan_no_detection_method_enabled(self, temp_dir):
         """Test scan without any engine flag fails with EXIT_INVALID_ARGUMENTS."""
+        out_dir = Path(temp_dir) / "reports"
         result = runner.invoke(
             app,
-            ["scan", temp_dir, "--quiet"],
+            ["scan", temp_dir, "--quiet", "--output-dir", str(out_dir)],
             catch_exceptions=False,
         )
         assert result.exit_code == constants.EXIT_INVALID_ARGUMENTS
         assert "detection method" in result.output.lower()
+        assert not list(out_dir.glob("*_findings*"))
 
     def test_scan_json_format_writes_output_file(self, temp_dir):
         """Test scan --format json produces a findings file with the expected shape."""

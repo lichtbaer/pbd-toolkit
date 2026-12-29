@@ -16,8 +16,10 @@ def _evaluate(line: bytes) -> None:
         for match in pattern.finditer(text):
             # Return only positions. Send each hit before looking for the next
             # one, which can itself time out. Labels and validation stay local.
-            groups = (i for i, (start, _) in enumerate(match.regs[1:]) if start >= 0)
-            print(match.start(), match.end(), *groups, flush=True)
+            # The named outer group closes last, even with nested captures.
+            # Return its index as a compact wire ID, never inner capture data.
+            if match.start() != match.end():
+                print(match.start(), match.end(), match.lastindex or 0, flush=True)
     print("done", flush=True)
 
 

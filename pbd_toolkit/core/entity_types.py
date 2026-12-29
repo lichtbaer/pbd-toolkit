@@ -147,6 +147,7 @@ LABEL_TO_CANONICAL: dict[str, str] = {
     # ── gliner / spaCy NER (NER_*) ───────────────────────────────────────
     "NER_PERSON": PERSON,
     "NER_LOCATION": LOCATION,
+    "NER_ORGANIZATION": ORGANIZATION,
     "NER_HEALTH": HEALTH,
     "NER_PASSWORD": CREDENTIALS,
     "NER_BIOMETRIC": BIOMETRIC,

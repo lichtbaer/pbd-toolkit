@@ -56,7 +56,7 @@ The exact extract-msg pin in pyproject.toml and requirements-dev.txt
 prevents an untested parser version from entering a fresh installation.
 The lock update is limited to extract-msg and its new CSS dependencies
 tinycss2 and webencodings. CI generates one 16-file synthetic OLE2 corpus
-using 0.58.3 and shares it as an artifact between Python 3.11 and 3.12.
+using 0.58.3 and shares it as an artifact across Python 3.11, 3.12 and 3.13.
 Every parser runs in a fresh environment against those hash-verified bytes.
 The non-parser dependencies stay at the exported locked baseline; the
 production parser pin is overridden only in disposable compatibility tests.
@@ -74,7 +74,7 @@ incomplete coverage. Historical parsers are never used for rendering/deployment.
 
 The normal jobs run full regression, type, lint, wheel, detection, extraction
 and dependency-audit gates. Additional jobs perform fresh, unconstrained pip
-source installations on 3.11/3.12 and build the minimal and office Docker
+source installations on 3.11, 3.12 and 3.13 and build the minimal and office Docker
 variants. The same runtime-only MSG smoke test runs in the installed wheel,
 fresh pip environment and Docker image, outside the source tree. It checks
 real header/body/HTML/CSV-attachment findings, complete JSON coverage and the
@@ -88,6 +88,7 @@ Local reproduction (from the checkout, using the CI uv version):
 bash scripts/test_msg_parsers.sh generate /path/to/corpus 3.12
 bash scripts/test_msg_parsers.sh compare /path/to/corpus 3.11
 bash scripts/test_msg_parsers.sh compare /path/to/corpus 3.12
+bash scripts/test_msg_parsers.sh compare /path/to/corpus 3.13
 /path/to/installed/bin/python -I scripts/test_msg_install.py
 ```
 

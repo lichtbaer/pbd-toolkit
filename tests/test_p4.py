@@ -196,6 +196,8 @@ def test_scanner_reports_unsupported(corpus, tmp_path):
         ".png",
         ".tiff",
     }
+    # Packaging must see only the original corpus, regardless of test order.
+    assert not (root / "reports").exists()
 
 
 def test_package(corpus, tmp_path):

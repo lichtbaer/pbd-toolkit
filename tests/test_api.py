@@ -324,28 +324,22 @@ class TestAPIKeyAuth:
 class TestCORS:
     """Verify CORS configuration uses safe defaults."""
 
-    def test_default_origins_not_wildcard(self, tmp_path):
-        db_path = str(tmp_path / "cors.db")
-        app = create_app(analytics_db_path=db_path, allow_unauthenticated=True)
-        # Check that CORS middleware is configured with non-wildcard origins
-        from starlette.middleware.cors import CORSMiddleware as _CM
+    def test_default_origins_not_wildcard(self, client):
+        from starlette.middleware.cors import CORSMiddleware
 
-        for mw in app.user_middleware:
-            if mw.cls is _CM:
-                assert "*" not in mw.kwargs.get("allow_origins", [])
-                break
+        cors = next(m for m in client.app.user_middleware if m.cls is CORSMiddleware)
+        assert "*" not in cors.kwargs["allow_origins"]
 
     def test_wildcard_disables_credentials(self, tmp_path):
+        from starlette.middleware.cors import CORSMiddleware
+
         db_path = str(tmp_path / "cors2.db")
         app = create_app(
             analytics_db_path=db_path, cors_origins=["*"], allow_unauthenticated=True
         )
-        from starlette.middleware.cors import CORSMiddleware as _CM
-
-        for mw in app.user_middleware:
-            if mw.cls is _CM:
-                assert mw.kwargs.get("allow_credentials") is False
-                break
+        with TestClient(app):
+            cors = next(m for m in app.user_middleware if m.cls is CORSMiddleware)
+            assert cors.kwargs["allow_credentials"] is False
 
 
 class TestGroupByValidation:
@@ -473,26 +467,23 @@ class TestSecureByDefault:
 class TestScanWorkers:
     """Verify the scan worker-thread count is configurable."""
 
-    def test_default_worker_count(self, tmp_path):
-        db_path = str(tmp_path / "workers.db")
-        app = create_app(analytics_db_path=db_path, allow_unauthenticated=True)
-        scanner_service = app.state.scanner_service
-        assert scanner_service._executor._max_workers == 2
+    def test_default_worker_count(self, client):
+        assert client.app.state.scanner_service._executor._max_workers == 2
 
     def test_custom_worker_count(self, tmp_path):
         db_path = str(tmp_path / "workers2.db")
         app = create_app(
             analytics_db_path=db_path, allow_unauthenticated=True, scan_workers=5
         )
-        scanner_service = app.state.scanner_service
-        assert scanner_service._executor._max_workers == 5
+        with TestClient(app):
+            assert app.state.scanner_service._executor._max_workers == 5
 
     def test_worker_count_from_env(self, tmp_path, monkeypatch):
         monkeypatch.setenv("PBD_SCAN_WORKERS", "7")
         db_path = str(tmp_path / "workers3.db")
         app = create_app(analytics_db_path=db_path, allow_unauthenticated=True)
-        scanner_service = app.state.scanner_service
-        assert scanner_service._executor._max_workers == 7
+        with TestClient(app):
+            assert app.state.scanner_service._executor._max_workers == 7
 
 
 class TestDocsRequireAuth:
@@ -605,9 +596,10 @@ class TestTrustedProxyRateLimit:
         )
 
     def test_env_var_enables_trusted_proxy(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("PBD_TRUST_PROXY_HEADERS", "1")
-        app, _ = self._app(tmp_path, "rl_env", trust=None)
         from pbd_toolkit.api.middleware import RateLimitMiddleware
 
-        stack = [m for m in app.user_middleware if m.cls is RateLimitMiddleware]
-        assert stack and stack[0].kwargs["trust_proxy_headers"] is True
+        monkeypatch.setenv("PBD_TRUST_PROXY_HEADERS", "1")
+        app, _ = self._app(tmp_path, "rl_env", trust=None)
+        with TestClient(app):
+            stack = [m for m in app.user_middleware if m.cls is RateLimitMiddleware]
+            assert stack and stack[0].kwargs["trust_proxy_headers"] is True

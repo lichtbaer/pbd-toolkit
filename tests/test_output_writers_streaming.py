@@ -162,7 +162,7 @@ def test_jsonl_writer_streams_and_appends_metadata(tmp_path):
     assert last["_metadata"]["k"] == "v"
 
 
-def test_xlsx_writer_streams_rows(tmp_path):
+def test_xlsx_writer_streams_rows(tmp_path, request):
     out = tmp_path / "findings.xlsx"
     writer = create_output_writer("xlsx", str(out))
 
@@ -181,6 +181,7 @@ def test_xlsx_writer_streams_rows(tmp_path):
     import openpyxl
 
     wb = openpyxl.load_workbook(str(out), read_only=True, data_only=True)
+    request.addfinalizer(wb.close)
     assert "Findings" in wb.sheetnames
     ws = wb["Findings"]
     rows = list(ws.iter_rows(values_only=True))
@@ -194,6 +195,7 @@ def test_create_output_writer_csv(tmp_path):
     """Test create_output_writer returns CsvWriter for csv format."""
     out = tmp_path / "out.csv"
     writer = create_output_writer("csv", str(out))
+    writer.finalize()
     assert isinstance(writer, CsvWriter)
 
 
@@ -201,6 +203,7 @@ def test_create_output_writer_json(tmp_path):
     """Test create_output_writer returns JsonWriter for json format."""
     out = tmp_path / "out.json"
     writer = create_output_writer("json", str(out))
+    writer.finalize()
     assert isinstance(writer, JsonWriter)
 
 
@@ -208,6 +211,7 @@ def test_create_output_writer_jsonl(tmp_path):
     """Test create_output_writer returns JsonlWriter for jsonl format."""
     out = tmp_path / "out.jsonl"
     writer = create_output_writer("jsonl", str(out))
+    writer.finalize()
     assert isinstance(writer, JsonlWriter)
 
 
@@ -215,6 +219,7 @@ def test_create_output_writer_defaults_to_csv(tmp_path):
     """Test create_output_writer defaults to CSV for unknown format."""
     out = tmp_path / "out.csv"
     writer = create_output_writer("unknown", str(out))
+    writer.finalize()
     assert isinstance(writer, CsvWriter)
 
 

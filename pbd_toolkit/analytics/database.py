@@ -138,17 +138,16 @@ class AnalyticsDatabase:
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
             # Contains the paths of files with findings.
             create_private(self._path)
-            conn = sqlite3.connect(self._path, check_same_thread=False)
-            conn.execute("PRAGMA journal_mode=WAL;")
-            conn.execute("PRAGMA foreign_keys=ON;")
-            conn.row_factory = sqlite3.Row
-            self._conn = conn
+            self._conn = sqlite3.connect(self._path, check_same_thread=False)
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA foreign_keys=ON;")
+            self._conn.row_factory = sqlite3.Row
             self._apply_migrations()
         except Exception as exc:
+            self.close()
             self._logger.warning(
                 "AnalyticsDatabase: failed to open '%s': %s", self._path, exc
             )
-            self._conn = None
 
     def _apply_migrations(self) -> None:
         """Apply schema migrations based on ``PRAGMA user_version``."""

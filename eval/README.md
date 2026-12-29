@@ -1,6 +1,6 @@
 # Detection-quality evaluation harness
 
-[Synthetische Testdaten direkt nutzen (P0)](p0.md) · [Testdatenplan](testdatenplan.md)
+[Synthetische Testdaten direkt nutzen (P0)](p0.md) · [P2 – Last, OCR und Modelle](p2/README.md) · [Testdatenplan](testdatenplan.md)
 
 This package measures **precision / recall / F1** of the detection engines against an
 annotated ground-truth dataset, grouped by *canonical* entity type
@@ -122,3 +122,9 @@ Run `python -m scripts.generate_p1` from the repository root to generate the
 [German and English P1 datasets](p1/README.md), their scan directory and extraction
 manifest under `dist/p1/`. The P1 tests cover per-type detection, challenging
 negative examples, CLI JSON and CSV reports, and the API scanner service.
+
+## Synthetic document images (P3)
+
+Run `python -m scripts.generate_p3` to build 48 paired PNG and JPEG fixtures with
+reference text, annotated pixel bounds and checksums. The [P3 guide](p3/README.md)
+covers the local German OCR benchmark and the separate vision model profile.

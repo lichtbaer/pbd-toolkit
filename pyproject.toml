@@ -20,6 +20,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
   "beautifulsoup4",
@@ -49,7 +50,7 @@ pbd-toolkit = "pbd_toolkit.core.cli:cli"
 
 [project.optional-dependencies]
 image-privacy = [
-  "tifffile>=2025.1.10,<2026",
+  "tifffile>=2025.1.10,<2027",
   "pydicom>=3.0.1,<4",
   "zxing-cpp>=3.0,<4",
   "pillow-heif>=1.1,<2",
@@ -92,7 +93,9 @@ office = [
   "PyYAML~=6.0.3",
 ]
 images = ["Pillow>=10.0.0"]
-gliner = ["gliner~=0.2.26"]
+# Earlier GLiNER caps Transformers below the DeBERTa fix for PyTorch 2.16
+# (torch.jit.script was removed). Keep the same floors in the all extra.
+gliner = ["gliner~=0.2.31", "transformers>=5.27.1,<6"]
 spacy = ["spacy>=3.7.0"]
 # Floor: older releases have known advisories or cannot be imported any more.
 llm = ["pydantic-ai>=1.107.7,<3.0.0", "pydantic>=2.0.0", "requests>=2.31.0"]
@@ -117,7 +120,8 @@ all = [
   "olefile>=0.46,<1.0.0",
   "PyYAML~=6.0.3",
   "Pillow>=10.0.0",
-  "gliner~=0.2.26",
+  "gliner~=0.2.31",
+  "transformers>=5.27.1,<6",
   "spacy>=3.7.0",
   "pydantic-ai>=1.107.7,<3.0.0",
   "pydantic>=2.0.0",
@@ -141,7 +145,7 @@ p4 = [
   "pillow-heif>=1.1,<2",
   "nibabel>=5.3,<6",
   "pynrrd>=1.1,<2",
-  "tifffile>=2025.1.10,<2026",
+  "tifffile>=2025.1.10,<2027",
 ]
 
 [tool.setuptools.packages.find]
