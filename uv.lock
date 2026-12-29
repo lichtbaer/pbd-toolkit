@@ -1093,7 +1093,7 @@ wheels = [
 
 [[package]]
 name = "extract-msg"
-version = "0.58.3"
+version = "0.60.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -1102,11 +1102,12 @@ dependencies = [
     { name = "olefile" },
     { name = "red-black-tree-mod" },
     { name = "rtfde" },
+    { name = "tinycss2" },
     { name = "tzlocal" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/aa/d0/4f5afd5f2ce9ca7cd9f5d01ff5a1c41b9e61062037d809665872841b445d/extract_msg-0.58.3.tar.gz", hash = "sha256:2033871f1e6d475d82e7b726d3ec15c92bccff46094015d60f4d4dbfeadeb44b", size = 355552, upload-time = "2026-11-23T06:00:55.861Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/08/05/efcf62086a05bfe29b889c63a8a21761ae45d652ce5783b7b25e61d5809f/extract_msg-0.60.1.tar.gz", hash = "sha256:ba30b35d426deac75fe6bdbbc6febd3e1d267916870b7f61e4cdb0192d14833d" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/fb/f8f5d04fc9cb244b406c71e096c7fc96494840961e50d26e5e02ff0f622e/extract_msg-0.58.3-py3-none-any.whl", hash = "sha256:3a261d23bd6e0bb294ef4a519646ffc35cf520498e38eccf2b99bb7855b38814", size = 343762, upload-time = "2026-11-23T06:00:54.432Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/d7/f410c2c9f3fe148b795efaf766acc64c4360ce35b57b9e11ebf4f44aef95/extract_msg-0.60.1-py3-none-any.whl", hash = "sha256:19a5f530ee5862aad5fc197201f94c38baea1e630884c35c491212648f4163c7" },
 ]
 
 [[package]]
@@ -3082,9 +3083,9 @@ requires-dist = [
     { name = "babel", marker = "extra == 'dev'", specifier = ">=2.14.0" },
     { name = "beautifulsoup4" },
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "extract-msg", specifier = ">=0.41,<0.59" },
-    { name = "extract-msg", marker = "extra == 'all'", specifier = ">=0.41,<0.59" },
-    { name = "extract-msg", marker = "extra == 'office'", specifier = ">=0.41,<0.59" },
+    { name = "extract-msg", specifier = "==0.60.1" },
+    { name = "extract-msg", marker = "extra == 'all'", specifier = "==0.60.1" },
+    { name = "extract-msg", marker = "extra == 'office'", specifier = "==0.60.1" },
     { name = "faiss-cpu", marker = "extra == 'all'", specifier = ">=1.7.4" },
     { name = "faiss-cpu", marker = "extra == 'vector'", specifier = ">=1.7.4" },
     { name = "fastapi", marker = "extra == 'all'", specifier = ">=0.104.0" },
@@ -5140,6 +5141,18 @@ wheels = [
 ]
 
 [[package]]
+name = "tinycss2"
+version = "1.5.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "webencodings" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a3/ae/2ca4913e5c0f09781d75482874c3a95db9105462a92ddd303c7d285d3df2/tinycss2-1.5.1.tar.gz", hash = "sha256:d339d2b616ba90ccce58da8495a78f46e55d4d25f9fd71dfd526f07e7d53f957", size = 88195, upload-time = "2025-11-23T10:29:10.082Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/45/c7b5c3168458db837e8ceab06dc77824e18202679d0463f0e8f002143a97/tinycss2-1.5.1-py3-none-any.whl", hash = "sha256:3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661", size = 28404, upload-time = "2025-11-23T10:29:08.676Z" },
+]
+
+[[package]]
 name = "tokenizers"
 version = "0.23.3"
 source = { registry = "https://pypi.org/simple" }
@@ -5533,6 +5546,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/7f/17/1d8e575b263d0d928c6939992e9b1b312ec52e431f2deb3f3482a5f1a738/weasel-1.1.0.tar.gz", hash = "sha256:9d7a05e976956a2506e9b0c7615187b0591f7922153070a98e8bb25272892639", size = 43240, upload-time = "2026-12-09T23:26:35.224Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1a/33/6ef38da43061db1645f87cfaef12989b75a01f1fb7bae65d891706a36e53/weasel-1.1.0-py3-none-any.whl", hash = "sha256:032e1df5a2d017689bbf1bc8e39cb33b521ea6eabf1f4c324ed02fcd961da884", size = 55248, upload-time = "2026-12-09T23:26:34.063Z" },
+]
+
+[[package]]
+name = "webencodings"
+version = "0.6.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/a0/8fd707bcb776a7be556bad06a2ea5fb9bd519df78ef8e26f70ccf0f38bff/webencodings-0.6.1.tar.gz", hash = "sha256:565f9ad031c702dae404e27a099e3e09186a3ab1b9520f06d215502b651fd910", size = 15001, upload-time = "2026-08-15T14:22:57.549Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/77/c6/040cbc72480d789a5f40d63fb484d3106554c4dfa2d2b70ad5022057750f/webencodings-0.6.1-py3-none-any.whl", hash = "sha256:7fab6269c8bf237c657876b52058ccb182e861518d1c695c1a9aaa8c1c105d5b", size = 8745, upload-time = "2026-08-15T14:22:56.31Z" },
 ]
 
 [[package]]

@@ -78,6 +78,44 @@ jobs:
           uv run --frozen python -m pbd_toolkit eval-extraction eval/datasets/extraction/manifest.json \
             --fail-under 1.0
 
+  msg-parser-matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install uv and locked dependencies
+        run: |
+          python -m pip install "uv==${UV_VERSION}"
+          uv sync --frozen --python 3.12 ${SYNC_EXTRAS}
+
+      - name: Generate the synthetic corpus with the previous parser
+        env:
+          PBD_MSG_FIXTURES_DIR: ${{ runner.temp }}/msg-fixtures
+        run: |
+          uv pip install --python .venv/bin/python --no-deps --reinstall extract-msg==0.58.3
+          .venv/bin/python -c 'import os; from pathlib import Path; from tests.test_msg_fixed_fixtures import build_corpus; build_corpus(Path(os.environ["PBD_MSG_FIXTURES_DIR"]))'
+          sha256sum "$PBD_MSG_FIXTURES_DIR"/*.msg > "$RUNNER_TEMP/msg-fixtures.sha256"
+
+      - name: Compare parsers using identical fixtures (no rendering)
+        env:
+          PBD_MSG_FIXTURES_DIR: ${{ runner.temp }}/msg-fixtures
+        run: |
+          failed=0
+          for version in 0.58.3 0.59.0 0.60.0 0.60.1; do
+            echo "::group::extract-msg $version"
+            uv pip install --python .venv/bin/python --no-deps --reinstall "extract-msg==$version"
+            sha256sum --check "$RUNNER_TEMP/msg-fixtures.sha256"
+            .venv/bin/python -m pytest -q tests/test_msg_fixed_fixtures.py || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -104,7 +142,10 @@ jobs:
       - name: Ruff
         run: |
           uv run --frozen ruff check pbd_toolkit scripts tests
-          uv run --frozen ruff format --check pbd_toolkit scripts tests
+          uv run --frozen ruff format --check pbd_toolkit scripts tests || {
+            uv run --frozen ruff format --diff pbd_toolkit scripts tests
+            exit 1
+          }
 
   wheel:
     runs-on: ubuntu-latest
