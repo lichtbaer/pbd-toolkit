@@ -463,16 +463,16 @@ class TestConfigurableConstants:
 class TestProtocolConformance:
     """Verify that output writers conform to OutputWriterProtocol."""
 
-    def test_writers_satisfy_output_writer_protocol(self):
+    def test_writers_satisfy_output_writer_protocol(self, tmp_path):
         """All concrete writers implement the OutputWriterProtocol interface."""
-        import tempfile
-
         from pbd_toolkit.core.protocols import OutputWriterProtocol
         from pbd_toolkit.core.writers import CsvWriter, JsonlWriter, JsonWriter
 
-        with tempfile.NamedTemporaryFile(suffix=".tmp") as f:
-            for cls in (CsvWriter, JsonWriter, JsonlWriter):
-                instance = cls(f.name)
+        for cls in (CsvWriter, JsonWriter, JsonlWriter):
+            instance = cls(str(tmp_path / cls.__name__))
+            try:
                 assert isinstance(instance, OutputWriterProtocol), (
                     f"{cls.__name__} instance does not satisfy OutputWriterProtocol"
                 )
+            finally:
+                instance.finalize()
