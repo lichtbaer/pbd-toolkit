@@ -24,6 +24,8 @@ from pbd_toolkit.file_processors import image_containers
 from pbd_toolkit.file_processors.image_processor import ImageProcessor
 
 if TYPE_CHECKING:
+    from xml.etree.ElementTree import Element
+
     from pbd_toolkit.core.config import Config
 
 _DICOM = {".dcm", ".dicom"}
@@ -43,6 +45,7 @@ _EXTENSIONS = (
     }
 )
 _RASTER = ("JPEG", "PNG", "GIF", "BMP", "TIFF", "WEBP", "AVIF", "PSD")
+_SVG_URL = re.compile(r"\burl\s*\(", re.IGNORECASE)
 MAX_TEXT = 65536
 
 
@@ -417,6 +420,30 @@ def _page(
     yield from _pixels(image, config, deadline, page, prefix)
 
 
+def _svg_text(node: Element, deadline: float | None) -> Iterator[str]:
+    """Keep inline spans in reading order without merging separate text blocks."""
+    parts = [node.text or ""]
+    # Each tail belongs after the entire span, including its nested children.
+    stack: list[tuple[Iterator[Element], str | None]] = [(iter(node), None)]
+    while stack:
+        if deadline is not None and time.monotonic() >= deadline:
+            record_skip("image_timeout")
+            return
+        children, tail = stack[-1]
+        child = next(children, None)
+        if child is None:
+            stack.pop()
+            if tail:
+                parts.append(tail)
+        elif child.tag.rsplit("}", 1)[-1] == "tspan":
+            parts.append(child.text or "")
+            stack.append((iter(child), child.tail))
+        else:
+            yield "".join(parts).strip()
+            parts = [child.tail or ""]
+    yield "".join(parts).strip()
+
+
 def _svg(data: bytes, config: Config, deadline: float | None) -> Iterator[Signal]:
     """Read XML text and inline raster payloads, never resolve links or execute SVG."""
     root = fromstring(data, forbid_dtd=True)
@@ -430,9 +457,18 @@ def _svg(data: bytes, config: Config, deadline: float | None) -> Iterator[Signal
             record_skip("image_timeout")
             return
         tag = node.tag.rsplit("}", 1)[-1]
-        for text in (node.text, node.tail):
-            if text and text.strip():
-                yield Signal("svg.text", text.strip())
+        for name, value in node.attrib.items():
+            if name.rsplit("}", 1)[-1] == "href":
+                if tag == "image":
+                    continue  # Validate the inline payload below.
+            elif not _SVG_URL.search(value):
+                continue
+            record_skip("image_svg_resource_unsupported")
+            break
+        if tag != "tspan":
+            for text in _svg_text(node, deadline):
+                if text:
+                    yield Signal("svg.text", text)
         if tag != "image":
             if tag not in {"svg", "g", "title", "desc", "metadata", "text", "tspan"}:
                 unsupported = True
