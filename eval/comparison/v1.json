@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "case": "repeat",
+      "text": "allow@example.test, probe@example.test, allow@example.test",
+      "annotations": [
+        {
+          "type": "EMAIL",
+          "start": 0,
+          "end": 18,
+          "text": "allow@example.test"
+        },
+        {
+          "type": "EMAIL",
+          "start": 20,
+          "end": 38,
+          "text": "probe@example.test"
+        },
+        {
+          "type": "EMAIL",
+          "start": 40,
+          "end": 58,
+          "text": "allow@example.test"
+        }
+      ],
+      "sha256": {
+        "txt": "ed2f5ea18b639a25276b06ef53dffb6e1841560a726920eaebf03d74afde057c",
+        "html": "9220f480a351e36d125d163c6b93ac7cea0888726f0ac4728a6f7a7746c0ebe3",
+        "docx": "7276bf57aeca6fd3ce135d3ed8f73818467c141da8c52311e39b10af723fc72f",
+        "pdf": "fa6b69873f2079ab3bf866782f8ecf6257acc25f855cfdfe25fe5abaf0d196a9"
+      }
+    },
+    {
+      "case": "addresses",
+      "text": "Proxy 192.0.2.10, gateway 198.51.100.20, proxy 192.0.2.10",
+      "annotations": [
+        {
+          "type": "IP_ADDRESS",
+          "start": 6,
+          "end": 16,
+          "text": "192.0.2.10"
+        },
+        {
+          "type": "IP_ADDRESS",
+          "start": 26,
+          "end": 39,
+          "text": "198.51.100.20"
+        },
+        {
+          "type": "IP_ADDRESS",
+          "start": 47,
+          "end": 57,
+          "text": "192.0.2.10"
+        }
+      ],
+      "sha256": {
+        "txt": "216a9bfc58622ecad6b407504e277ad92ede5613e8fe2021b3a51aa5dc153ad5",
+        "html": "532e703b15a695a33864f2b606b6242d45042a7abd840802f21d57ca5b858d1f",
+        "docx": "5b359ca4e2d648f5f996f28576e12a7974f2e903a0c5ddc3cd382b408f0b32d1",
+        "pdf": "62324c5c46bfb050ed72bcd93fc6f279e2339fa4ebe78d3843cd088290abaf40"
+      }
+    },
+    {
+      "case": "banking",
+      "text": "IBAN DE09 0000 0000 0000 0000 01 / DE79000000000000000002",
+      "annotations": [
+        {
+          "type": "IBAN",
+          "start": 5,
+          "end": 32,
+          "text": "DE09 0000 0000 0000 0000 01"
+        },
+        {
+          "type": "IBAN",
+          "start": 35,
+          "end": 57,
+          "text": "DE79000000000000000002"
+        }
+      ],
+      "sha256": {
+        "txt": "6c2e9e71cfe8dd9690f891a7840099a8f5c7177eca25ba616790348d46fd30ce",
+        "html": "ce2ce57629e804b35a69e5f0f3724fb2a5a63cd2b3ff0beb0fc12f5a7772a445",
+        "docx": "347f67395aad05c7c72ad603c959c6c64912275b2a62c25fc8654fd73a9abf46",
+        "pdf": "38cd24549620dc497de87d14faf52b5681a1556bd6ef14b1605272a3b5df6ca0"
+      }
+    },
+    {
+      "case": "unicode",
+      "text": "§ 7 «Kontakt» & Post <dienst@example.test>",
+      "annotations": [
+        {
+          "type": "EMAIL",
+          "start": 22,
+          "end": 41,
+          "text": "dienst@example.test"
+        }
+      ],
+      "sha256": {
+        "txt": "95997538ff90d65c605848e6c2e030dfd5a9942e7d750625fd8ace37a944c94f",
+        "html": "db0fa69ed5f338a9bacbb4acfbd6148dd8c37ebc7d4863fb471512cce21214ff",
+        "docx": "d0cf7b9400b4265bfa089ed15ab11f1a4fd58380e1dc4305ef25123f818828d7",
+        "pdf": "fba15fa208dba2bae95b3387cfce9c67b00710ed3c0cac68fd318230cdc925f7"
+      }
+    },
+    {
+      "case": "overlap",
+      "text": "IP encoded in address: 192.0.2.7@example.test",
+      "annotations": [
+        {
+          "type": "EMAIL",
+          "start": 23,
+          "end": 45,
+          "text": "192.0.2.7@example.test"
+        },
+        {
+          "type": "IP_ADDRESS",
+          "start": 23,
+          "end": 32,
+          "text": "192.0.2.7"
+        }
+      ],
+      "sha256": {
+        "txt": "6f592737882539378ec0860d45353dabf32d0b980a759adfac9c06d864be13fb",
+        "html": "d4a9a6867e7936f62e3c373cc6594b86dfc791ff0a8c8aefd520844ad556406b",
+        "docx": "a34ada572fd2fd9d69280d6c2089daf46c2d00ffc7575b61018a42edb15a3963",
+        "pdf": "7b0fa1f95be8d453eec0a96a6bd320ba6c05e0e36429ef9c2f07b90aa87e11ef"
+      }
+    },
+    {
+      "case": "mixed",
+      "text": "From 203.0.113.31 to <probe@example.test>",
+      "annotations": [
+        {
+          "type": "IP_ADDRESS",
+          "start": 5,
+          "end": 17,
+          "text": "203.0.113.31"
+        },
+        {
+          "type": "EMAIL",
+          "start": 22,
+          "end": 40,
+          "text": "probe@example.test"
+        }
+      ],
+      "sha256": {
+        "txt": "57b5e7d865f942634b1969638a7bdd88aaed4b13f7dbbfd72148b95d8ddae0e0",
+        "html": "ff248f215c9514181a66cd3b383aeaca6c560a6b1ed593651ddfe01a3e01f1ed",
+        "docx": "a711a486e86eb1c5998eb41c43908d3840bf229bd1166ce619ed8aedcbff7bae",
+        "pdf": "e1f0831a7479e68c35ee33407a6e420ab120fec4298b628eee7b313d205864ee"
+      }
+    },
+    {
+      "case": "version",
+      "text": "The software version is 192.0.2.10",
+      "annotations": [],
+      "sha256": {
+        "txt": "95ae15031bdcabf37c2ed4c2be7dcff6bfe768d92787bab620cb056a25e0b879",
+        "html": "fdf401f4316a3ba3c7f686f2c2aefdc6ed589b65d4f5d3ec08c311c7fbb1067f",
+        "docx": "c64738e6f6e3e1fc76515b1ced371c2e392042afb1e92f63d8737d4f97533349",
+        "pdf": "2f128a57d11fdde061b87166b53e4d8ade90cf15af3267256f6b7ff7c04cdda8"
+      }
+    },
+    {
+      "case": "invalid",
+      "text": "Invalid IBAN DE00000000000000000001 and nobody@@example.test",
+      "annotations": [],
+      "sha256": {
+        "txt": "8ec026a02b49d2ad0f77d7a0b4808bd71cfc5af68d74d3b744d044571af55297",
+        "html": "7946baa8f75407b0c7d04e9d35bfc2e0bcbf4db759359b371af8fda3220fb136",
+        "docx": "b8df2f4dc6b65dedd8e284d439c0f92ac69a513de270c83c8389cabad1241c3c",
+        "pdf": "90443a61f3238d086e821f9b323f634c1ebf10470c5eda64a0f8e09c7775192c"
+      }
+    },
+    {
+      "case": "boundary-a",
+      "text": "Incomplete mailbox split@",
+      "annotations": [],
+      "sha256": {
+        "txt": "3c3c9155897644a84a05f5e74ebfe13830d2117949ac47149b3934cc385170cf",
+        "html": "982a0bf8261e519ad3925c7d9badc3254fe4a7c690211627965ef1bcff1299a4",
+        "docx": "a6e636edaa937a3ea01f4a6b7f9d720812ad3534efc04d117d0a2169f21eca2d",
+        "pdf": "13987198fcdf825a5fe22d441e979a276cdd7940c096ec0825210d4b9f7b1654"
+      }
+    },
+    {
+      "case": "boundary-b",
+      "text": "example.test is a reserved domain",
+      "annotations": [],
+      "sha256": {
+        "txt": "8b664f8b05a3f2117771073550f6bd65083563dfd748f3da872fe2dc8cef852d",
+        "html": "db3349bc8838e3907cff1b2347d1fb221a1855714c787fe23ce0e2581106f6cd",
+        "docx": "62d1587db982e1f92e95b543940eb2a0e1c414519399b2d89ea02ab714eeeda5",
+        "pdf": "90c43c2262be56a9110dfa9f1d6d5cd1fd3cbe19f25034860bc37a1cf4f2ee99"
+      }
+    },
+    {
+      "case": "broken",
+      "text": "",
+      "annotations": [],
+      "broken": true,
+      "sha256": {
+        "docx": "43590a67dc6fd1bdd55ade65ad3bb2261aea3aaca0d93111e2e34fe577bf43eb"
+      }
+    }
+  ]
+}
