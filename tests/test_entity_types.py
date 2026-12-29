@@ -52,6 +52,7 @@ class TestCanonicalFor:
         assert canonical_for("REGEX_IBAN") == entity_types.IBAN
         assert canonical_for("NER_FINANCIAL") == entity_types.FINANCIAL
         assert canonical_for("NER_PERSON") == entity_types.PERSON
+        assert canonical_for("NER_ORGANIZATION") == entity_types.ORGANIZATION
         assert canonical_for("VECTOR_PERSON") == entity_types.PERSON
 
     def test_cross_engine_credit_card_aliases_converge(self):

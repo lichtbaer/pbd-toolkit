@@ -1,0 +1,133 @@
+# Sheet tiles are numbered from top left in reading order.
+# Lines: x, y (top left), font size, literal or P1 annotation, optional neutral substitute.
+- id: brief
+  tile: [office, 0]
+  angle: 3
+  lines:
+    - [145, 75, 20, "KUNDENSERVICE    /    MUSTER"]
+    - [99, 147, 38, "Ihre Rückfrage zur Lieferung"]
+    - [101, 217, 25, "Wir bestätigen den Eingang Ihrer Anfrage."]
+    - [101, 258, 25, "Die Antwort erhalten Sie unter folgender Adresse."]
+    - [101, 324, 32, "{EMAIL|post@beispiel.example.test}", "Adresse noch offen"]
+    - [101, 410, 23, "Mit freundlichen Grüßen"]
+    - [101, 445, 23, "Ihr Serviceteam"]
+
+- id: visitenkarte
+  tile: [office, 1]
+  lines:
+    - [149, 77, 20, "GESTALTUNG     /     MUSTER"]
+    - [80, 161, 52, "{PERSON|Ada Probekind}", "Gestaltungsbüro"]
+    - [82, 229, 25, "Kommunikationsdesign"]
+    - [82, 332, 31, "{EMAIL|ada@example.test}", "E-Mail auf Anfrage"]
+    - [82, 383, 31, "{PHONE|030 23125 002}", "Telefon auf Anfrage"]
+
+- id: rechnung
+  tile: [office, 2]
+  lines:
+    - [57, 48, 40, "{SIGNAL_WORD|Rechnung}"]
+    - [553, 56, 20, "MUSTER"]
+    - [58, 140, 25, "Druck und Bindung"]
+    - [559, 140, 25, "42,00 EUR"]
+    - [58, 188, 25, "Versand"]
+    - [573, 188, 25, "4,00 EUR"]
+    - [58, 252, 29, "Gesamt"]
+    - [550, 252, 29, "46,00 EUR"]
+    - [58, 340, 20, "{SIGNAL_WORD|ÜBERWEISUNG}"]
+    - [241, 340, 20, "/    IBAN"]
+    - [58, 395, 35, "{IBAN|DE89 3704 0044 0532 0130 00}", "Keine Bankverbindung"]
+
+- id: mail
+  tile: [office, 3]
+  lines:
+    - [38, 78, 20, "An"]
+    - [160, 76, 24, "{EMAIL|hilfe@example.test}", "Empfänger auswählen"]
+    - [38, 132, 20, "Betreff"]
+    - [160, 130, 24, "Testzugang zum Portal"]
+    - [38, 217, 25, "Hallo zusammen,"]
+    - [38, 276, 25, "bitte prüft die Freigabe für diesen Rechner."]
+    - [38, 324, 28, "{IP_ADDRESS|192.0.2.10}", "Noch nicht zugewiesen"]
+    - [38, 414, 23, "Viele Grüße aus dem Support"]
+
+- id: arztbrief
+  tile: [notes, 0]
+  lines:
+    - [117, 41, 33, "Arztbrief    /    Muster"]
+    - [100, 146, 19, "PATIENTIN"]
+    - [100, 180, 33, "{PERSON|Lina Beispiel}", "Keine Angabe"]
+    - [100, 265, 19, "DIAGNOSE"]
+    - [100, 298, 33, "{MEDICAL_CONDITION|Migräne}", "Keine Angabe"]
+    - [100, 380, 19, "MEDIKATION"]
+    - [100, 414, 33, "{MEDICATION|Sumatriptan}", "Keine Angabe"]
+
+- id: haftnotiz
+  tile: [notes, 1]
+  angle: -3.7
+  handwriting: true
+  lines:
+    - [134, 84, 60, "Bitte zurückrufen!"]
+    - [139, 192, 52, "{PERSON|Sina Musterfeld}", "Wer ist zuständig?"]
+    - [139, 267, 55, "{PHONE|030 23125 001}", "Nummer fehlt noch"]
+    - [144, 367, 39, "Am besten vormittags"]
+
+- id: whiteboard
+  tile: [notes, 2]
+  handwriting: true
+  lines:
+    - [72, 70, 57, "Projektstart"]
+    - [78, 175, 43, "1. Testlauf vorbereiten"]
+    - [78, 250, 43, "2. Fehler melden an"]
+    - [140, 327, 50, "{EMAIL|team@example.test}", "Projektleitung"]
+
+- id: notizbuch
+  tile: [notes, 3]
+  angle: 1.5
+  handwriting: true
+  lines:
+    - [99, 69, 54, "Abholung"]
+    - [102, 166, 42, "Unterlagen abgeben bei"]
+    - [104, 239, 51, "{PERSON|Jona Musterwiese}", "der Anmeldung"]
+    - [104, 311, 43, "{ADDRESS|Testufer 7, Musterstadt}", "Adresse folgt"]
+    - [101, 407, 39, "Quittung mitnehmen!"]
+
+- id: kontoauszug
+  tile: [records, 0]
+  lines:
+    - [55, 53, 39, "Kontoauszug"]
+    - [57, 132, 19, "Kontoinhaber    /    Musterkonto"]
+    - [57, 168, 32, "{PERSON|Miro Mustertag}", "Nicht belegt"]
+    - [57, 244, 19, "IBAN"]
+    - [57, 282, 32, "{IBAN|DE44 5001 0517 5407 3249 31}", "Nicht zugewiesen"]
+    - [57, 370, 23, "BIC"]
+    - [149, 368, 27, "{BIC|TESTDEHH}", "Keine Angabe"]
+
+- id: praxis
+  tile: [records, 1]
+  lines:
+    - [104, 65, 18, "AUFNAHME    /    DEMOMODUS"]
+    - [105, 117, 38, "Patientenakte"]
+    - [105, 203, 21, "Aktenzeichen"]
+    - [325, 200, 28, "{MRN|MRN: DEMOAA}", "Noch offen"]
+    - [105, 276, 21, "Name"]
+    - [325, 273, 28, "{PERSON|Liv Testtal}", "Nicht erfasst"]
+    - [105, 349, 21, "Kontakt"]
+    - [325, 346, 28, "{EMAIL|liv@example.test}", "Nicht erfasst"]
+    - [106, 444, 18, "Änderungen speichern"]
+
+- id: kassenbon
+  tile: [records, 2]
+  lines:
+    - [136, 106, 30, "Kartenzahlung    /    Testbeleg"]
+    - [100, 200, 24, "Betrag"]
+    - [514, 200, 25, "12,90 EUR"]
+    - [100, 275, 21, "Testkarte"]
+    - [100, 315, 37, "{CREDIT_CARD|4111 1111 1111 1111}", "Barzahlung"]
+    - [100, 412, 22, "Keine gültige Buchung"]
+
+- id: versand
+  tile: [records, 3]
+  angle: 6.4
+  lines:
+    - [105, 103, 21, "VERSAND    /    MUSTER"]
+    - [105, 177, 42, "{PERSON|Alva Testsee}", "Empfänger offen"]
+    - [105, 249, 35, "{ADDRESS|Probeweg 8, Teststadt}", "Anschrift fehlt"]
+    - [105, 349, 27, "{EMAIL|alva@example.test}", "Kontakt offen"]

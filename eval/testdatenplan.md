@@ -2,7 +2,7 @@
 
 Ziel ist ein Verzeichnis, das sich nach dem Auschecken direkt scannen lässt. Für jede Datei soll vorab feststehen, welche Inhalte lesbar sind, welche Funde ein bestimmtes Scanprofil liefern soll und ob der Scan vollständig war. So lässt sich bei einem fehlenden Treffer unterscheiden, ob die Dateiauswahl, die Textextraktion oder die Erkennung versagt hat.
 
-**P0 ist umgesetzt.** Die [Anleitung](p0.md) beschreibt den Offline-Scan, die Neuerzeugung und das ZIP-Paket. P1 verteilt sich auf die [zweisprachigen Fachtexte](https://github.com/lichtbaer/pbd-toolkit/pull/195) und die [Format- und Berichtsprüfungen](p1-coverage.md). P2 ist geplant. Die Ziele für den Ausbau der Annotationen und den Performancevergleich stammen aus [Phase 5 des Qualitätsplans](../docs/about/quality-plan.md#phase-5-detection-quality-and-performance-l-ongoing).
+Die [P0-Anleitung](p0.md) beschreibt den Offline-Scan, die Neuerzeugung und das ZIP-Paket. P1 verteilt sich auf die [zweisprachigen Fachtexte](p1/README.md) und die [Format- und Berichtsprüfungen](p1-coverage.md). [P2](p2/README.md) ergänzt Lasttests, OCR, Bild- und Sprachmodelle sowie Fehlerfälle. Die Ziele für den Ausbau der Annotationen und den Performancevergleich stammen aus [Phase 5 des Qualitätsplans](../docs/about/quality-plan.md#phase-5-detection-quality-and-performance-l-ongoing).
 
 ## Ausgangslage
 
@@ -70,6 +70,10 @@ P1 erweitert die alltäglichen Fachfälle und die Extraktionsprüfung. P2 brauch
 
 **Stand nach den P1-Formatprüfungen.** Die Registry erkennt `.xml` und `.tif` direkt. Die Bildanalyse bleibt modellabhängig. Logdateien ohne unterstützte Endung lassen sich über die optionale MIME-Erkennung als Klartext lesen. Das [P1-Paket](p1-coverage.md) prüft auch den Unterschied zwischen `app.env` und einer versteckten `.env`.
 
+## P4 – Bildinhalte und versteckte Informationen
+
+Die [P4-Testmatrix](p4/README.md) trennt Personen und individuelle Merkmale im Bild, medizinische Inhalte, sichtbare Kennungen, EXIF/IPTC/XMP, DICOM-Patientenfelder, Codes, Vorschaubilder und Pfadangaben. Alle 148 Varianten haben maschinenlesbare Sollwerte. Beim Vergleich die Abdeckung des Scanners und die Ergebnisse der separaten Referenzleser getrennt ausweisen.
+
 ## Welche Daten soll der Scanner finden?
 
 Die Tabelle ordnet alle 34 kanonischen Typen einem Testkontext zu. Maßgeblich für Regex sind die [konfigurierten Muster](../pbd_toolkit/core/config_types.json). Fachliche Annotationen bleiben engineübergreifend gleich. Je Profil wird zusätzlich festgelegt, welche davon das Profil erkennen soll.
@@ -107,6 +111,7 @@ Im [P0-Manifest](p0.json) ist der Dateipfad die Fall-ID. Profil und Sollstatus g
 | P1 – Vollständigkeit | Jede Formatgruppe hat einen dokumentierten Status. PDF, DOCX, ODT, ZIP, MSG und MBOX ergänzen das Extraktionsmanifest. Bei teilweise lesbaren Dateien sowohl den enthaltenen Treffer als auch den Grund für die Lücke prüfen. |
 | P1 – Berichte | CLI und API liefern für dieselben Eingaben vergleichbare kanonische Treffer. JSON und CSV stichprobenartig abgleichen. Whitelist, Deduplizierung, Schweregrad und Maskierung mit festgelegten Sollwerten prüfen. Maskierte Ausgaben dürfen die ursprünglichen Testwerte nicht offenlegen. |
 | P2 – Zusatzprofile und Last | Modelle, Versionen, OCR-Sprachen und Systemabhängigkeiten dokumentieren. Lokale Modelltests getrennt vom Offline-Test ausführen. Externe Dienste nur explizit aktiviert verwenden. Bei gleicher Hardware und gleichem Bestand Median mehrerer Läufe vergleichen und gemäß Qualitätsplan über 30 % Laufzeitregression melden und den Performance-Test fehlschlagen lassen. |
+| [P3 – Dokumentbilder](p3/README.md) | Zwölf ImageGen-Motive jeweils mit und ohne eingetragene Daten in zwei Qualitätsstufen prüfen. Zeichenpositionen und Bildkoordinaten kontrollieren. OCR-Fehler, Regex-Treffer, Fehlalarme auf neutralen Bildern und Modellfehler getrennt ausweisen. |
 
 Für Fehlerfälle die Statuswerte aus [test_scan_coverage.py](../tests/test_scan_coverage.py) verwenden. Eine vollständig gelesene Datei ohne Treffer von `no_text_found`, `partly_scanned`, `unsupported_type`, `failed`, `excluded` und `unchanged` unterscheiden. Bei Mailanhängen die Grenzen von 50 Anhängen, 50 MiB je Anhang und drei Verschachtelungsebenen jeweils an der Grenze und knapp darüber prüfen. Große Grenzfälle lokal erzeugen oder in pytest die Grenzen für kleine Beispiele herabsetzen.
 

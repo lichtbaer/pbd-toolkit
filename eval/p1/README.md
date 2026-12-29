@@ -43,7 +43,7 @@ Die Formate prüfen den letzten Absatz im ODT-Brief, die Sprechernotizen der zwe
 
 ## Aussagekraft und offene Fälle
 
-Insgesamt liegen je Sprache 170 Annotationen aus Regex- und Kontexttexten vor. Über alle Gruppen einschließlich der Diagnosefälle gibt es Beispiele für alle 34 kanonischen Typen. Die Modelltexte in `context/` umfassen unter anderem fiktive Gesundheits- und Personalakten und explizite Selbstauskünfte. Sie verwenden ausschließlich die im Text genannten Eigenschaften. Ein mögliches separates Experiment bei bereits installiertem Modell ist `pbd-toolkit evaluate context_de.json --engines gliner`. Für diese Texte liegt keine gemessene Modellqualität vor.
+Insgesamt liegen je Sprache 170 Annotationen aus Regex- und Kontexttexten vor. Über alle Gruppen einschließlich der Diagnosefälle gibt es Beispiele für alle 34 kanonischen Typen. Die Modelltexte in `context/` umfassen unter anderem fiktive Gesundheits- und Personalakten und explizite Selbstauskünfte. Sie verwenden ausschließlich die im Text genannten Eigenschaften. Ein mögliches separates Experiment bei bereits installiertem Modell ist `pbd-toolkit evaluate context_de.json --engines gliner`. Für PERSON, LOCATION und ORGANIZATION im deutschen Teil dokumentiert [P2](../p2/README.md) die spaCy-Ergebnisse.
 
 Die Tests fordern F1 von 1,0 pro Typ nur für die kuratierten Regex-Gruppen. Das ist ein Regressionstest. Für eine unabhängige Bewertung sollten zusätzliche, bisher ungesehene Texte und andere Werte verwendet werden. Einige Zahlungsbeispiele kommen in beiden Sprachen in unterschiedlicher Schreibweise vor.
 

@@ -2,3 +2,6 @@
 Testdaten/synthetic_data_collection/* -text
 Testdaten/synthetic_data_collection/*.pdf binary
 Testdaten/synthetic_data_collection/*.eml -diff
+eval/p2/*.doc binary
+eval/p2/*.7z binary
+eval/p2/*.pdf binary
