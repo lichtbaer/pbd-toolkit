@@ -101,6 +101,15 @@ def test_api_schema_matches_adapter_and_defaults():
     for name in API_SETTINGS | {"profile"}:
         assert schema[name].default == getattr(ScanOptions(), name)
     assert ScanRequest(path=".").service_arguments() == {"path": "."}
+    # Existing clients may carry unrelated metadata. Never forward it.
+    assert ScanRequest.model_validate(
+        {"path": ".", "client_trace": "opaque"}
+    ).service_arguments() == {"path": "."}
+    for name in (
+        _NOT_REST_INPUTS | {e.option for e in API_ENGINES} | {"config", "path_opt"}
+    ):
+        with pytest.raises(ValueError, match="CLI-only"):
+            ScanRequest.model_validate({"path": ".", name: "unavailable"})
     request = ScanRequest(
         path=".",
         engines=["regex"],

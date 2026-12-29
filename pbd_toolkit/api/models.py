@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field, model_validator
 
 from pbd_toolkit.api.scan_options import API_ENGINES, DEFAULT_API_ENGINE
 from pbd_toolkit.core.profiles import PROFILES
-from pbd_toolkit.core.scan_options import ScanOptions
+from pbd_toolkit.core.scan_options import OPTION_NAMES, ScanOptions
 
 # ------------------------------------------------------------------
 # Scan request / response
@@ -22,9 +22,6 @@ _VALID_PROFILES = frozenset(PROFILES)
 
 class ScanRequest(BaseModel):
     """Request body for ``POST /api/v1/scans``."""
-
-    # CLI settings (in particular server paths and keys) are not REST inputs.
-    model_config = ConfigDict(extra="forbid")
 
     path: str = Field(..., min_length=1, description="Root directory to scan")
     engines: list[str] = Field(
@@ -59,6 +56,18 @@ class ScanRequest(BaseModel):
     context_chars: int = Field(
         ScanOptions.context_chars, ge=0, description="Context chars around findings"
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_cli_settings(cls, data: Any) -> Any:
+        """Reject unsupported scan settings while ignoring unrelated client metadata."""
+        if isinstance(data, dict):
+            unsupported = (
+                OPTION_NAMES | {"config", "path_opt"}
+            ) - cls.model_fields.keys()
+            if unsupported.intersection(data):
+                raise ValueError("CLI-only scan options are not accepted by the API")
+        return data
 
     def service_arguments(self) -> dict[str, Any]:
         """Pass only supplied fields so explicit False and zero beat profile values."""

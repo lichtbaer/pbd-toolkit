@@ -178,7 +178,7 @@ def test_declines_client_paths_and_disabled_cache_creates_nothing(api, tmp_path)
     assert response.status_code == 422
     assert not requested.exists()
     (data / "a.txt").write_text("nothing here")
-    response = client.post(SCANS, json={"path": str(data)})
+    response = client.post(SCANS, json={"path": str(data), "client_trace": "opaque"})
     assert response.status_code == 202
     result = _wait(api, response.json()["session_id"])
     assert result["coverage"]["files"]["scanned_completely"] == 1

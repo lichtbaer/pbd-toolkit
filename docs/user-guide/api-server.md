@@ -76,8 +76,8 @@ An empty list retains the historical regex fallback.
 
 Supported names are `regex`, `gliner`, `spacy`, `vector`, `pydantic-ai`,
 `ollama` and `openai`. The last three share the PydanticAI backend.
-Unknown fields now return HTTP 422. Keep credentials, endpoints, cache paths
-and output destinations out of request bodies.
+CLI-only scan settings such as cache paths, credentials and output destinations
+return HTTP 422. The API continues to ignore unrelated client metadata.
 
 ### Incremental scans
 
