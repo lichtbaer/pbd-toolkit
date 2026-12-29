@@ -634,6 +634,60 @@ Display help message:
 pbd-toolkit --help
 ```
 
+## Prune analytics history
+
+Retention is off by default. Upgrades, scans, reports and the API never run
+`prune` automatically. Choose an existing analytics database, a positive
+number of days and a source for each invocation.
+
+Preview the counts for a 90-day policy covering CLI and API scans.
+
+```bash
+pbd-toolkit prune --db .pbd_analytics.db --retention-days 90 --source all --dry-run
+```
+
+```json
+{"dry_run": true, "findings": 24, "engine_stats": 3, "file_type_stats": 5, "scan_sessions": 3}
+```
+
+Omitting both mode flags also previews the counts. Review the totals and
+the selected database before running the deletion command. **`--execute`
+commits the deletion without an interactive prompt.**
+
+```bash
+pbd-toolkit prune --db .pbd_analytics.db --retention-days 90 --source all --execute
+```
+
+- `--db` selects one existing analytics database (schema 1 or 2). The command
+  neither creates a database nor upgrades its schema.
+- `--source cli` selects command-line scans. `--source api` selects API scans.
+  `--source all` includes every source, including legacy rows with no source.
+  The scope covers every scan path in that selection.
+- `--retention-days` counts consecutive 24-hour periods back from the UTC
+  instant at the start of the command. Only sessions with stored status
+  `completed` and a `finished_at` **strictly before** that cutoff qualify.
+  For a run at 12:00 UTC on 31 May with 30 days of retention, a scan that
+  finished at exactly 12:00 UTC on 1 May stays. An earlier completion qualifies.
+  The start time and daylight saving changes do not affect the decision.
+- Missing, invalid or timezone-free completion times stay in the database.
+  Running, failed and interrupted scans stay, even if a heartbeat has expired.
+  A completed scan with partial file coverage can qualify.
+
+Each invocation computes its own cutoff and selection. Counts can change
+between preview and execution. Execution reserves SQLite's writer lock
+before selecting sessions and deletes findings, engine statistics, file-type
+statistics and sessions in one transaction. Other writers may have to wait.
+Run large deletions outside busy scanning periods.
+
+Successful runs return exit code 0 and a JSON object with the mode and row
+counts only. With `--execute`, `dry_run` is false. A database failure returns
+1 and rolls back pending changes. Invalid arguments, including both mode
+flags together, return 2. Reports and API aggregates use the remaining history.
+Exports, scan caches and backups have separate lifecycles.
+
+For scheduling, backups and space reclamation, see
+[Analytics database retention](../about/security-analysis.md#analytics-database-retention).
+
 ## Query
 
 Query a saved FAISS vector index for semantically similar chunks. Useful for ad-hoc investigation of documents already indexed with `--vector-save-index`.

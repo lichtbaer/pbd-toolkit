@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 09:17+0000\n"
+"POT-Creation-Date: 2026-12-29 18:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -78,6 +78,9 @@ msgstr ""
 msgid "Analytics database enabled: %s"
 msgstr ""
 
+msgid "Analytics pruning failed. Check database access and schema."
+msgstr ""
+
 msgid ""
 "At least one detection method must be enabled (--regex, --ner, --spacy-"
 "ner, --ollama, --openai-compatible, --multimodal, or --pydantic-ai)."
@@ -85,6 +88,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Average time per chunk: {:.3f}s"
+msgstr ""
+
+msgid "Choose either --dry-run or --execute."
 msgstr ""
 
 #, python-brace-format
@@ -496,6 +502,9 @@ msgid "Type not supported:"
 msgstr ""
 
 msgid "Unchanged, no findings before:"
+msgstr ""
+
+msgid "Use a valid retention period and choose cli, api or all."
 msgstr ""
 
 msgid ""

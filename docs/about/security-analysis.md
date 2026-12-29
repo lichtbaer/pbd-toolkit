@@ -44,17 +44,39 @@ The endpoint must be chosen by the user; there is no implicit cloud default, and
 
 ## Analytics database retention
 
-The `serve` API and `--analytics` scan option persist scan sessions, findings metadata, and file paths to a local SQLite database (default path `.pbd_analytics.db`, see `pbd_toolkit/analytics/database.py`). This file is sensitive: it lists which files contained PII and where, even though it does not duplicate full finding values.
+The `serve` API and `scan --analytics` store sessions, findings metadata and
+file paths in SQLite (default `.pbd_analytics.db`). Paths alone can identify
+people. Protect the database directory and SQLite sidecar files like a
+findings report. Use separate databases for projects with different access
+or retention requirements.
 
-- **Treat it like a findings report**: apply the same access controls and storage protections as scan output artifacts (see "Operational safeguards" above).
-- **No built-in expiry**: the toolkit does not currently delete or age out old sessions automatically. If you run scans on a schedule, periodically prune or rotate the database (e.g. delete it, or move it aside and let a fresh one be created) to limit how long historical findings metadata is retained.
-- **Back up deliberately, not by accident**: exclude `.pbd_analytics.db` from ad-hoc backups of the working directory unless you specifically intend to retain findings history; if you do back it up, apply the same encryption/access controls as the source data it references.
-- **Multi-tenant / shared hosts**: since the DB accumulates across scans, avoid sharing one analytics database across users or projects with different data-sensitivity levels.
+**Retention is opt-in.** The [prune command](../user-guide/cli.md#prune-analytics-history)
+previews counts by default. Only `--execute` deletes eligible completed
+sessions. No background task runs on upgrade, at scan time or on server
+startup. Review failed, interrupted and undated sessions separately.
+
+For scheduled pruning, the database owner can configure one external job
+(for example, a systemd timer) under the account that owns the database.
+Use absolute paths to the executable and database, preview the chosen
+period and source first, then schedule the same policy with `--execute`.
+Prevent overlapping runs, monitor exit codes and retry failures during a
+quiet period. Protect the job definition and scheduler logs because command
+arguments can reveal the database path.
+
+- SQLite uses write-ahead logging (WAL). Committed changes can be in the
+  `-wal` file. Leave `-wal` and `-shm` management to SQLite. Long-running
+  readers may delay checkpoints and continue to see an older snapshot.
+- Use SQLite's online backup API for consistent live backups. Protect and
+  expire copies, snapshots and exported reports separately. After a restore,
+  review the retention policy before making historical data available.
+- Deletion frees pages for reuse. The database file may keep its size.
+  If you need to return space to the filesystem, plan a maintenance window,
+  close other connections, allow extra disk space and run SQLite `VACUUM`
+  separately. Pruning and compaction do not guarantee forensic erasure.
 
 ## Known limitations / TODOs
 
 - This is a best-effort analysis. CI runs Bandit and audits the pinned
   dependency set in `uv.lock` on every push; the disclosure process is
   described in [SECURITY.md](https://github.com/lichtbaer/pbd-toolkit/blob/main/SECURITY.md).
-- Still missing: an automated retention/expiry mechanism for the analytics database (currently manual, see guidance above).
 
