@@ -1,6 +1,7 @@
 """iCalendar (ICS) file processor for extracting calendar data."""
 
 import logging
+import re
 
 from pbd_toolkit.file_processors.base_processor import BaseFileProcessor
 
@@ -29,7 +30,8 @@ class IcalProcessor(BaseFileProcessor):
             FileNotFoundError: If file does not exist
         """
         with open(file_path, encoding="utf-8", errors="replace") as f:
-            content = f.read()
+            # RFC 5545/6350 fold a line at a newline followed by one space or tab.
+            content = re.sub(r"\n[ \t]", "", f.read())
 
         # iCalendar format is text-based with line continuation
         # Lines ending with semicolon or comma continue on next line
@@ -49,7 +51,7 @@ class IcalProcessor(BaseFileProcessor):
 
         # Extract relevant properties that may contain PII
         # Properties: SUMMARY, DESCRIPTION, LOCATION, ORGANIZER, ATTENDEE, CONTACT, etc.
-        relevant_properties = [
+        relevant_properties = {
             "SUMMARY",
             "DESCRIPTION",
             "LOCATION",
@@ -63,34 +65,23 @@ class IcalProcessor(BaseFileProcessor):
             "UID",
             "CREATED",
             "LAST-MODIFIED",
-        ]
+        }
 
         extracted = []
         for line in cleaned_lines:
-            line_upper = line.upper()
-            for prop in relevant_properties:
-                if line_upper.startswith(prop + ":"):
-                    # Extract value after colon
-                    if ":" in line:
-                        value = line.split(":", 1)[1]
-                        # Unescape iCalendar escaping
-                        value = (
-                            value.replace("\\n", "\n")
-                            .replace("\\,", ",")
-                            .replace("\\\\", "\\")
-                        )
-                        # Remove property parameters (e.g., ORGANIZER;CN=Name:email@example.com)
-                        if ";" in value:
-                            # Keep the part after last semicolon if it contains @ (email)
-                            parts = value.split(";")
-                            for part in reversed(parts):
-                                if "@" in part or "=" in part:
-                                    value = (
-                                        part.split(":", 1)[-1] if ":" in part else part
-                                    )
-                                    break
-                        extracted.append(f"{prop}: {value}")
-                    break
+            # Match the property name even when it carries e.g. a CN parameter.
+            name, sep, value = line.partition(":")
+            prop = name.split(";", 1)[0].upper()
+            if not sep or prop not in relevant_properties:
+                continue
+            value = value.replace("\\n", "\n").replace("\\,", ",").replace("\\\\", "\\")
+            # Preserve the existing treatment of semicolon-separated values.
+            if ";" in value:
+                for part in reversed(value.split(";")):
+                    if "@" in part or "=" in part:
+                        value = part.split(":", 1)[-1]
+                        break
+            extracted.append(f"{prop}: {value}")
 
         return "\n".join(extracted)
 

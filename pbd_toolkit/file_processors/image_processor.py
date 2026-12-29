@@ -16,7 +16,16 @@ class ImageProcessor(BaseFileProcessor):
     Supports: JPEG, PNG, GIF, BMP, TIFF, WebP
     """
 
-    SUPPORTED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff", ".webp"]
+    SUPPORTED_EXTENSIONS = [
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".gif",
+        ".bmp",
+        ".tif",
+        ".tiff",
+        ".webp",
+    ]
 
     def extract_text(self, file_path: str) -> str:
         """Extract image data as base64 for multimodal processing.

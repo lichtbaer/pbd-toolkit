@@ -140,6 +140,6 @@ class PdfProcessor(BaseFileProcessor):
         return ""
 
     @staticmethod
-    def can_process(extension: str) -> bool:  # type: ignore[override]  # registry inspects arity; see base_processor.can_process
-        """Check if this processor can handle PDF files."""
-        return extension.lower() == ".pdf"
+    def can_process(extension: str, file_path: str = "", mime_type: str = "") -> bool:
+        """Accept PDFs identified by extension or optional MIME detection."""
+        return extension.lower() == ".pdf" or mime_type == "application/pdf"

@@ -14,7 +14,6 @@ import email
 import logging
 import os
 import sqlite3
-import struct
 import sys
 import types
 import zipfile
@@ -46,6 +45,7 @@ from pbd_toolkit.file_processors.base_processor import (
     decode_with_fallback,
     read_text_with_fallback,
 )
+from scripts.msg_fixture import _build_msg
 from scripts.pdf_fixture import build_pdf
 
 IBAN = "DE89 3704 0044 0532 0130 00"
@@ -62,116 +62,6 @@ def _write(path, content, *, encoding="utf-8"):
         path.write_bytes(content)
     else:
         path.write_text(content, encoding=encoding)
-    return str(path)
-
-
-def _utf16(text: str) -> bytes:
-    return text.encode("utf-16-le")
-
-
-def _msg_prop(tag: int, ptype: int, value: bytes, flags: int = 6) -> bytes:
-    """One 16-byte fixed-length entry of an MSG ``__properties_version1.0`` stream."""
-    return struct.pack("<HHI", ptype, tag, flags) + value
-
-
-def _msg_str_prop(tag: int, text: str) -> bytes:
-    return _msg_prop(tag, 0x001F, struct.pack("<II", len(_utf16(text)) + 2, 0))
-
-
-def _msg_bin_prop(tag: int, data: bytes) -> bytes:
-    return _msg_prop(tag, 0x0102, struct.pack("<II", len(data), 0))
-
-
-def _msg_int_prop(tag: int, value: int) -> bytes:
-    return _msg_prop(tag, 0x0003, struct.pack("<II", value, 0))
-
-
-def _build_msg(
-    path,
-    *,
-    subject: str,
-    body: str,
-    sender_name: str | None = None,
-    sender_email: str | None = None,
-    html: bytes | None = None,
-    recipients: list[tuple[str, str, int]] | None = None,
-    attachments: list[tuple[str, str, str, bytes]] | None = None,
-) -> str:
-    """Write a genuine OLE2 ``.msg`` file with ``extract_msg.OleWriter``.
-
-    ``recipients`` entries are ``(display_name, smtp_address, recipient_type)`` with
-    type 1 = To, 2 = Cc, 3 = Bcc.  ``attachments`` entries are
-    ``(long_filename, short_filename, display_name, data)``.
-    """
-    from extract_msg import OleWriter
-
-    recipients = recipients or []
-    attachments = attachments or []
-    writer = OleWriter()
-
-    header = (
-        b"\x00" * 8
-        + struct.pack(
-            "<IIII",
-            len(recipients),
-            len(attachments),
-            len(recipients),
-            len(attachments),
-        )
-        + b"\x00" * 8
-    )
-    props = header + _msg_str_prop(0x0037, subject) + _msg_str_prop(0x1000, body)
-    writer.addEntry("__substg1.0_0037001F", _utf16(subject))
-    writer.addEntry("__substg1.0_1000001F", _utf16(body))
-    if sender_name is not None:
-        props += _msg_str_prop(0x0C1A, sender_name)
-        writer.addEntry("__substg1.0_0C1A001F", _utf16(sender_name))
-    if sender_email is not None:
-        props += _msg_str_prop(0x5D01, sender_email)
-        writer.addEntry("__substg1.0_5D01001F", _utf16(sender_email))
-    if html is not None:
-        props += _msg_bin_prop(0x1013, html)
-        writer.addEntry("__substg1.0_10130102", html)
-    writer.addEntry("__properties_version1.0", props)
-
-    # Named-property streams must exist (even empty) for attachments to load.
-    writer.addEntry("__nameid_version1.0", storage=True)
-    for stream_id in ("00020102", "00030102", "00040102"):
-        writer.addEntry(f"__nameid_version1.0/__substg1.0_{stream_id}", b"")
-
-    for idx, (name, address, rtype) in enumerate(recipients):
-        base = f"__recip_version1.0_#{idx:08X}"
-        writer.addEntry(base, storage=True)
-        rprops = (
-            b"\x00" * 8
-            + _msg_str_prop(0x3001, name)
-            + _msg_str_prop(0x39FE, address)
-            + _msg_int_prop(0x0C15, rtype)
-            + _msg_int_prop(0x3000, idx)
-        )
-        writer.addEntry(f"{base}/__properties_version1.0", rprops)
-        writer.addEntry(f"{base}/__substg1.0_3001001F", _utf16(name))
-        writer.addEntry(f"{base}/__substg1.0_39FE001F", _utf16(address))
-        writer.addEntry(f"{base}/__substg1.0_3003001F", _utf16(address))
-
-    for idx, (long_name, short_name, display_name, data) in enumerate(attachments):
-        base = f"__attach_version1.0_#{idx:08X}"
-        writer.addEntry(base, storage=True)
-        aprops = (
-            b"\x00" * 8
-            + _msg_str_prop(0x3707, long_name)
-            + _msg_str_prop(0x3704, short_name)
-            + _msg_str_prop(0x3001, display_name)
-            + _msg_bin_prop(0x3701, data)
-            + _msg_int_prop(0x3705, 1)
-        )
-        writer.addEntry(f"{base}/__properties_version1.0", aprops)
-        writer.addEntry(f"{base}/__substg1.0_3707001F", _utf16(long_name))
-        writer.addEntry(f"{base}/__substg1.0_3704001F", _utf16(short_name))
-        writer.addEntry(f"{base}/__substg1.0_3001001F", _utf16(display_name))
-        writer.addEntry(f"{base}/__substg1.0_37010102", data)
-
-    writer.write(str(path))
     return str(path)
 
 
@@ -906,10 +796,7 @@ class TestPropertiesProcessorEdge:
 
 class TestVcfProcessorEdge:
     def test_multiple_cards_params_escapes_and_current_limitations(self, tmp_path):
-        """Documents current behaviour for three known weaknesses: RFC 6350 folded
-        continuation lines (leading space, no colon) are dropped, quoted-printable
-        values are not decoded, and ``URL:`` loses its scheme because the value is
-        taken after the *last* colon."""
+        """Unfold vCards while documenting quoted-printable and URL limitations."""
         path = _write(
             tmp_path / "contacts.vcf",
             "BEGIN:VCARD\n"
@@ -944,8 +831,8 @@ class TestVcfProcessorEdge:
         assert "Zeile 1" in lines and "Zeile 2, Komma \\ Backslash" in lines
         # BEGIN/END markers and property names never leak into the output.
         assert "VCARD" not in text and "EMAIL" not in text
+        assert "erste Haelftefolded@example.com" in lines
         # Known limitations (current behaviour):
-        assert "folded@example.com" not in text
         assert "M=C3=BCller" in lines and "Müller" not in text
         assert "//example.com/max" in lines and "https://example.com/max" not in text
 
@@ -982,10 +869,7 @@ class TestVcfProcessorEdge:
 
 
 class TestIcalProcessorEdge:
-    def test_multiple_events_escapes_and_current_limitations(self, tmp_path):
-        """Documents current behaviour: properties carrying parameters
-        (``ORGANIZER;CN=...:``) are not matched by the ``PROP:`` prefix test and are
-        dropped entirely, and RFC 5545 folded lines (leading space) are lost."""
+    def test_multiple_events_parameters_escapes_and_folding(self, tmp_path):
         path = _write(
             tmp_path / "cal.ics",
             "BEGIN:VCALENDAR\n"
@@ -1026,10 +910,9 @@ class TestIcalProcessorEdge:
         assert "RESOURCES: Room=B12" in lines
         assert "URL: http://example.com/a;b" in lines
         assert "DTSTART" not in text
-        # Known limitations (current behaviour):
-        assert "erika@example.com" not in text
-        assert "bob@example.com" not in text
-        assert "folded@example.com" not in text
+        assert "ORGANIZER: mailto:erika@example.com" in lines
+        assert "ATTENDEE: mailto:bob@example.com" in lines
+        assert "COMMENT: Lange Beschreibungfolded@example.com" in lines
 
     def test_empty_and_irrelevant_files(self, tmp_path):
         assert IcalProcessor().extract_text(_write(tmp_path / "e.ics", "")) == ""
