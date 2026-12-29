@@ -1,0 +1,50 @@
+callback Please call {PHONE|+1 202 555 0100} or write to {EMAIL|returns@example.test}.
+oncall On duty tonight: {EMAIL|night_shift@example.test} ({PHONE|+44 20 7946 0101}).
+pickup Send collection times to {EMAIL|pickup@depot.example.test}. Phone {PHONE|+1-202-555-0102}
+dispatch Dispatch can be reached on {PHONE|+44 20 7946 0103}; email {EMAIL|uk.dispatch@example.test}.
+audit For audit queries contact <{EMAIL|checks@example.test}> or dial {PHONE|+12025550104}.
+access Accessibility desk • {PHONE|+44 20 7946 0105} • {EMAIL|access-desk@example.test}
+shift My shift ends at noon. Try {PHONE|+1 202 555 0106}, then {EMAIL|relief@example.test}.
+reschedule To reschedule, reply to {EMAIL|diary@example.test}. Direct line: {PHONE|+442079460107}
+training Booking help: {PHONE|+1 202 555 0108} | {EMAIL|courses@school.example.test}
+appeal Appeals go to {EMAIL|review@example.test}, enquiries to {PHONE|+44 20 7946 0109}.
+refund Refund destination: IBAN {IBAN|GB29NWBK60161331926819}, BIC {BIC|TESTGB2LXXX}.
+deposit Deposit held under BIC {BIC|TESTNL2AXXX} and IBAN {IBAN|NL91ABNA0417164300}.
+rent Pay rent to IBAN {IBAN|DE89370400440532013000}. SWIFT: {BIC|TESTDEFFXXX}
+grant Grant payment (BIC {BIC|TESTBEBBXXX}): {IBAN|BE68 5390 0754 7034}
+invoice Invoice lists IBAN {IBAN|FR1420041010050500013M02606} / BIC {BIC|TESTFRPPXXX}.
+payout Confirm this payout: IBAN {IBAN|ES9121000418450200051332}, BIC {BIC|TESTESMMXXX}.
+transfer SWIFT {BIC|TESTATWWXXX}; IBAN {IBAN|AT611904300234573201}; pending
+escrow Escrow account IBAN {IBAN|CH93 0076 2011 6238 5295 7}. BIC {BIC|TESTCHZZXXX}
+pension Pension account updated (IBAN {IBAN|DE02 1203 0000 0000 2020 51}, BIC {BIC|TESTDEBB}).
+travel Use BIC {BIC|TESTDEHHXXX} for travel expenses. IBAN: {IBAN|DE44500105175407324931}
+checkout Checkout test from {IP_ADDRESS|203.0.113.11} with card {CREDIT_CARD|4242-4242-4242-4242}.
+reversal Reversal on card {CREDIT_CARD|4111111111111111} via {IP_ADDRESS|198.51.100.22}
+hold Authorization hold: {CREDIT_CARD|5555 5555 5555 4444} (source IP {IP_ADDRESS|192.0.2.33}).
+booking Reservation failed at {IP_ADDRESS|203.0.113.44}. Card: {CREDIT_CARD|378282246310005}
+reader Reader {IP_ADDRESS|198.51.100.55} accepted {CREDIT_CARD|5105-1051-0510-5100}.
+retry Card {CREDIT_CARD|4012888888881881} was retried from {IP_ADDRESS|192.0.2.66}.
+portal Portal log | host={IP_ADDRESS|203.0.113.77} | card={CREDIT_CARD|6011 1111 1111 1117}
+gateway The gateway at {IP_ADDRESS|198.51.100.88} declined {CREDIT_CARD|3530111333300000}.
+testcard {CREDIT_CARD|3714 496353 98431} is the test number for host {IP_ADDRESS|192.0.2.99}.
+delivery Delivery fee charged to {CREDIT_CARD|4000056655665556}, terminal {IP_ADDRESS|203.0.113.110}.
+insurance Insurance desk: passport {PASSPORT|ZZ810001}, file {MRN|MRN: MOCKAA}.
+ward Ward copy for {MRN|MRN MOCKAB}, passport no. {PASSPORT|ZZ800002}.
+records Records request: {MRN|Medical Record Number: MOCKAC} / passport {PASSPORT|ZZ800003}
+triage Triage entry {MRN|MRN: MOCKAD} was filed against passport {PASSPORT|ZZ800004}.
+consent Consent attached to {MRN|MRN: MOCKAE}. Identity checked using {PASSPORT|ZZ800005}.
+visit For this visit please bring passport {PASSPORT|ZZ800006} and quote {MRN|MRN MOCKAF}.
+lab {MRN|MRN: MOCKAG} – verify the lab request against passport {PASSPORT|ZZ800007}.
+intake Intake desk scanned {PASSPORT|ZZ800008}. Assigned {MRN|Medical Record Number: MOCKAH}.
+discharge Discharge paperwork: passport {PASSPORT|ZZ800009}, file {MRN|MRN: MOCKAI}.
+referral Referral filed under {MRN|MRN: MOCKAJ} after checking document {PASSPORT|ZZ800010}.
+login Sign-in by {EMAIL|account-a@example.test} from {IP_ADDRESS|192.0.2.121}.
+reset Reset requested from {IP_ADDRESS|203.0.113.122} for {EMAIL|help@demo.example.test}.
+alert Alert {IP_ADDRESS|198.51.100.123}: notify {EMAIL|alerts@example.test}
+vpn VPN endpoint {IP_ADDRESS|192.0.2.124} assigned to {EMAIL|remote@example.test}.
+allowlist Add {IP_ADDRESS|203.0.113.125} to the allowlist for {EMAIL|trial@example.test}.
+session Active session for <{EMAIL|staff.member@example.test}> on {IP_ADDRESS|198.51.100.126}.
+bounce Mail for {EMAIL|list@example.test} rejected by {IP_ADDRESS|192.0.2.127}.
+upload Upload from {IP_ADDRESS|203.0.113.128}, submitted by {EMAIL|submit@example.test}.
+ticket Ticket owner: {EMAIL|desk@example.test}; affected host: {IP_ADDRESS|198.51.100.129}
+recovery Recovery contact {EMAIL|restore@example.test} confirmed via {IP_ADDRESS|192.0.2.130}.

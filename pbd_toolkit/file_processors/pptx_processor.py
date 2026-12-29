@@ -114,12 +114,12 @@ class PptxProcessor(BaseFileProcessor):
         """
         text_parts: list[str] = []
 
-        # Check if shape has text frame
+        # A shape's text already includes its runs. Reading both duplicates
+        # findings and inserting spaces between runs can split an address.
+        if hasattr(shape, "text"):
+            return shape.text.strip()
         if hasattr(shape, "text_frame") and shape.text_frame:
-            for paragraph in shape.text_frame.paragraphs:
-                for run in paragraph.runs:
-                    if run.text and run.text.strip():
-                        text_parts.append(run.text.strip())
+            return shape.text_frame.text.strip()
 
         # Check if shape is a table
         if hasattr(shape, "table") and shape.table:
@@ -128,11 +128,6 @@ class PptxProcessor(BaseFileProcessor):
                     cell_text = cell.text
                     if cell_text and cell_text.strip():
                         text_parts.append(cell_text.strip())
-
-        # Also check if shape has direct text attribute
-        if hasattr(shape, "text") and shape.text:
-            if shape.text.strip():
-                text_parts.append(shape.text.strip())
 
         return " ".join(text_parts)
 

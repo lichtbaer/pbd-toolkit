@@ -1,0 +1,50 @@
+rueckruf Bitte unter {PHONE|+49 30 23125 001} zurückrufen. Bestätigung an {EMAIL|service.berlin@example.test}.
+abholung Für Abholungen gilt ab sofort {EMAIL|abholung@lager.example.test} (Durchwahl {PHONE|030 23125 002}).
+bereitschaft Nachtschicht – {PHONE|030-23125-003} oder {EMAIL|nacht-team@example.test}
+vertretung Die Vertretung erreicht man per Mail an {EMAIL|team_a@example.test} und telefonisch unter {PHONE|+49 30 23125004}.
+umzug Meine neue Nummer lautet {PHONE|030/23125005}, die Mailadresse bleibt {EMAIL|postfach5@example.test}.
+eskalation Bitte an <{EMAIL|stufe.2@hilfe.example.test}> weiterleiten, falls {PHONE|+49 30 23125 006} besetzt ist.
+hotline Hotline {PHONE|03023125007} • Postfach {EMAIL|technik-ost@example.test}
+einladung Zusage bis Freitag an {EMAIL|planung@example.test}, bei Fragen {PHONE|+493023125008} wählen.
+retoure Rücksendungen: {EMAIL|rueckgabe@shop.example.test} – Telefon {PHONE|030 23125009}
+notdienst {PHONE|+49 30 23125 010} ist heute ab Mittag erreichbar. Alternativ: {EMAIL|dienst@example.test}
+gutschrift Gutschrift auf IBAN {IBAN|DE89 3704 0044 0532 0130 00}, BIC {BIC|TESTDEFF}.
+einzug Lastschrift: BIC {BIC|TESTDEBBXXX} / IBAN {IBAN|DE02120300000000202051}
+ratenplan Für die nächste Rate bitte IBAN {IBAN|DE44 5001 0517 5407 3249 31} verwenden. BIC: {BIC|TESTDEHH}.
+spesen Reisekosten, Konto in Wien: IBAN {IBAN|AT61 1904 3002 3457 3201}; SWIFT {BIC|TESTATWW}.
+beitrag Neuer Beitragsempfänger (BIC {BIC|TESTCHZZ}) – IBAN {IBAN|CH9300762011623852957}.
+vorschuss Vorschuss erfasst. IBAN: {IBAN|GB29 NWBK 6016 1331 9268 19}. BIC: {BIC|TESTGB2L}
+kaution Für die Kaution ist der BIC {BIC|TESTNL2A} hinterlegt. IBAN {IBAN|NL91 ABNA 0417 1643 00}
+ausgleich Bitte den Saldo ausgleichen: IBAN {IBAN|BE68539007547034}, SWIFT {BIC|TESTBEBB}.
+praemie Die Prämie geht an IBAN {IBAN|FR14 2004 1010 0505 0001 3M02 606}. BIC {BIC|TESTFRPP}.
+storno BIC={BIC|TESTESMM}; IBAN={IBAN|ES91 2100 0418 4502 0005 1332}; Status=storniert
+kasse Kartentest am Terminal {IP_ADDRESS|192.0.2.10}: {CREDIT_CARD|4111 1111 1111 1111}
+buchung Onlinebuchung mit {CREDIT_CARD|5555-5555-5555-4444} vom Rechner {IP_ADDRESS|198.51.100.20}.
+abbruch Abbruch im Warenkorb. Client {IP_ADDRESS|203.0.113.31}, Testkarte {CREDIT_CARD|4242424242424242}.
+erstattung Erstattung für {CREDIT_CARD|3782 822463 10005} über Gateway {IP_ADDRESS|192.0.2.42}
+reservierung Reservierung: Karte {CREDIT_CARD|4012 8888 8888 1881}, Quelle {IP_ADDRESS|198.51.100.53}
+terminal {IP_ADDRESS|203.0.113.64} meldet Lesefehler für {CREDIT_CARD|5105105105105100}.
+freigabe Karte={CREDIT_CARD|6011-1111-1111-1117} | Host={IP_ADDRESS|192.0.2.75}
+doppelbuchung Vom Standort {IP_ADDRESS|198.51.100.86} wurde {CREDIT_CARD|3530 1113 3330 0000} zweimal belastet.
+wartezeit Zeitüberschreitung bei {IP_ADDRESS|203.0.113.97} (Kartennummer {CREDIT_CARD|371449635398431}).
+kiosk Probelauf am Kiosk: {CREDIT_CARD|4000 0566 5566 5556} über {IP_ADDRESS|192.0.2.108}
+aufnahme Zur Aufnahme Pass {PASSPORT|ZZ700001} mit Akte {MRN|MRN: DEMOAA} abgleichen.
+ambulanz {MRN|MRN: DEMOAB} wurde in der Ambulanz erfasst. Passnummer {PASSPORT|ZZ700002}.
+befund Befundanforderung mit Reisepass {PASSPORT|ZZ700003}, siehe {MRN|MRN DEMOAC}.
+entlassung Entlassbrief zu {MRN|MRN: DEMOAD}. Dokumentnummer: {PASSPORT|ZZ700004}
+labor Laborzuordnung: {PASSPORT|ZZ700005} / {MRN|MRN: DEMOAE}
+notaufnahme Notaufnahme – Reisepass {PASSPORT|ZZ700006}; Vorgang {MRN|MRN: DEMOAF}.
+kopie Kopie für {MRN|MRN DEMOAG} freigegeben (Pass {PASSPORT|ZZ700007}).
+konsil Bitte vor dem Konsil {MRN|MRN: DEMOAH} prüfen. Vorgelegt wurde Pass {PASSPORT|ZZ700008}.
+verlegung Verlegung mit Pass {PASSPORT|ZZ710009}, Aktenzeichen {MRN|MRN: DEMOAI}.
+archiv {MRN|MRN: DEMOAJ} ins Archiv verschoben. Passkopie: {PASSPORT|ZZ710010}.
+personal {SIGNAL_WORD|Bewerbung} aus dem Bezirk mit PLZ {POSTAL_CODE|10115}.
+schule Das {SIGNAL_WORD|Zeugnis} bitte an die Schule mit der Postleitzahl {POSTAL_CODE|01067} schicken.
+ausfall Posteingang {POSTAL_CODE|20095}: {SIGNAL_WORD|Krankmeldung} eingetroffen.
+akte Das {SIGNAL_WORD|Gutachten} liegt bei der Stelle im PLZ-Gebiet {POSTAL_CODE|50667}.
+lohn PLZ {POSTAL_CODE|80331} korrigieren, bevor das {SIGNAL_WORD|Gehalt} gebucht wird.
+forderung Letzte {SIGNAL_WORD|Mahnung} kam zurück. Ist {POSTAL_CODE|04109} korrekt?
+versand Versandziel für den {SIGNAL_WORD|Vertrag}: PLZ {POSTAL_CODE|28195}
+foerderung {SIGNAL_WORD|Entwicklungsbericht} für den Standort {POSTAL_CODE|99084} fertiggestellt.
+auswahl {POSTAL_CODE|70173} steht als PLZ im {SIGNAL_WORD|Lebenslauf}.
+einspruch Die {SIGNAL_WORD|Abmahnung} wurde zugestellt (PLZ {POSTAL_CODE|90402}).

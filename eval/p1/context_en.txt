@@ -1,0 +1,16 @@
+visit On {DATE|4 March 2025}, {PERSON|Rae Samplebrook} attended a review in {LOCATION|York} for {MEDICAL_CONDITION|asthma}. The chart lists {MEDICATION|salbutamol}.
+handover {LOCATION|Leeds}, {DATE|17 May 2024}. {PERSON|Jamie Testwood} reported {MEDICAL_CONDITION|hay fever} and previous use of {MEDICATION|cetirizine}.
+history The record for {PERSON|Alex Mockfield} in {LOCATION|Bath} lists {MEDICAL_CONDITION|migraine} since {DATE|8 June 2023}. Medicines include {MEDICATION|sumatriptan}.
+review {PERSON|Lee Exampleton} discussed {MEDICATION|ramipril} during a review of {MEDICAL_CONDITION|hypertension} in {LOCATION|Dover} on {DATE|2 April 2025}.
+followup At the {DATE|11 October 2024} appointment in {LOCATION|London}, {PERSON|Drew Testlake} reported {MEDICAL_CONDITION|eczema}. Prior medication: {MEDICATION|hydrocortisone}.
+letter Letter from {LOCATION|Bristol} about {PERSON|Sky Samplehill}, dated {DATE|25 July 2025}. Current condition: {MEDICAL_CONDITION|diabetes}. Pharmacy entry: {MEDICATION|metformin}.
+referral The referral dated {DATE|7 December 2023} mentions {MEDICAL_CONDITION|epilepsy} and {MEDICATION|lamotrigine} for {PERSON|Pat Mockvale} of {LOCATION|Hull}.
+rounds {PERSON|Jo Sampleford} brought a list showing {MEDICATION|ibuprofen} for {MEDICAL_CONDITION|arthritis} to the {LOCATION|Oxford} clinic on {DATE|6 January 2025}.
+consultation Notes from {LOCATION|Cardiff} on {DATE|19 September 2024} name {PERSON|Ash Teststone} and mention {MEDICAL_CONDITION|reflux} as well as {MEDICATION|pantoprazole}.
+summary {PERSON|Chris Mockdale}, seen in {LOCATION|Glasgow} on {DATE|22 February 2025}, confirmed a history of {MEDICAL_CONDITION|hypothyroidism}. The record includes {MEDICATION|levothyroxine}.
+payroll {PERSON|Robin Testmoor} works for {ORGANIZATION|Fiction Harbour Ltd} and earns {FINANCIAL|£3,100 per month}. Mailing address: {ADDRESS|8 Example Lane, Sampleton}.
+access {PERSON|Terry Samplebay} registered a {BIOMETRIC|fingerprint}. The inactive demo password is {CREDENTIALS|INVALID-DEMO-ONLY}.
+statement {PERSON|Kit Testshore} identifies as {RELIGIOUS|agnostic} and is a {POLITICAL|member of the fictional Sample Light Party}.
+survey {PERSON|Jay Mockridge} self-identifies as {ETHNIC_ORIGIN|Sámi} and {SEXUAL_ORIENTATION|gay}.
+register The fictional register for {PERSON|Blair Examplehill} lists a {CRIMINAL|conviction for fraud}, a {ID_DOCUMENT|passport} and a {VEHICLE|green test van}.
+status {PERSON|Kai Mockbay} is {HEALTH|on medical leave} and currently staying at a {SENSITIVE|confidential shelter location}.

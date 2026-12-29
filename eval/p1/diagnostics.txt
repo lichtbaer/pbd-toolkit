@@ -1,0 +1,11 @@
+de-reha Reha-Anmeldung mit {PASSPORT|ZZ700009} abgeschlossen. Kennung {MRN|MRN: DEMOAI}
+de-archiv {MRN|MRN: DEMOAJ} ins Archiv verschoben, Passkopie {PASSPORT|ZZ700010} entfernt.
+en-admission Passport {PASSPORT|ZZ800001} checked at admission ({MRN|MRN: MOCKAA}).
+de-artikel Die Artikelnummer 54321 bezeichnet ein Ersatzteil.
+en-version The software version is 10.20.30.40.
+de-mrn Die Patientenkennung lautet {MRN|Patient ID: DEMOXY}.
+de-steuer Im Testbescheid steht die Steuer-ID {TAX_ID|42857613967}.
+de-rente Rentenversicherungsnummer im Formular: {PENSION_ID|12010100X123}.
+de-ausweis Ausweisnummer {NATIONAL_ID|TCTXXCC99} im Datensatz.
+de-ahv Testwert für die AHV-Nummer: {SSN|756.0000.0000.00}.
+en-marker The example contains only the header {PGP_KEY|BEGIN PGP PRIVATE KEY} and no key material.

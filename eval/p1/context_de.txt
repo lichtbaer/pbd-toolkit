@@ -1,0 +1,16 @@
+arztbrief Am {DATE|4. März 2025} stellte sich {PERSON|Lina Beispiel} in {LOCATION|Dresden} wegen {MEDICAL_CONDITION|Migräne} vor. Vermerkt ist {MEDICATION|Sumatriptan}.
+sprechstunde {PERSON|Miro Mustertag} aus {LOCATION|Bremen} berichtete am {DATE|12. Mai 2024} über {MEDICAL_CONDITION|Heuschnupfen}. In der Akte steht {MEDICATION|Cetirizin}.
+verlauf {LOCATION|Köln}, {DATE|2. Juni 2025} – Bei {PERSON|Ada Probekind} ist {MEDICAL_CONDITION|Asthma} bekannt. Der Eintrag zu {MEDICATION|Salbutamol} wurde ergänzt.
+kontrolle Seit dem {DATE|1. Februar 2023} führt {PERSON|Nika Testwald} in {LOCATION|Kiel} ein Tagebuch zu {MEDICAL_CONDITION|Bluthochdruck} und {MEDICATION|Ramipril}.
+ueberleitung Übergabe aus {LOCATION|Ulm} für {PERSON|Toni Mustersee} vom {DATE|27. Januar 2024}. Befund: {MEDICAL_CONDITION|Diabetes mellitus}. Im Medikationsplan: {MEDICATION|Metformin}.
+anamnese {PERSON|Elif Testhain} gab bei der Aufnahme in {LOCATION|Berlin} am {DATE|11. November 2024} {MEDICAL_CONDITION|Neurodermitis} an. Vorbehandlung mit {MEDICATION|Hydrocortison}.
+nachsorge Wiedervorstellung am {DATE|8. August 2025} in {LOCATION|Bonn}. {PERSON|Sam Probeberg} hat {MEDICAL_CONDITION|Epilepsie} und nennt {MEDICATION|Lamotrigin} als Dauermedikation.
+bericht Aktennotiz für {PERSON|Jo Teststern}, {LOCATION|Mainz}: {MEDICAL_CONDITION|Schilddrüsenunterfunktion} seit {DATE|15. April 2022}, Eintrag zu {MEDICATION|Levothyroxin}.
+visite Bei der Visite in {LOCATION|Essen} am {DATE|20. Juli 2024} besprach {PERSON|Mara Beispielrot} die bisherige Einnahme von {MEDICATION|Ibuprofen} wegen {MEDICAL_CONDITION|Arthrose}.
+ambulant Auszug vom {DATE|9. Oktober 2025}: {PERSON|Kim Mustertal} aus {LOCATION|Leipzig} meldet {MEDICAL_CONDITION|Reflux} und führt {MEDICATION|Pantoprazol} auf.
+personalakte {PERSON|Sina Musterfeld} arbeitet bei {ORGANIZATION|Beispielhafen GmbH}. Die Personalakte nennt ein Monatsbrutto von {FINANCIAL|3.400 Euro} und die Anschrift {ADDRESS|Testufer 7, Musterstadt}.
+zugang Für {PERSON|Bo Probehof} wurde ein rein fiktives Kennwort hinterlegt: {CREDENTIALS|DEMO-UNGUELTIG}. Als zweites Merkmal ist ein {BIOMETRIC|Fingerabdruck} vermerkt.
+aussage {PERSON|Liv Testtal} bezeichnet sich als {RELIGIOUS|konfessionslos} und als {POLITICAL|Mitglied der fiktiven Partei Musterlicht}.
+selbstauskunft {PERSON|Eli Probegrund} beschreibt die eigene Herkunft als {ETHNIC_ORIGIN|sorbisch} und die eigene Orientierung als {SEXUAL_ORIENTATION|bisexuell}.
+register Für {PERSON|Jona Musterwiese} steht im erfundenen Register eine {CRIMINAL|Verurteilung wegen Betrugs}. Hinterlegt sind ein {ID_DOCUMENT|Reisepass} und das Fahrzeug {VEHICLE|blauer Testwagen}.
+status {PERSON|Alva Testsee} ist laut eigener Angabe {HEALTH|arbeitsunfähig} und lebt an einem {SENSITIVE|geheim gehaltenen Schutzort}.
