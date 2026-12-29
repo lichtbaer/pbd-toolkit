@@ -51,7 +51,7 @@ jobs:
 
       - name: Install locked dependencies
         run: |
-          uv sync --frozen --python "${{ matrix.python-version }}" ${SYNC_EXTRAS}
+          uv sync --frozen --python "${{ matrix.python-version }}" ${SYNC_EXTRAS} --group p4
           uv pip check --python .venv/bin/python
 
       - name: Run tests
