@@ -86,18 +86,20 @@ class ScanConfig:
         Returns:
             Tuple of (is_valid, error_message)
         """
-        t = translate or (lambda x: x)
+        translate_func = translate or (lambda x: x)
         if not self.path:
-            return False, t("--path parameter cannot be empty")
+            return False, translate_func("--path parameter cannot be empty")
 
         if not os.path.exists(self.path):
-            return False, t("Path does not exist: {}").format(self.path)
+            return False, translate_func("Path does not exist: {}").format(self.path)
 
         if not os.path.isdir(self.path):
-            return False, t("Path is not a directory: {}").format(self.path)
+            return False, translate_func("Path is not a directory: {}").format(
+                self.path
+            )
 
         if not os.access(self.path, os.R_OK):
-            return False, t("Path is not readable: {}").format(self.path)
+            return False, translate_func("Path is not readable: {}").format(self.path)
 
         return True, None
 
@@ -212,6 +214,9 @@ class EngineConfig:
         default=None, repr=False, metadata={"export": False}
     )
     verbose: bool = field(default=False, metadata={"export": False})
+    _: Callable[[str], str] = field(
+        default=str, repr=False, compare=False, metadata={"export": False}
+    )
 
     def __post_init__(self) -> None:
         # Own the backing dictionaries. A proxy alone would track changes to the caller's dict.
@@ -554,7 +559,9 @@ class Config:
 
         # Fail before anything is scanned if images have no chosen destination.
         if config.use_multimodal:
-            config.multimodal_api_base = require_multimodal_base_url(config.engine)
+            config.multimodal_api_base = require_multimodal_base_url(
+                config.engine, translate_func=config._
+            )
 
         if config.use_regex:
             config._load_regex_pattern()
@@ -577,7 +584,7 @@ class Config:
             return
         except Exception as exc:
             self.logger.warning(
-                "Failed to load config_types.json for runtime settings: %s", exc
+                self._("Failed to load config_types.json for runtime settings: %s"), exc
             )
             return
 
@@ -614,17 +621,21 @@ class Config:
         try:
             data = load_config_types()
             if not isinstance(data, dict):
-                raise ValueError("Expected a configuration object")
+                raise ValueError(self._("Expected a configuration object"))
             entries = data.get("regex", [])
         except (OSError, ValueError) as exc:
-            raise ValueError(f"Failed to load regex rules: {exc}") from exc
-        pattern = compile_regex_rules(entries)
+            raise ValueError(
+                self._("Failed to load regex rules: {}").format(exc)
+            ) from exc
+        pattern = compile_regex_rules(entries, translate_func=self._)
         if self.logger and any(
             entry.get("regex_compiled_pos", i) != i for i, entry in enumerate(entries)
         ):
             self.logger.warning(
-                "Ignoring inconsistent legacy regex_compiled_pos values. "
-                "Each expression uses its own label and validator."
+                self._(
+                    "Ignoring inconsistent legacy regex_compiled_pos values. "
+                    "Each expression uses its own label and validator."
+                )
             )
         self.regex_pattern = pattern
 
@@ -734,7 +745,9 @@ class Config:
                             self.logger.debug("NER model warmed up")
                 except Exception as e:
                     # Warm-up failure is not critical, but users should know
-                    self.logger.warning(f"NER warm-up failed (non-critical): {e}")
+                    self.logger.warning(
+                        self._("NER warm-up failed (non-critical): {}").format(e)
+                    )
 
         except FileNotFoundError as e:
             error_msg = (

@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pbd_toolkit.core.entity_types import canonical_for
+from pbd_toolkit.core.exceptions import InputError
 from pbd_toolkit.eval.metrics import Annotation
 
 
@@ -41,7 +42,7 @@ class Document:
 
 def _parse_annotation(raw: dict, doc_id: str) -> Annotation:
     if "type" not in raw:
-        raise ValueError(f"Annotation in document '{doc_id}' is missing 'type'")
+        raise InputError("Annotation in document '{}' is missing 'type'", doc_id)
     start = raw.get("start")
     end = raw.get("end")
     text = raw.get("text", "")
@@ -66,19 +67,19 @@ def load_dataset(path: str | Path) -> list[Document]:
     if isinstance(raw, dict) and "documents" in raw:
         raw = raw["documents"]
     if not isinstance(raw, list):
-        raise ValueError("Dataset must be a JSON list of document objects")
+        raise InputError("Dataset must be a JSON list of document objects")
 
     documents: list[Document] = []
     for i, item in enumerate(raw):
         if not isinstance(item, dict):
-            raise ValueError(f"Document #{i} is not an object")
+            raise InputError("Document #{} is not an object", i)
         doc_id = str(item.get("id", f"doc-{i}"))
         text = item.get("text", "")
         if not isinstance(text, str):
-            raise ValueError(f"Document '{doc_id}' has non-string 'text'")
+            raise InputError("Document '{}' has non-string 'text'", doc_id)
         ann_raw = item.get("annotations", [])
         if not isinstance(ann_raw, list):
-            raise ValueError(f"Document '{doc_id}' 'annotations' must be a list")
+            raise InputError("Document '{}' 'annotations' must be a list", doc_id)
 
         annotations = [_parse_annotation(a, doc_id) for a in ann_raw]
 
@@ -86,10 +87,15 @@ def load_dataset(path: str | Path) -> list[Document]:
         for a in annotations:
             if a.start is not None and a.end is not None and a.text:
                 if text[a.start : a.end] != a.text:
-                    raise ValueError(
-                        f"Document '{doc_id}': annotation offset/text mismatch for "
-                        f"{a.type!r} at [{a.start}:{a.end}] "
-                        f"(expected {a.text!r}, found {text[a.start : a.end]!r})"
+                    raise InputError(
+                        "Document '{}': annotation offset/text mismatch for "
+                        "{!r} at [{}:{}] (expected {!r}, found {!r})",
+                        doc_id,
+                        a.type,
+                        a.start,
+                        a.end,
+                        a.text,
+                        text[a.start : a.end],
                     )
 
         documents.append(Document(id=doc_id, text=text, annotations=annotations))

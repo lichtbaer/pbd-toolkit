@@ -47,6 +47,7 @@ from pbd_toolkit.core.engines.base import DetectionEngine, DetectionResult
 from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.engines.registry import EngineRegistryLike
 from pbd_toolkit.core.exceptions import EngineError
+from pbd_toolkit.core.i18n import scan_error_label
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.scan_options import EngineName
 from pbd_toolkit.core.scanner import FileInfo
@@ -211,7 +212,9 @@ class TextProcessor:
             with self._process_lock:
                 self.statistics.add_engine_usage(engine_name, errors=1)
         path = _diagnostic_path if _diagnostic_path is not None else file_path
-        msg = f"Engine '{engine_name}' error for {path}: {type(error).__name__}"
+        msg = self._runtime._("Engine '{}' error for {}: {}").format(
+            engine_name, path, type(error).__name__
+        )
         if _diagnostic_path is None:
             msg += f": {error}"
         log_fn = getattr(self._runtime.logger, level, self._runtime.logger.warning)
@@ -337,7 +340,9 @@ class TextProcessor:
             # Check per-file deadline before starting the next engine
             if _deadline is not None and time.monotonic() > _deadline:
                 self._runtime.logger.warning(
-                    "Per-file timeout reached for %s, skipping remaining engines",
+                    self._runtime._(
+                        "Per-file timeout reached for %s, skipping remaining engines"
+                    ),
                     _diagnostic_path if _diagnostic_path is not None else file_path,
                 )
                 self._add_error(_TIMEOUT_ERROR, file_path, error_callback)
@@ -673,7 +678,11 @@ class TextProcessor:
                 for text_chunk in result:
                     if deadline and time.monotonic() > deadline:
                         self._runtime.logger.warning(
-                            f"Per-file timeout ({file_timeout}s) reached during text extraction: {diagnostic_path}"
+                            self._runtime._(
+                                "Per-file timeout (%ss) reached during text extraction: %s"
+                            ),
+                            file_timeout,
+                            diagnostic_path,
                         )
                         report_error(_TIMEOUT_ERROR, full_path)
                         break
@@ -698,29 +707,28 @@ class TextProcessor:
 
         except docx.opc.exceptions.PackageNotFoundError:
             error_msg = "DOCX Empty Or Protected"
-            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
-            return fail(error_msg)
         except UnicodeDecodeError:
             error_msg = "Unicode Decode Error"
-            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
-            return fail(error_msg)
         except PermissionError:
             error_msg = "Permission denied"
-            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
-            return fail(error_msg)
         except FileNotFoundError:
             error_msg = "File not found"
-            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
-            return fail(error_msg)
         except Exception as excpt:
             error_msg = f"Unexpected error: {type(excpt).__name__}"
             if not is_msg and not local_image:
                 error_msg += f": {excpt}"
             self._runtime.logger.error(
-                f"{error_msg}: {diagnostic_path}",
+                "%s: %s",
+                scan_error_label(error_msg, self._runtime._),
+                diagnostic_path,
                 exc_info=self._runtime.verbose and not is_msg and not local_image,
             )
             return fail(error_msg)
+
+        self._runtime.logger.warning(
+            "%s: %s", scan_error_label(error_msg, self._runtime._), diagnostic_path
+        )
+        return fail(error_msg)
 
     def _process_image(
         self,
@@ -793,7 +801,9 @@ class TextProcessor:
                     engine.finalize()
                 except Exception as exc:
                     self._runtime.logger.warning(
-                        f"Engine '{engine.name}' finalize error: {exc}"
+                        self._runtime._("Engine '%s' finalize error: %s"),
+                        engine.name,
+                        exc,
                     )
 
     def _add_error(

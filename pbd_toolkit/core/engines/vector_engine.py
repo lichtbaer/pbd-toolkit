@@ -178,9 +178,11 @@ class VectorEngine:
             self._available = self._indexer.is_available()
             if not self._available:
                 self.config.logger.warning(
-                    "[vector] sentence-transformers is not installed. "
-                    "Install with: pip install sentence-transformers\n"
-                    "  or: pip install 'pbd-toolkit[vector]'"
+                    self.config._(
+                        "[vector] sentence-transformers is not installed. "
+                        "Install with: pip install sentence-transformers\n"
+                        "  or: pip install 'pbd-toolkit[vector]'"
+                    )
                 )
             elif not faiss_available() and (
                 self.config.vector_save_index or self.config.vector_load_index
@@ -188,8 +190,10 @@ class VectorEngine:
                 # Otherwise the missing index is only noticed after the scan.
                 self._available = False
                 self.config.logger.warning(
-                    "[vector] Saving or loading an index needs faiss-cpu. "
-                    "Install with: pip install 'pbd-toolkit[vector]'"
+                    self.config._(
+                        "[vector] Saving or loading an index needs faiss-cpu. "
+                        "Install with: pip install 'pbd-toolkit[vector]'"
+                    )
                 )
             else:
                 try:
@@ -257,4 +261,6 @@ class VectorEngine:
             try:
                 self._indexer.save_index()
             except Exception as exc:
-                self.config.logger.warning(f"[vector] Failed to save index: {exc}")
+                self.config.logger.warning(
+                    self.config._("[vector] Failed to save index: {}").format(exc)
+                )

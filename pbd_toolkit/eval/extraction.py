@@ -32,6 +32,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pbd_toolkit.core.exceptions import InputError
 from pbd_toolkit.file_processors import FileProcessorRegistry
 
 
@@ -103,12 +104,12 @@ def load_extraction_manifest(path: str | Path) -> tuple[list[ExtractionDoc], Pat
     raw = json.loads(p.read_text(encoding="utf-8"))
     docs_raw = raw.get("documents") if isinstance(raw, dict) else raw
     if not isinstance(docs_raw, list):
-        raise ValueError("Manifest must contain a 'documents' list")
+        raise InputError("Manifest must contain a 'documents' list")
 
     docs: list[ExtractionDoc] = []
     for i, item in enumerate(docs_raw):
         if not isinstance(item, dict) or "file" not in item:
-            raise ValueError(f"Manifest document #{i} must be an object with a 'file'")
+            raise InputError("Manifest document #{} must be an object with a 'file'", i)
         docs.append(
             ExtractionDoc(
                 file=str(item["file"]),

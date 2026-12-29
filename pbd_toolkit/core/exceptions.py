@@ -8,11 +8,25 @@ The hierarchy is intentionally flat (one level deep) because the toolkit's error
 space is small and a deep hierarchy would add complexity without benefit.
 """
 
+from collections.abc import Callable
+
 
 class PiiToolkitError(Exception):
     """Base exception for all pbD Toolkit errors."""
 
     pass
+
+
+class InputError(ValueError, PiiToolkitError):
+    """Keep validation errors in English for API clients until displayed in the CLI."""
+
+    def __init__(self, template: str, *values: object):
+        super().__init__(template.format(*values))
+        self.template = template
+        self.values = values
+
+    def translated(self, translate_func: Callable[[str], str]) -> str:
+        return translate_func(self.template).format(*self.values)
 
 
 class ConfigurationError(PiiToolkitError):

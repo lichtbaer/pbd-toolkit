@@ -12,6 +12,7 @@ from tqdm import tqdm
 
 from pbd_toolkit.core.config import RuntimeConfig, ScanConfig
 from pbd_toolkit.core.file_type_detector import FileTypeDetector
+from pbd_toolkit.core.i18n import scan_error_label
 from pbd_toolkit.file_processors import FileProcessorRegistry, image_privacy
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 from pbd_toolkit.file_processors.registry import FileProcessorRegistryLike
@@ -98,7 +99,7 @@ class FileScanner:
         *,
         runtime: RuntimeConfig | None = None,
     ) -> None:
-        """Use scan settings and the run's logger and verbosity.
+        """Use scan settings and the run's logger, verbosity and translator.
 
         A registry snapshot pins the supported extensions for this scan.
         Legacy callers may pass a facade with scan and runtime groups.
@@ -111,6 +112,7 @@ class FileScanner:
         runtime = runtime or RuntimeConfig()
         self._logger = runtime.logger or logging.getLogger(__name__)
         self._verbose = runtime.verbose
+        self._ = runtime._
         self.file_processor_registry: FileProcessorRegistryLike = (
             file_processor_registry
             if file_processor_registry is not None
@@ -191,7 +193,9 @@ class FileScanner:
             directory = str(error.filename or path)
             unreadable_directories.append(directory)
             error_msg = "Directory not readable"
-            self._logger.warning(f"{error_msg}: {directory}")
+            self._logger.warning(
+                "%s: %s", scan_error_label(error_msg, self._), directory
+            )
             self._add_error(error_msg, directory)
 
         pending_futures: list[concurrent.futures.Future] = []
@@ -215,7 +219,7 @@ class FileScanner:
                 total_files_estimate = sum(len(files) for _, _, files in os.walk(path))
                 self._logger.debug(f"Estimated total files: {total_files_estimate}")
             except Exception as e:
-                self._logger.warning(f"Failed to count files: {e}")
+                self._logger.warning(self._("Failed to count files: %s"), e)
 
         # Initialize progress bar (verbose-only).
         # Note: tqdm telemetry is disabled by default in recent versions.
@@ -224,8 +228,8 @@ class FileScanner:
         if self._verbose:
             progress_bar = tqdm(
                 total=total_files_estimate if total_files_estimate else None,
-                desc="Processing files",
-                unit="file",
+                desc=self._("Processing files"),
+                unit=self._("file"),
             )
 
         try:
@@ -258,12 +262,13 @@ class FileScanner:
                     is_valid, error_msg = self.scan_config.validate_file_path(full_path)
                     if not is_valid:
                         if error_msg:
+                            label = scan_error_label(error_msg, self._)
                             if "Path traversal" in error_msg:
                                 self._logger.warning(
-                                    f"Security: {error_msg} - {full_path}"
+                                    self._("Security: %s - %s"), label, full_path
                                 )
                             else:
-                                self._logger.warning(f"{error_msg} - {full_path}")
+                                self._logger.warning("%s - %s", label, full_path)
                             self._add_error(error_msg, full_path)
                         continue
 
@@ -376,7 +381,9 @@ class FileScanner:
                                                 )
                                                 error_msg = f"Callback async error: {type(e).__name__}: {str(e)}"
                                                 self._logger.error(
-                                                    f"{error_msg}: {fpath}",
+                                                    "%s: %s",
+                                                    scan_error_label(error_msg, self._),
+                                                    fpath,
                                                     exc_info=self._verbose,
                                                 )
                                                 if fpath != "<unknown>":
@@ -386,7 +393,9 @@ class FileScanner:
                                     except Exception as drain_exc:
                                         # Keep scanning even if draining fails, but log for debuggability.
                                         self._logger.warning(
-                                            "Failed to drain pending futures: %s: %s",
+                                            self._(
+                                                "Failed to drain pending futures: %s: %s"
+                                            ),
                                             type(drain_exc).__name__,
                                             drain_exc,
                                             exc_info=self._verbose,
@@ -394,7 +403,9 @@ class FileScanner:
                         except Exception as e:
                             error_msg = f"Callback error: {type(e).__name__}: {str(e)}"
                             self._logger.error(
-                                f"{error_msg}: {full_path}",
+                                "%s: %s",
+                                scan_error_label(error_msg, self._),
+                                full_path,
                                 exc_info=self._verbose,
                             )
                             self._add_error(error_msg, full_path)
@@ -406,8 +417,8 @@ class FileScanner:
                         progress_bar.update(1)
                         progress_bar.set_postfix(
                             {
-                                "processed": files_processed,
-                                "errors": len(self._errors),
+                                self._("processed"): files_processed,
+                                self._("errors"): len(self._errors),
                             }
                         )
 
@@ -439,7 +450,9 @@ class FileScanner:
                             f"Callback async error: {type(e).__name__}: {str(e)}"
                         )
                         self._logger.error(
-                            f"{error_msg}: {full_path}",
+                            "%s: %s",
+                            scan_error_label(error_msg, self._),
+                            full_path,
                             exc_info=self._verbose,
                         )
                         if full_path != "<unknown>":
@@ -449,7 +462,7 @@ class FileScanner:
             except Exception as wait_exc:
                 # If waiting itself fails, log and continue with scan result.
                 self._logger.warning(
-                    "Failed to wait for pending futures at scan end: %s: %s",
+                    self._("Failed to wait for pending futures at scan end: %s: %s"),
                     type(wait_exc).__name__,
                     wait_exc,
                     exc_info=self._verbose,

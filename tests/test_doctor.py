@@ -488,6 +488,29 @@ class TestRunDoctorEnvironmentProbes:
 
 
 class TestRunDoctorOptionalSteps:
+    def test_translator_reaches_diagnostics_without_modifying_metadata(
+        self, cfg, monkeypatch, no_optional_deps
+    ):
+        cfg["regex"][1]["expression"] = "("
+        monkeypatch.setattr(resources_mod, "load_config_types", lambda: MINIMAL_CFG)
+        monkeypatch.setattr(requests, "get", Mock(return_value=Mock(status_code=200)))
+
+        def translate_func(template):
+            return "translated " + template
+
+        report = run_doctor(
+            api_endpoints={"local": "http://localhost:1/v1"},
+            run_bench=True,
+            translate_func=translate_func,
+        )
+
+        assert not report.ok
+        assert all(issue.message.startswith("translated ") for issue in report.issues)
+        assert _has(report, "regex[1] 'REGEX_DIGITS'", "error")
+        assert _has(report, "local (http://localhost:1/v1) → HTTP 200", "info")
+        assert _has(report, "Benchmark GLiNER: skipped", "info")
+        assert report.details["dependencies"]["gliner"] == "not installed"
+
     def test_api_endpoints_are_probed_and_recorded(
         self, cfg, monkeypatch, no_optional_deps
     ):
@@ -512,7 +535,9 @@ class TestRunDoctorOptionalSteps:
         self, cfg, monkeypatch, no_optional_deps, no_network
     ):
         monkeypatch.setattr(
-            doctor_mod, "run_benchmark", lambda: [DoctorIssue("info", "bench-marker")]
+            doctor_mod,
+            "run_benchmark",
+            Mock(return_value=[DoctorIssue("info", "bench-marker")]),
         )
 
         report = run_doctor(run_bench=True)
@@ -775,10 +800,27 @@ class TestDoctorCli:
         self.app = app
         self.runner = CliRunner()
 
+    def test_german_diagnostics_keep_json_messages_in_english(self, monkeypatch):
+        monkeypatch.setenv("LANGUAGE", "de")
+        monkeypatch.setattr(doctor_mod, "load_config_types", lambda: [])
+
+        text = self.runner.invoke(self.app, ["doctor"])
+        machine = self.runner.invoke(self.app, ["doctor", "--json"])
+
+        assert text.exit_code == machine.exit_code == constants.EXIT_CONFIGURATION_ERROR
+        assert "config_types.json konnte nicht geladen werden" in text.stdout
+        assert "Konfigurationsobjekt" in text.stdout
+        assert json.loads(machine.stdout)["issues"] == [
+            {
+                "level": "error",
+                "message": "Failed to load config_types.json: Expected a configuration object",
+            }
+        ]
+
     def test_json_output_structure(self, monkeypatch):
         monkeypatch.setattr(
             "pbd_toolkit.core.cli.run_doctor",
-            lambda: _cli_report(True, ["info", "warning"]),
+            Mock(return_value=_cli_report(True, ["info", "warning"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--json"])
@@ -797,7 +839,7 @@ class TestDoctorCli:
     def test_human_output_lists_issues(self, monkeypatch):
         monkeypatch.setattr(
             "pbd_toolkit.core.cli.run_doctor",
-            lambda: _cli_report(True, ["info", "warning"]),
+            Mock(return_value=_cli_report(True, ["info", "warning"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor"])
@@ -809,7 +851,8 @@ class TestDoctorCli:
 
     def test_warning_without_strict_exits_zero(self, monkeypatch):
         monkeypatch.setattr(
-            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(True, ["warning"])
+            "pbd_toolkit.core.cli.run_doctor",
+            Mock(return_value=_cli_report(True, ["warning"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor"])
@@ -818,7 +861,8 @@ class TestDoctorCli:
 
     def test_warning_with_strict_exits_config_error(self, monkeypatch):
         monkeypatch.setattr(
-            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(True, ["warning"])
+            "pbd_toolkit.core.cli.run_doctor",
+            Mock(return_value=_cli_report(True, ["warning"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--strict"])
@@ -827,7 +871,8 @@ class TestDoctorCli:
 
     def test_strict_with_only_info_exits_zero(self, monkeypatch):
         monkeypatch.setattr(
-            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(True, ["info"])
+            "pbd_toolkit.core.cli.run_doctor",
+            Mock(return_value=_cli_report(True, ["info"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--strict"])
@@ -836,7 +881,8 @@ class TestDoctorCli:
 
     def test_error_report_exits_config_error(self, monkeypatch):
         monkeypatch.setattr(
-            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(False, ["error"])
+            "pbd_toolkit.core.cli.run_doctor",
+            Mock(return_value=_cli_report(False, ["error"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor"])
@@ -847,7 +893,8 @@ class TestDoctorCli:
 
     def test_error_report_with_json_still_prints_payload(self, monkeypatch):
         monkeypatch.setattr(
-            "pbd_toolkit.core.cli.run_doctor", lambda: _cli_report(False, ["error"])
+            "pbd_toolkit.core.cli.run_doctor",
+            Mock(return_value=_cli_report(False, ["error"])),
         )
 
         result = self.runner.invoke(self.app, ["doctor", "--json"])

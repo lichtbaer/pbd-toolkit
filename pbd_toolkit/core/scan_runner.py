@@ -215,7 +215,10 @@ class ScanRunner:
             logger.info(context._("AI-based search is *not* active."))
 
         for content, host in remote_destinations(engine):
-            logger.warning("Scanned %s will be sent to %s", content, host)
+            if content == "images":
+                logger.warning(context._("Scanned images will be sent to %s"), host)
+            else:
+                logger.warning(context._("Scanned text will be sent to %s"), host)
 
         if engine.verbose:
             logger.debug(f"Search path: {scan.path}")
@@ -307,7 +310,9 @@ class ScanRunner:
         if request.incremental and engine.vector_save_index:
             # The saved index must contain every file, also unchanged ones.
             logger.warning(
-                "Incremental scanning is ignored because a vector index is saved"
+                context._(
+                    "Incremental scanning is ignored because a vector index is saved"
+                )
             )
         elif request.incremental:
             from pbd_toolkit.core.scan_cache import ScanCache, scan_fingerprint
@@ -329,7 +334,7 @@ class ScanRunner:
                 raise RuntimeError("Incremental scan cache unavailable")
             _cache_stats = scan_cache.stats()
             logger.info(
-                "Incremental scanning enabled. Cache: %s (%s entries)",
+                context._("Incremental scanning enabled. Cache: %s (%s entries)"),
                 _cache_path,
                 _cache_stats["total_entries"],
             )
@@ -442,7 +447,9 @@ class ScanRunner:
                 try:
                     executor.shutdown(wait=True)
                 except Exception as exc:
-                    logger.warning("Error shutting down scan worker pool: %s", exc)
+                    logger.warning(
+                        context._("Error shutting down scan worker pool: %s"), exc
+                    )
             if scan_cache is not None:
                 scan_cache.close()
 
@@ -510,7 +517,9 @@ class ScanRunner:
             # ``write_output`` raises ``typer.Exit`` on ``OutputError``.  The runner
             # must not surface CLI control flow — translate it into an exit code.
             write_error_code = getattr(exc, "exit_code", constants.EXIT_GENERAL_ERROR)
-            logger.error("Output writing failed (exit code %s)", write_error_code)
+            logger.error(
+                context._("Output writing failed (exit code %s)"), write_error_code
+            )
 
         # --- Statistics output -------------------------------------------------
         statistics_output_path: str | None = None

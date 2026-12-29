@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -28,12 +29,15 @@ class DoctorReport:
 def check_api_connectivity(
     endpoints: dict[str, str],
     timeout: int = 5,
+    *,
+    translate_func: Callable[[str], str] = str,
 ) -> list[DoctorIssue]:
     """Test HTTP connectivity to the given named endpoints.
 
     Args:
         endpoints: Mapping of ``name -> url`` to probe (HTTP GET).
         timeout: Per-request timeout in seconds.
+        translate_func: Optional translator for human-readable messages.
 
     Returns:
         List of DoctorIssues with level "info" (reachable) or "warning"
@@ -46,7 +50,9 @@ def check_api_connectivity(
         issues.append(
             DoctorIssue(
                 "warning",
-                "Cannot test API connectivity: 'requests' library not installed.",
+                translate_func(
+                    "Cannot test API connectivity: 'requests' library not installed."
+                ),
             )
         )
         return issues
@@ -57,14 +63,18 @@ def check_api_connectivity(
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"API endpoint reachable: {name} ({url}) → HTTP {resp.status_code}",
+                    translate_func("API endpoint reachable: {} ({}) → HTTP {}").format(
+                        name, url, resp.status_code
+                    ),
                 )
             )
         except Exception as exc:
             issues.append(
                 DoctorIssue(
                     "warning",
-                    f"API endpoint NOT reachable: {name} ({url}) — {exc}",
+                    translate_func("API endpoint NOT reachable: {} ({}) — {}").format(
+                        name, url, exc
+                    ),
                 )
             )
 
@@ -73,6 +83,8 @@ def check_api_connectivity(
 
 def run_benchmark(
     text: str = "Max Mustermann, IBAN DE89370400440532013000, max@example.com",
+    *,
+    translate_func: Callable[[str], str] = str,
 ) -> list[DoctorIssue]:
     """Run a quick benchmark: push *text* through all locally available engines.
 
@@ -96,7 +108,10 @@ def run_benchmark(
 
             engine = RegexEngine(
                 EngineConfig(
-                    use_regex=True, regex_pattern=compile_regex_rules(regex_entries)
+                    use_regex=True,
+                    regex_pattern=compile_regex_rules(
+                        regex_entries, translate_func=translate_func
+                    ),
                 )
             )
             t0 = time.perf_counter()
@@ -105,11 +120,17 @@ def run_benchmark(
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"Benchmark regex: {len(matches)} match(es) in {elapsed * 1000:.2f} ms",
+                    translate_func("Benchmark regex: {} match(es) in {:.2f} ms").format(
+                        len(matches), elapsed * 1000
+                    ),
                 )
             )
     except Exception as exc:
-        issues.append(DoctorIssue("warning", f"Benchmark regex failed: {exc}"))
+        issues.append(
+            DoctorIssue(
+                "warning", translate_func("Benchmark regex failed: {}").format(exc)
+            )
+        )
 
     # --- GLiNER engine (optional) ---
     try:
@@ -132,19 +153,33 @@ def run_benchmark(
                 issues.append(
                     DoctorIssue(
                         "info",
-                        f"Benchmark GLiNER: {len(entities)} entity/entities in {elapsed * 1000:.2f} ms",
+                        translate_func(
+                            "Benchmark GLiNER: {} entity/entities in {:.2f} ms"
+                        ).format(len(entities), elapsed * 1000),
                     )
                 )
             except Exception as exc:
                 issues.append(
-                    DoctorIssue("warning", f"Benchmark GLiNER model run failed: {exc}")
+                    DoctorIssue(
+                        "warning",
+                        translate_func("Benchmark GLiNER model run failed: {}").format(
+                            exc
+                        ),
+                    )
                 )
         else:
             issues.append(
-                DoctorIssue("info", "Benchmark GLiNER: skipped (no labels configured)")
+                DoctorIssue(
+                    "info",
+                    translate_func("Benchmark GLiNER: skipped (no labels configured)"),
+                )
             )
     except ImportError:
-        issues.append(DoctorIssue("info", "Benchmark GLiNER: skipped (not installed)"))
+        issues.append(
+            DoctorIssue(
+                "info", translate_func("Benchmark GLiNER: skipped (not installed)")
+            )
+        )
 
     # --- spaCy engine (optional) ---
     try:
@@ -162,15 +197,24 @@ def run_benchmark(
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"Benchmark spaCy ({model_name}): {len(entities)} entity/entities in {elapsed * 1000:.2f} ms",
+                    translate_func(
+                        "Benchmark spaCy ({}): {} entity/entities in {:.2f} ms"
+                    ).format(model_name, len(entities), elapsed * 1000),
                 )
             )
         except Exception as exc:
             issues.append(
-                DoctorIssue("warning", f"Benchmark spaCy model run failed: {exc}")
+                DoctorIssue(
+                    "warning",
+                    translate_func("Benchmark spaCy model run failed: {}").format(exc),
+                )
             )
     except ImportError:
-        issues.append(DoctorIssue("info", "Benchmark spaCy: skipped (not installed)"))
+        issues.append(
+            DoctorIssue(
+                "info", translate_func("Benchmark spaCy: skipped (not installed)")
+            )
+        )
 
     return issues
 
@@ -178,6 +222,8 @@ def run_benchmark(
 def run_doctor(
     api_endpoints: dict[str, str] | None = None,
     run_bench: bool = False,
+    *,
+    translate_func: Callable[[str], str] = str,
 ) -> DoctorReport:
     """Run best-effort validation of config_types + optional feature deps.
 
@@ -185,6 +231,8 @@ def run_doctor(
         api_endpoints: Optional mapping of name → URL to probe for connectivity.
             If provided, HTTP GET requests are made to each URL.
         run_bench: If True, run a quick engine benchmark with a dummy text.
+        translate_func: Optional translator for issue messages. Leave at the
+            English default for machine-readable reports.
 
     Returns:
         DoctorReport with issues and details.
@@ -198,33 +246,51 @@ def run_doctor(
     if py_ver < (3, 11):
         issues.append(
             DoctorIssue(
-                "error", f"Python {py_str} is too old. Python 3.11+ is required."
+                "error",
+                translate_func(
+                    "Python {} is too old. Python 3.11+ is required."
+                ).format(py_str),
             )
         )
     else:
-        issues.append(DoctorIssue("info", f"Python version: {py_str} ✓"))
+        issues.append(
+            DoctorIssue("info", translate_func("Python version: {} ✓").format(py_str))
+        )
     details["python_version"] = py_str
 
     # --- Load config_types.json ---
     try:
         cfg = load_config_types()
         if not isinstance(cfg, dict):
-            raise ValueError("Expected a configuration object")
+            raise ValueError(translate_func("Expected a configuration object"))
     except Exception as e:
         return DoctorReport(
             ok=False,
-            issues=[DoctorIssue("error", f"Failed to load config_types.json: {e}")],
+            issues=[
+                DoctorIssue(
+                    "error",
+                    translate_func("Failed to load config_types.json: {}").format(e),
+                )
+            ],
         )
 
     # Basic schema-ish checks
     for key in ("settings", "regex", "ai-ner"):
         if key not in cfg:
-            issues.append(DoctorIssue("error", f"Missing top-level key: '{key}'"))
+            issues.append(
+                DoctorIssue(
+                    "error", translate_func("Missing top-level key: '{}'").format(key)
+                )
+            )
 
     if not isinstance(cfg.get("regex", None), list):
-        issues.append(DoctorIssue("error", "config['regex'] must be a list"))
+        issues.append(
+            DoctorIssue("error", translate_func("config['regex'] must be a list"))
+        )
     if not isinstance(cfg.get("ai-ner", None), list):
-        issues.append(DoctorIssue("error", "config['ai-ner'] must be a list"))
+        issues.append(
+            DoctorIssue("error", translate_func("config['ai-ner'] must be a list"))
+        )
 
     # Legacy positions are diagnostic only. Compile using the actual scan path.
     regex_entries = (
@@ -237,7 +303,11 @@ def run_doctor(
     for idx, entry in enumerate(regex_entries):
         if not isinstance(entry, dict):
             invalid_schema = True
-            issues.append(DoctorIssue("error", f"regex[{idx}] must be an object"))
+            issues.append(
+                DoctorIssue(
+                    "error", translate_func("regex[{}] must be an object").format(idx)
+                )
+            )
             continue
 
         label = entry.get("label")
@@ -248,7 +318,12 @@ def run_doctor(
             if not isinstance(value, str) or not value:
                 invalid_schema = True
                 issues.append(
-                    DoctorIssue("error", f"regex[{idx}] missing/invalid '{field_name}'")
+                    DoctorIssue(
+                        "error",
+                        translate_func("regex[{}] missing/invalid '{}'").format(
+                            idx, field_name
+                        ),
+                    )
                 )
         if "regex_compiled_pos" not in entry:
             continue
@@ -256,14 +331,19 @@ def run_doctor(
             issues.append(
                 DoctorIssue(
                     "warning",
-                    f"regex[{idx}] '{label}': invalid legacy regex_compiled_pos (ignored)",
+                    translate_func(
+                        "regex[{}] '{}': invalid legacy regex_compiled_pos (ignored)"
+                    ).format(idx, label),
                 )
             )
         else:
             if pos in seen_pos:
                 issues.append(
                     DoctorIssue(
-                        "warning", f"Duplicate regex_compiled_pos={pos} ('{label}')"
+                        "warning",
+                        translate_func("Duplicate regex_compiled_pos={} ('{}')").format(
+                            pos, label
+                        ),
                     )
                 )
             seen_pos.add(pos)
@@ -274,22 +354,26 @@ def run_doctor(
         issues.append(
             DoctorIssue(
                 "warning",
-                f"{mapping_mismatch} regex entries have regex_compiled_pos that does not match their list index; "
-                "these legacy positions are ignored.",
+                translate_func(
+                    "{} regex entries have regex_compiled_pos that does not match "
+                    "their list index; these legacy positions are ignored."
+                ).format(mapping_mismatch),
             )
         )
 
     details["regex_count"] = len(regex_entries)
     if not invalid_schema and isinstance(cfg.get("regex"), list):
         try:
-            compile_regex_rules(regex_entries)
+            compile_regex_rules(regex_entries, translate_func=translate_func)
         except ValueError as exc:
             issues.append(DoctorIssue("error", str(exc)))
         else:
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"All {len(regex_entries)} regex pattern(s) compile successfully ✓",
+                    translate_func(
+                        "All {} regex pattern(s) compile successfully ✓"
+                    ).format(len(regex_entries)),
                 )
             )
 
@@ -304,15 +388,26 @@ def run_doctor(
             )
             ver_str = f" v{ver}" if ver else ""
             issues.append(
-                DoctorIssue("info", f"[OK] {feature}: '{mod}'{ver_str} installed ✓")
+                DoctorIssue(
+                    "info",
+                    translate_func("[OK] {}: '{}'{} installed ✓").format(
+                        feature, mod, ver_str
+                    ),
+                )
             )
             dep_results[mod] = ver_str.strip() or "installed"
         except Exception:
-            hint = f" Install with: {install_hint}" if install_hint else ""
+            hint = (
+                " " + translate_func("Install with: {}").format(install_hint)
+                if install_hint
+                else ""
+            )
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"[--] Optional dependency not installed for {feature}: '{mod}'.{hint}",
+                    translate_func(
+                        "[--] Optional dependency not installed for {}: '{}'.{}"
+                    ).format(feature, mod, hint),
                 )
             )
             dep_results[mod] = "not installed"
@@ -323,26 +418,36 @@ def run_doctor(
         "pydantic_ai", "PydanticAI LLM (--pydantic-ai)", "pip install pydantic-ai"
     )
     _check_import(
-        "requests", "multimodal/OpenAI-compatible LLM", "pip install requests"
+        "requests",
+        translate_func("multimodal/OpenAI-compatible LLM"),
+        "pip install requests",
     )
-    _check_import("pdfminer", "PDF processing", "pip install pdfminer.six")
-    _check_import("docx", "DOCX processing", "pip install python-docx")
-    _check_import("openpyxl", "XLSX processing", "pip install openpyxl")
-    _check_import("bs4", "HTML processing", "pip install beautifulsoup4")
-    _check_import("defusedxml", "Secure XML parsing", "pip install defusedxml")
-    _check_import("PIL", "Image processing (multimodal)", "pip install Pillow")
+    _check_import(
+        "pdfminer", translate_func("PDF processing"), "pip install pdfminer.six"
+    )
+    _check_import("docx", translate_func("DOCX processing"), "pip install python-docx")
+    _check_import("openpyxl", translate_func("XLSX processing"), "pip install openpyxl")
+    _check_import(
+        "bs4", translate_func("HTML processing"), "pip install beautifulsoup4"
+    )
+    _check_import(
+        "defusedxml", translate_func("Secure XML parsing"), "pip install defusedxml"
+    )
+    _check_import(
+        "PIL", translate_func("Image processing (multimodal)"), "pip install Pillow"
+    )
     _check_import(
         "sentence_transformers",
-        "Vector search (--vector-search)",
+        translate_func("Vector search (--vector-search)"),
         "pip install sentence-transformers",
     )
     _check_import(
         "magic",
-        "Magic file detection (--use-magic-detection)",
+        translate_func("Magic file detection (--use-magic-detection)"),
         "pip install python-magic",
     )
     _check_import("fastapi", "REST API (pbd-toolkit serve)", "pip install fastapi")
-    _check_import("yaml", "YAML config files", "pip install pyyaml")
+    _check_import("yaml", translate_func("YAML config files"), "pip install pyyaml")
 
     details["dependencies"] = dep_results
 
@@ -352,25 +457,35 @@ def run_doctor(
 
         if torch.cuda.is_available():
             gpu_name = torch.cuda.get_device_name(0)
-            cuda_ver = torch.version.cuda or "unknown"
+            cuda_ver = torch.version.cuda
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"GPU available: {gpu_name} (CUDA {cuda_ver}) ✓",
+                    translate_func("GPU available: {} (CUDA {}) ✓").format(
+                        gpu_name, cuda_ver or translate_func("unknown")
+                    ),
                 )
             )
-            details["gpu"] = {"available": True, "name": gpu_name, "cuda": cuda_ver}
+            details["gpu"] = {
+                "available": True,
+                "name": gpu_name,
+                "cuda": cuda_ver or "unknown",
+            }
         else:
             issues.append(
                 DoctorIssue(
                     "info",
-                    "No GPU detected. NER models will run on CPU (slower).",
+                    translate_func(
+                        "No GPU detected. NER models will run on CPU (slower)."
+                    ),
                 )
             )
             details["gpu"] = {"available": False}
     except ImportError:
         issues.append(
-            DoctorIssue("info", "PyTorch not installed — GPU detection skipped.")
+            DoctorIssue(
+                "info", translate_func("PyTorch not installed — GPU detection skipped.")
+            )
         )
         details["gpu"] = {"available": False, "reason": "torch not installed"}
 
@@ -386,14 +501,18 @@ def run_doctor(
             issues.append(
                 DoctorIssue(
                     "warning",
-                    f"Low disk space in output directory: {free_gb:.1f} GB free",
+                    translate_func(
+                        "Low disk space in output directory: {:.1f} GB free"
+                    ).format(free_gb),
                 )
             )
         else:
             issues.append(
                 DoctorIssue(
                     "info",
-                    f"Disk space in output directory: {free_gb:.1f} GB free ✓",
+                    translate_func(
+                        "Disk space in output directory: {:.1f} GB free ✓"
+                    ).format(free_gb),
                 )
             )
         details["disk_free_gb"] = round(free_gb, 1)
@@ -406,21 +525,25 @@ def run_doctor(
     issues.append(
         DoctorIssue(
             "info",
-            "For local image detection use an OpenAI-compatible server (vLLM/LocalAI) "
-            "and set --multimodal-api-base like http://localhost:8000/v1 (vLLM) or "
-            "http://localhost:8080/v1 (LocalAI).",
+            translate_func(
+                "For local image detection use an OpenAI-compatible server "
+                "(vLLM/LocalAI) and set --multimodal-api-base like "
+                "http://localhost:8000/v1 (vLLM) or http://localhost:8080/v1 (LocalAI)."
+            ),
         )
     )
 
     # --- API connectivity tests (optional, only when endpoints provided) ---
     if api_endpoints:
-        connectivity_issues = check_api_connectivity(api_endpoints)
+        connectivity_issues = check_api_connectivity(
+            api_endpoints, translate_func=translate_func
+        )
         issues.extend(connectivity_issues)
         details["api_endpoints_tested"] = list(api_endpoints.keys())
 
     # --- Engine benchmark (optional) ---
     if run_bench:
-        bench_issues = run_benchmark()
+        bench_issues = run_benchmark(translate_func=translate_func)
         issues.extend(bench_issues)
         details["benchmark_run"] = True
     else:

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pbd-toolkit VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 18:32+0000\n"
+"POT-Creation-Date: 2026-12-29 22:55+0000\n"
 "PO-Revision-Date: 2026-07-21 20:48+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: de\n"
@@ -19,8 +19,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#, python-brace-format
+msgid "\t{}: {} file(s)"
+msgstr "\t{} – betroffene Dateien: {}"
+
 msgid "           or: pip install 'pbd-toolkit[vector]'"
 msgstr "           oder: pip install 'pbd-toolkit[vector]'"
+
+#, python-brace-format
+msgid "  ! {} files with CRITICAL risk - immediate review recommended"
+msgstr "  ! Dateien mit kritischem Risiko: {} – bitte sofort prüfen"
+
+#, python-brace-format
+msgid "  ! {} files with HIGH risk - review recommended"
+msgstr "  ! Dateien mit hohem Risiko: {} – bitte prüfen"
 
 #, python-brace-format
 msgid "  Database:       {}"
@@ -51,21 +63,73 @@ msgid "  Unchanged:           {}"
 msgstr "  Unverändert:         {}"
 
 #, python-brace-format
+msgid "  [{}] {}  (engine: {}{})"
+msgstr "  [{}] {}  (Erkennung mit {}{})"
+
+#, python-brace-format
+msgid "  [{}] {} ({} findings: {})"
+msgstr "  [{}] {} (Funde: {}, Typen: {})"
+
+#, python-brace-format
+msgid "  score={:.3f}"
+msgstr "  Konfidenz={:.3f}"
+
+#, python-brace-format
+msgid "  {}: {} files"
+msgstr "  {} – betroffene Dateien: {}"
+
+#, python-brace-format
 msgid "#{}  Score: {:.4f}  │  File: {}  │  Chunk #{}"
 msgstr "#{}  Score: {:.4f}  │  Datei: {}  │  Chunk #{}"
+
+msgid "(none)"
+msgstr "ohne Dateiendung"
 
 msgid "(text not stored in index; saved with --vector-index-no-text)"
 msgstr "(Text nicht im Index gespeichert; gespeichert mit --vector-index-no-text)"
 
+#, python-brace-format
 msgid ""
-"--> see *_findings.csv\n"
-"\n"
+"--multimodal needs an explicit endpoint, because images are sent to it. "
+"Set --multimodal-api-base, e.g. http://localhost:8000/v1 for a local "
+"server or {} for the OpenAI cloud."
 msgstr ""
-"--> siehe *_findings.csv\n"
-"\n"
+"Für --multimodal ist eine Zieladresse erforderlich, weil Bilder dorthin "
+"gesendet werden. Setzen Sie --multimodal-api-base etwa auf "
+"http://localhost:8000/v1 für einen lokalen Server oder auf {} für die "
+"OpenAI-Cloud."
+
+msgid "--path parameter cannot be empty"
+msgstr "Der Parameter --path darf nicht leer sein"
+
+msgid "AI-based search is *not* active."
+msgstr "Die KI-Suche ist deaktiviert."
+
+msgid "AI-based search is active."
+msgstr "Die KI-Suche ist aktiviert."
+
+#, python-brace-format
+msgid "API endpoint NOT reachable: {} ({}) — {}"
+msgstr "API-Endpunkt NICHT erreichbar: {} ({}) — {}"
+
+#, python-brace-format
+msgid "API endpoint reachable: {} ({}) → HTTP {}"
+msgstr "API-Endpunkt erreichbar: {} ({}) → HTTP {}"
+
+msgid "API key for PydanticAI (or use provider-specific env vars)"
+msgstr ""
+"API-Schlüssel für PydanticAI (alternativ die Umgebungsvariablen des "
+"Anbieters verwenden)"
 
 msgid "Aborted."
 msgstr "Abgebrochen."
+
+#, python-brace-format
+msgid "All {} regex pattern(s) compile successfully ✓"
+msgstr "Reguläre Ausdrücke erfolgreich kompiliert: {} ✓"
+
+msgid "Analysis"
+msgstr "Analyse"
 
 msgid "Analysis Summary"
 msgstr "Analyse-Zusammenfassung"
@@ -73,6 +137,10 @@ msgstr "Analyse-Zusammenfassung"
 #, python-brace-format
 msgid "Analysis finished at {}"
 msgstr "Analyse beendet um {}"
+
+#, python-brace-format
+msgid "Analysis started at {}\n"
+msgstr "Analyse gestartet am {}\n"
 
 msgid "Analytics Report"
 msgstr "Analytics-Bericht"
@@ -82,7 +150,16 @@ msgid "Analytics database enabled: %s"
 msgstr "Analytics-Datenbank aktiviert: %s"
 
 msgid "Analytics pruning failed. Check database access and schema."
-msgstr "Bereinigung fehlgeschlagen. Prüfen Sie den Datenbankzugriff und das Schema."
+msgstr ""
+"Bereinigung fehlgeschlagen. Prüfen Sie den Datenbankzugriff und das "
+"Schema."
+
+#, python-brace-format
+msgid "Annotation in document '{}' is missing 'type'"
+msgstr "Bei einer Annotation im Dokument „{}“ fehlt das Feld „type“."
+
+msgid "Arguments"
+msgstr "Argumente"
 
 msgid ""
 "At least one detection method must be enabled (--regex, --ner, --spacy-"
@@ -92,9 +169,82 @@ msgstr ""
 "--spacy-ner, --ollama, --openai-compatible, --multimodal oder --pydantic-"
 "ai)."
 
+msgid "Auto-reload on code changes (dev only)"
+msgstr "Bei Codeänderungen automatisch neu laden (nur für die Entwicklung)"
+
 #, python-brace-format
 msgid "Average time per chunk: {:.3f}s"
 msgstr "Durchschnittliche Zeit pro Chunk: {:.3f}s"
+
+msgid "Base URL for PydanticAI (for custom endpoints)"
+msgstr "Basis-URL für eigene PydanticAI-Endpunkte"
+
+msgid "Base config file to export (optional, uses defaults otherwise)"
+msgstr ""
+"Optionale Basiskonfiguration für den Export. Ohne Angabe werden die "
+"Standardwerte verwendet."
+
+#, python-brace-format
+msgid "Benchmark GLiNER model run failed: {}"
+msgstr "Modellaufruf beim GLiNER-Benchmark fehlgeschlagen: {}"
+
+msgid "Benchmark GLiNER: skipped (no labels configured)"
+msgstr "GLiNER-Benchmark übersprungen (keine Kategorien konfiguriert)"
+
+msgid "Benchmark GLiNER: skipped (not installed)"
+msgstr "GLiNER-Benchmark übersprungen (GLiNER nicht installiert)"
+
+#, python-brace-format
+msgid "Benchmark GLiNER: {} entity/entities in {:.2f} ms"
+msgstr "GLiNER-Benchmark: {} erkannte Entitäten in {:.2f} ms"
+
+#, python-brace-format
+msgid "Benchmark regex failed: {}"
+msgstr "Regex-Benchmark fehlgeschlagen: {}"
+
+#, python-brace-format
+msgid "Benchmark regex: {} match(es) in {:.2f} ms"
+msgstr "Regex-Benchmark: {} Treffer in {:.2f} ms"
+
+#, python-brace-format
+msgid "Benchmark spaCy ({}): {} entity/entities in {:.2f} ms"
+msgstr "spaCy-Benchmark ({}): {} erkannte Entitäten in {:.2f} ms"
+
+#, python-brace-format
+msgid "Benchmark spaCy model run failed: {}"
+msgstr "Modellaufruf beim spaCy-Benchmark fehlgeschlagen: {}"
+
+msgid "Benchmark spaCy: skipped (not installed)"
+msgstr "spaCy-Benchmark übersprungen (spaCy nicht installiert)"
+
+msgid "Bind address"
+msgstr "Adresse, an der der Server lauscht"
+
+msgid "COMMAND [ARGS]..."
+msgstr "BEFEHL [ARGUMENTE]..."
+
+msgid "CPU forced for NER processing (FORCE_CPU=True)"
+msgstr "CPU für die Entitätserkennung vorgegeben (FORCE_CPU=True)"
+
+msgid "CRITICAL"
+msgstr "KRITISCH"
+
+msgid "Callback async error"
+msgstr "Fehler bei der asynchronen Verarbeitung"
+
+msgid "Callback error"
+msgstr "Fehler bei der Verarbeitung"
+
+msgid "Cannot test API connectivity: 'requests' library not installed."
+msgstr "Die API-Verbindung kann ohne das Paket 'requests' nicht geprüft werden."
+
+msgid ""
+"Checksum-validate structured findings (IBAN, credit card, tax ID, BIC) "
+"from all engines, not just regex, discarding invalid ones (default: on)."
+msgstr ""
+"Prüfsummen strukturierter Funde (IBAN, Kreditkarte, Steuer-ID, BIC) aus "
+"allen Engines prüfen und ungültige Funde verwerfen (standardmäßig "
+"aktiviert)."
 
 msgid "Choose either --dry-run or --execute."
 msgstr "Wählen Sie entweder --dry-run oder --execute."
@@ -102,6 +252,60 @@ msgstr "Wählen Sie entweder --dry-run oder --execute."
 #, python-brace-format
 msgid "Chunks processed: {}"
 msgstr "Verarbeitete Chunks: {}"
+
+#, python-brace-format
+msgid ""
+"Combined regex failed to compile: group '{}' is defined in regex[{}] and "
+"{}"
+msgstr ""
+"Der kombinierte reguläre Ausdruck konnte nicht kompiliert werden. Die "
+"Gruppe '{}' ist in regex[{}] und {} definiert"
+
+#, python-brace-format
+msgid "Combined regex failed to compile: {}"
+msgstr "Der kombinierte reguläre Ausdruck konnte nicht kompiliert werden: {}"
+
+msgid "Comma-separated allowed CORS origins"
+msgstr "Zulässige CORS-Ursprünge, durch Kommas getrennt"
+
+msgid "Comma-separated allowed scan directories (default: cwd)"
+msgstr ""
+"Zulässige Scanverzeichnisse, durch Kommas getrennt (standardmäßig das "
+"aktuelle Arbeitsverzeichnis)"
+
+msgid ""
+"Comma-separated engines to evaluate: regex,gliner,spacy-ner,vector-search"
+",pydantic-ai. Default 'regex' (offline, no model downloads)."
+msgstr ""
+"Zu prüfende Engines, durch Kommas getrennt (regex,gliner,spacy-ner"
+",vector-search,pydantic-ai). Standardmäßig 'regex' für die Offline-"
+"Prüfung ohne Modelldownload."
+
+msgid "Commands"
+msgstr "Befehle"
+
+msgid ""
+"Compare two scan result files to show new, removed, and unchanged "
+"findings.\n"
+"\n"
+"Useful for tracking remediation progress over time.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit diff old_findings.json new_findings.json\n"
+"\n"
+"    pbd-toolkit diff baseline.jsonl current.jsonl --format json"
+msgstr ""
+"Zwei Scanergebnisse vergleichen und neue, behobene und unveränderte Funde"
+" anzeigen.\n"
+"\n"
+"So lässt sich der Fortschritt bei der Behebung im Zeitverlauf verfolgen.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit diff old_findings.json new_findings.json\n"
+"\n"
+"    pbd-toolkit diff baseline.jsonl current.jsonl --format json"
 
 #, python-brace-format
 msgid "Configuration error: {}"
@@ -119,26 +323,188 @@ msgstr "Konfiguration exportiert nach: {}"
 msgid "Configuration file error: {}"
 msgstr "Fehler in der Konfigurationsdatei: {}"
 
+#, python-brace-format
+msgid "Configuration file not found: {}"
+msgstr "Konfigurationsdatei nicht gefunden: {}"
+
+msgid "Cosine similarity threshold for vector PII detection (default: 0.75)"
+msgstr ""
+"Schwellenwert der Kosinusähnlichkeit für die Erkennung per Vektorsuche "
+"(standardmäßig 0.75)"
+
+msgid ""
+"Count or delete completed analytics sessions older than the retention "
+"period.\n"
+"\n"
+"The UTC cutoff applies to completion time. Output contains only the mode\n"
+"and row counts. Deletion requires --execute."
+msgstr ""
+"Abgeschlossene Scans nach Ablauf der Aufbewahrungsfrist zählen oder "
+"löschen.\n"
+"\n"
+"Maßgeblich ist der Abschlusszeitpunkt in UTC. Die Ausgabe enthält nur\n"
+"den Modus und die Anzahl der betroffenen Datensätze. Zum Löschen ist\n"
+"--execute erforderlich."
+
 msgid "Coverage (files):"
 msgstr "Abdeckung (Dateien):"
+
+msgid ""
+"Create pseudo-anonymized copies with realistic fake values instead of "
+"[REDACTED:TYPE]"
+msgstr ""
+"Pseudonymisierte Kopien mit realistisch wirkenden Ersatzwerten anstelle "
+"von [REDACTED:TYPE] erstellen"
+
+msgid ""
+"Create redacted copies of files with PII replaced by [REDACTED:TYPE] "
+"placeholders"
+msgstr ""
+"Geschwärzte Dateikopien erstellen und personenbezogene Daten durch "
+"Platzhalter wie [REDACTED:TYPE] ersetzen"
+
+msgid ""
+"DEPRECATED: API key for Bearer auth. Visible in the process list; set "
+"PBD_API_KEY instead."
+msgstr ""
+"VERALTET. API-Schlüssel für die Bearer-Authentifizierung. Der Schlüssel "
+"ist in der Prozessliste sichtbar. Verwenden Sie PBD_API_KEY."
+
+msgid "DOCX Empty Or Protected"
+msgstr "DOCX-Datei leer oder geschützt"
+
+msgid "DOCX processing"
+msgstr "DOCX-Verarbeitung"
+
+msgid "Dataset must be a JSON list of document objects"
+msgstr "Der Datensatz muss eine JSON-Liste mit Dokumentobjekten sein."
 
 #, python-brace-format
 msgid "Dataset:   {}  ({} documents)"
 msgstr "Datensatz:  {}  ({} Dokumente)"
 
+msgid "Delete eligible records."
+msgstr "Datensätze nach Ablauf der Aufbewahrungsfrist löschen."
+
+msgid ""
+"Dimensions WIDTHxHEIGHT of headerless 16-bit little-endian RGGB files "
+"(includes --image-privacy)"
+msgstr ""
+"Maße BREITExHÖHE für RGGB-Dateien ohne Header mit 16 Bit in Little-"
+"Endian-Reihenfolge (aktiviert auch --image-privacy)"
+
 msgid "Directories not readable:"
 msgstr "Nicht lesbare Verzeichnisse:"
 
+msgid "Directory for output files (default: ./output/)"
+msgstr "Verzeichnis für Ausgabedateien (standardmäßig ./output/)"
+
+msgid ""
+"Directory for pseudo-anonymized output files (default: "
+"output_dir/pseudonymized/)"
+msgstr ""
+"Verzeichnis für pseudonymisierte Dateien (standardmäßig "
+"output_dir/pseudonymized/)"
+
+msgid "Directory for redacted output files (default: output_dir/redacted/)"
+msgstr "Verzeichnis für geschwärzte Dateien (standardmäßig output_dir/redacted/)"
+
+msgid "Directory not readable"
+msgstr "Verzeichnis nicht lesbar"
+
+#, python-brace-format
+msgid "Disk space in output directory: {:.1f} GB free ✓"
+msgstr "Freier Speicherplatz im Ausgabeverzeichnis: {:.1f} GB ✓"
+
+msgid ""
+"Do not store chunk text in the saved index metadata (.meta). Query "
+"previews become unavailable, but the index no longer duplicates scanned "
+"PII."
+msgstr ""
+"Abschnittstexte aus den Indexmetadaten (.meta) weglassen. Dadurch "
+"entfällt die Textvorschau bei Abfragen und der Index speichert "
+"personenbezogene Daten nicht doppelt."
+
 #, python-brace-format
 msgid "Doctor: {}"
-msgstr "Doctor: {}"
+msgstr "Systemprüfung: {}"
+
+#, python-brace-format
+msgid "Document #{} is not an object"
+msgstr "Dokument Nr. {} ist kein Objekt."
+
+#, python-brace-format
+msgid "Document '{}' 'annotations' must be a list"
+msgstr "Im Dokument „{}“ muss „annotations“ eine Liste sein."
+
+#, python-brace-format
+msgid "Document '{}' has non-string 'text'"
+msgstr "Im Dokument „{}“ muss „text“ eine Zeichenkette sein."
+
+#, python-brace-format
+msgid ""
+"Document '{}': annotation offset/text mismatch for {!r} at [{}:{}] "
+"(expected {!r}, found {!r})"
+msgstr ""
+"Im Dokument „{}“ stimmt die Annotation für {!r} an Position [{}:{}] nicht"
+" mit dem Text überein (erwartet {!r}, gefunden {!r})."
+
+#, python-brace-format
+msgid "Duplicate regex_compiled_pos={} ('{}')"
+msgstr "Doppelte Angabe von regex_compiled_pos={} ('{}')"
 
 msgid "Duration:"
 msgstr "Dauer:"
 
+msgid "ERROR"
+msgstr "FEHLER"
+
+msgid "Embedding model name (must match the model used during the scan)"
+msgstr "Name des Embedding-Modells. Dasselbe Modell wie beim Scan verwenden."
+
+msgid "Enable file type detection using magic numbers (file headers)"
+msgstr "Dateityp anhand der Signatur im Dateikopf erkennen"
+
+msgid "Enable verbose output with detailed logging"
+msgstr "Ausführliche Ausgabe und detaillierte Protokollierung aktivieren"
+
+msgid ""
+"Endpoint that receives the images; required unless text already uses an "
+"OpenAI-compatible endpoint"
+msgstr ""
+"Endpunkt, an den die Bilder gesendet werden. Erforderlich, sofern für "
+"Text noch kein OpenAI-kompatibler Endpunkt verwendet wird."
+
+#, python-format
+msgid "Engine '%s' failed on a document: %s"
+msgstr "Fehler der Engine „%s“ bei einem Dokument: %s"
+
+#, python-format
+msgid "Engine '%s' finalize error: %s"
+msgstr "Fehler beim Beenden der Engine „%s“ (%s)"
+
+#, python-format
+msgid "Engine '%s' is unavailable, skipping"
+msgstr "Die Engine „%s“ ist nicht verfügbar und wird übersprungen."
+
+#, python-brace-format
+msgid "Engine '{}' error for {}: {}"
+msgstr "Fehler der Engine „{}“ bei {} ({})"
+
+#, python-brace-format
+msgid "Engine '{}' is not available"
+msgstr "Die Engine „{}“ ist nicht verfügbar."
+
+#, python-brace-format
+msgid "Engine '{}' is not installed"
+msgstr "Die Engine „{}“ ist nicht installiert."
+
+msgid "Engine flags to pass to pbd-toolkit scan (default: --regex)"
+msgstr "Engine-Optionen für pbd-toolkit scan (standardmäßig --regex)"
+
 #, python-brace-format
 msgid "Engines:   {}\n"
-msgstr "Engines:   {}\n"
+msgstr "Erkennungsmethoden: {}\n"
 
 msgid "Entities by type:"
 msgstr "Entitäten nach Typ:"
@@ -158,6 +524,10 @@ msgstr "Fehler beim Lesen der neuen Datei: {}"
 #, python-brace-format
 msgid "Error reading old file: {}"
 msgstr "Fehler beim Lesen der alten Datei: {}"
+
+#, python-format
+msgid "Error shutting down scan worker pool: %s"
+msgstr "Fehler beim Beenden der Scan-Threads (%s)"
 
 #, python-brace-format
 msgid "Error writing config: {}"
@@ -247,6 +617,106 @@ msgstr "Fehler:"
 msgid "Excluded:"
 msgstr "Ausgeschlossen:"
 
+msgid ""
+"Execution mode: safe (low resource), balanced (default), fast (max "
+"throughput)"
+msgstr ""
+"Ausführungsmodus safe (ressourcenschonend), balanced (Standard) oder fast"
+" (maximaler Durchsatz)"
+
+msgid "Existing analytics database."
+msgstr "Vorhandene Analytics-Datenbank."
+
+msgid ""
+"Exit non-zero if extraction recall is below this value (0.0-1.0). Useful "
+"as a CI quality gate."
+msgstr ""
+"Bei einem Extraktions-Recall unter dieser Schwelle (0.0–1.0) einen "
+"Fehlercode zurückgeben. Für Qualitätsprüfungen in der CI geeignet."
+
+msgid ""
+"Exit non-zero if the micro-averaged F1 is below this value (0.0-1.0). "
+"Useful as a CI quality gate."
+msgstr ""
+"Bei einem Mikro-F1-Wert unter dieser Schwelle (0.0–1.0) einen Fehlercode "
+"zurückgeben. Für Qualitätsprüfungen in der CI geeignet."
+
+msgid ""
+"Exit with code 5 if any finding at or above this severity is found (for "
+"CI/CD pipelines): LOW, MEDIUM, HIGH, CRITICAL"
+msgstr ""
+"Bei mindestens einem Fund ab diesem Schweregrad mit Code 5 beenden (LOW, "
+"MEDIUM, HIGH oder CRITICAL, für CI/CD-Pipelines)"
+
+msgid ""
+"Exit with code 6 if any content was not read: unsupported, failed or "
+"partly read files, files without text. Use --exclude for files that do "
+"not matter."
+msgstr ""
+"Mit Code 6 beenden, wenn Inhalte ungelesen bleiben. Das betrifft nicht "
+"unterstützte, fehlerhafte oder teilweise gelesene Dateien sowie Dateien "
+"ohne Text. Unwichtige Dateien mit --exclude ausschließen."
+
+msgid "Exit with non-zero status on warnings (not only errors)."
+msgstr "Auch bei Warnungen mit einem Fehlercode beenden."
+
+msgid "Exp"
+msgstr "Soll"
+
+msgid "Expected a configuration object"
+msgstr "Ein Konfigurationsobjekt wurde erwartet."
+
+msgid "Expected a mapping of scan options"
+msgstr "Die Scanoptionen müssen als Schlüssel-Wert-Paare angegeben werden."
+
+msgid "Expected a non-empty list of regex rules"
+msgstr "Die Liste der Regex-Regeln darf nicht leer sein"
+
+msgid "Expected image_raw_size in WIDTHxHEIGHT format"
+msgstr "Geben Sie image_raw_size im Format BREITExHÖHE an."
+
+msgid ""
+"Explicitly opt out of authentication when no API key is set (or set "
+"PBD_ALLOW_UNAUTHENTICATED=1). Without this, the server refuses to start "
+"unauthenticated."
+msgstr ""
+"Betrieb ohne Authentifizierung ausdrücklich erlauben, wenn kein API-"
+"Schlüssel gesetzt ist (alternativ PBD_ALLOW_UNAUTHENTICATED=1). "
+"Andernfalls setzt der Serverstart eine Authentifizierung voraus."
+
+msgid ""
+"Export the current (default) configuration to a reusable YAML or JSON "
+"file.\n"
+"\n"
+"The exported file can be used with ``pbd-toolkit scan --config <file>`` "
+"to\n"
+"reproduce identical scan settings across teams and CI pipelines.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit export-config                          # print defaults "
+"to stdout\n"
+"\n"
+"    pbd-toolkit export-config my-scan.yaml            # save to file\n"
+"\n"
+"    pbd-toolkit export-config --format json > cfg.json"
+msgstr ""
+"Aktuelle Konfiguration oder Standardwerte als wiederverwendbare YAML- "
+"oder JSON-Datei exportieren.\n"
+"\n"
+"Mit ``pbd-toolkit scan --config <file>`` können Teams und CI-Pipelines\n"
+"dieselben Scaneinstellungen aus der exportierten Datei verwenden.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit export-config                          # Standardwerte "
+"auf stdout ausgeben\n"
+"\n"
+"    pbd-toolkit export-config my-scan.yaml            # In Datei "
+"speichern\n"
+"\n"
+"    pbd-toolkit export-config --format json > cfg.json"
+
 #, python-brace-format
 msgid "Extraction gate FAILED: recall {:.4f} < --fail-under {}"
 msgstr "Extraktions-Gate FEHLGESCHLAGEN: Recall {:.4f} < --fail-under {}"
@@ -265,11 +735,99 @@ msgstr "FEHLGESCHLAGEN"
 msgid "FORBIDDEN LEAKED:"
 msgstr "VERBOTEN DURCHGESICKERT:"
 
+msgid "FP / 100 docs"
+msgstr "FP / 100 Dokumente"
+
+#, python-format
+msgid "Failed to count files: %s"
+msgstr "Die Dateien konnten nicht gezählt werden (%s)"
+
+#, python-format
+msgid "Failed to drain pending futures: %s: %s"
+msgstr "Ausstehende Aufgaben konnten nicht abgearbeitet werden (%s: %s)"
+
+#, python-brace-format
+msgid "Failed to extract JSON from multimodal response: {!r}"
+msgstr "Die multimodale Antwort enthält kein lesbares JSON: {!r}"
+
+#, python-format
+msgid "Failed to finalize analytics session: %s"
+msgstr "Analytics-Sitzung konnte nicht abgeschlossen werden (%s)"
+
+#, python-format
+msgid "Failed to initialize analytics database: %s"
+msgstr "Analysedatenbank konnte nicht initialisiert werden: %s"
+
+#, python-brace-format
+msgid "Failed to initialize engine '{}': {}: {}"
+msgstr "Die Engine „{}“ konnte nicht initialisiert werden ({}: {})."
+
+#, python-brace-format
+msgid "Failed to load NER model: {}"
+msgstr "NER-Modell konnte nicht geladen werden ({})"
+
+#, python-format
+msgid "Failed to load config_types.json for runtime settings: %s"
+msgstr ""
+"Laufzeiteinstellungen aus config_types.json konnten nicht geladen werden:"
+" %s"
+
+#, python-brace-format
+msgid "Failed to load config_types.json: {}"
+msgstr "config_types.json konnte nicht geladen werden: {}"
+
+#, python-brace-format
+msgid "Failed to load regex rules: {}"
+msgstr "Regeln für reguläre Ausdrücke konnten nicht geladen werden ({})"
+
+#, python-brace-format
+msgid "Failed to load spaCy model: {}"
+msgstr "spaCy-Modell konnte nicht geladen werden: {}"
+
+#, python-brace-format
+msgid "Failed to move model to GPU, using CPU: {}"
+msgstr ""
+"Das Modell konnte nicht auf die GPU übertragen werden. Die CPU wird "
+"verwendet ({})"
+
+#, python-brace-format
+msgid "Failed to parse JSON: {}"
+msgstr "JSON konnte nicht gelesen werden: {}"
+
+#, python-brace-format
+msgid "Failed to parse configuration file: {}"
+msgstr "Konfigurationsdatei konnte nicht verarbeitet werden: {}"
+
+#, python-brace-format
+msgid "Failed to read configuration file: {}"
+msgstr "Konfigurationsdatei konnte nicht gelesen werden: {}"
+
+#, python-format
+msgid "Failed to wait for pending futures at scan end: %s: %s"
+msgstr "Fehler beim Warten auf ausstehende Aufgaben am Scanende (%s: %s)"
+
+#, python-format
+msgid "Failed to write output: %s"
+msgstr "Ausgabe konnte nicht geschrieben werden (%s)"
+
+#, python-format
+msgid "Failed to write statistics output: %s"
+msgstr "Statistik konnte nicht geschrieben werden (%s)"
+
 msgid "Failed:"
 msgstr "Fehlgeschlagen:"
 
+msgid "File"
+msgstr "Datei"
+
 msgid "File Risk Assessment:"
 msgstr "Datei-Risikobewertung:"
+
+msgid "File not found"
+msgstr "Datei nicht gefunden"
+
+msgid "File too large"
+msgstr "Datei zu groß"
 
 msgid "Files analyzed:"
 msgstr "Analysierte Dateien:"
@@ -280,16 +838,46 @@ msgstr "Gescannte Dateien:"
 msgid "Findings"
 msgstr "Funde"
 
+msgid ""
+"Findings format (default csv). Use csv-raw only for machine imports, "
+"never for spreadsheets."
+msgstr ""
+"Format der Funde (standardmäßig csv). csv-raw nur für maschinelle Importe"
+" verwenden, niemals für Tabellenkalkulationen."
+
 msgid "Finished:"
 msgstr "Beendet:"
+
+#, python-brace-format
+msgid "For help, run {} --help."
+msgstr "Hilfe erhalten Sie mit {} --help."
+
+msgid ""
+"For local image detection use an OpenAI-compatible server (vLLM/LocalAI) "
+"and set --multimodal-api-base like http://localhost:8000/v1 (vLLM) or "
+"http://localhost:8080/v1 (LocalAI)."
+msgstr ""
+"Verwenden Sie für die lokale Bilderkennung einen OpenAI-kompatiblen "
+"Server (vLLM oder LocalAI). Setzen Sie --multimodal-api-base z. B. auf "
+"http://localhost:8000/v1 (vLLM) oder http://localhost:8080/v1 (LocalAI)."
 
 #, python-brace-format
 msgid "Forbidden snippets leaked: {}"
 msgstr "Verbotene Snippets durchgesickert: {}"
 
+msgid ""
+"Format for summary output (default: human). Use 'json' for machine-"
+"readable output."
+msgstr ""
+"Format der Zusammenfassung (standardmäßig human). Für maschinenlesbare "
+"Ausgabe 'json' verwenden."
+
+msgid "Found"
+msgstr "Gefunden"
+
 #, python-brace-format
 msgid "Found {} PII finding(s):\n"
-msgstr "{} PII-Fund(e) gefunden:\n"
+msgstr "Funde mit personenbezogenen Daten: {}\n"
 
 #, python-brace-format
 msgid "Found {} result(s):\n"
@@ -302,9 +890,59 @@ msgstr ""
 "GLiNER NER ist aktiviert, aber das Modell konnte nicht geladen werden. "
 "Bitte die Fehlermeldungen oben prüfen."
 
+msgid "GLiNER library not installed. Install with:\n"
+msgstr ""
+"GLiNER ist nicht installiert. Installieren Sie die Bibliothek mit "
+"folgendem Befehl.\n"
+
+#, python-brace-format
+msgid "GPU available: {} (CUDA {}) ✓"
+msgstr "GPU verfügbar: {} (CUDA {}) ✓"
+
+#, python-brace-format
+msgid "GPU detected: {}"
+msgstr "GPU erkannt: {}"
+
+#, python-brace-format
+msgid "GPU detection failed, using CPU: {}"
+msgstr "GPU-Erkennung fehlgeschlagen. Die CPU wird verwendet ({})"
+
+msgid ""
+"Generate privacy-focused statistics output (aggregated by dimension and "
+"module, no PII data)"
+msgstr ""
+"Datenschutzfreundliche Statistik nach Dimension und Modul erstellen, ohne"
+" personenbezogene Daten auszugeben"
+
+msgid "Git hook type to install (default: pre-commit)"
+msgstr "Art des zu installierenden Git-Hooks (standardmäßig pre-commit)"
+
 #, python-brace-format
 msgid "Git {} hook installed at: {}"
 msgstr "Git-{}-Hook installiert unter: {}"
+
+msgid ""
+"Glob pattern to exclude from scanning (can be repeated). E.g. 'tests/', "
+"'**/*.bak'"
+msgstr ""
+"Glob-Muster für auszuschließende Dateien und Verzeichnisse (mehrfach "
+"möglich), z. B. 'tests/' oder '**/*.bak'"
+
+msgid "HIGH"
+msgstr "HOCH"
+
+msgid "HTML processing"
+msgstr "HTML-Verarbeitung"
+
+msgid ""
+"Hex key file that keeps pseudonyms stable across scans (created with mode"
+" 0600 if missing). Without it each run uses a fresh random key. Keep it "
+"out of the output directory."
+msgstr ""
+"Datei mit Hex-Schlüssel für gleichbleibende Pseudonyme über mehrere Scans"
+" hinweg. Fehlt die Datei, wird sie mit Modus 0600 angelegt. Ohne diese "
+"Option erhält jeder Scan einen neuen Zufallsschlüssel. Datei außerhalb "
+"des Ausgabeverzeichnisses aufbewahren."
 
 msgid "Highest risk files:"
 msgstr "Dateien mit dem höchsten Risiko:"
@@ -313,9 +951,53 @@ msgstr "Dateien mit dem höchsten Risiko:"
 msgid "Hook already exists at '{}'. Overwrite?"
 msgstr "Hook existiert bereits unter '{}'. Überschreiben?"
 
+msgid "INFO"
+msgstr "INFO"
+
+msgid ""
+"Ignoring inconsistent legacy regex_compiled_pos values. Each expression "
+"uses its own label and validator."
+msgstr ""
+"Inkonsistente Altwerte für regex_compiled_pos werden ignoriert. Für jeden"
+" Ausdruck gelten die eigene Bezeichnung und die eigene Prüfung."
+
+msgid "Image processing (multimodal)"
+msgstr "Bildverarbeitung (multimodal)"
+
+#, python-format
+msgid "Incremental scanning enabled. Cache: %s (%s entries)"
+msgstr "Inkrementeller Scan aktiviert. Cache: %s (Einträge: %s)"
+
+msgid "Incremental scanning is ignored because a vector index is saved"
+msgstr "Der inkrementelle Scan entfällt, da ein Vektorindex gespeichert wird."
+
 #, python-brace-format
 msgid "Index:     {}  ({:,} chunks indexed)"
 msgstr "Index:     {}  ({:,} Chunks indiziert)"
+
+msgid ""
+"Install a git hook that scans staged files for PII before committing.\n"
+"\n"
+"The hook runs ``pbd-toolkit scan`` on all staged files. The commit is\n"
+"blocked if any PII findings exceed severity MEDIUM.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit install-hook\n"
+"\n"
+"    pbd-toolkit install-hook --engines \"--regex --ner\" --force"
+msgstr ""
+"Git-Hook installieren, der die zum Commit vorgemerkten Dateien auf "
+"personenbezogene Daten prüft.\n"
+"\n"
+"Der Hook führt ``pbd-toolkit scan`` für alle vorgemerkten Dateien aus.\n"
+"Ein Fund mit einem Schweregrad über MEDIUM blockiert den Commit.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit install-hook\n"
+"\n"
+"    pbd-toolkit install-hook --engines \"--regex --ner\" --force"
 
 msgid "Install them with:  pip install 'pbd-toolkit[api]'"
 msgstr "Installieren mit:  pip install 'pbd-toolkit[api]'"
@@ -324,19 +1006,78 @@ msgid "Install with:  pip install sentence-transformers"
 msgstr "Installieren mit:  pip install sentence-transformers"
 
 #, python-brace-format
+msgid "Install with: {}"
+msgstr "Installation mit {}"
+
+#, python-brace-format
 msgid "Invalid path: {}"
 msgstr "Ungültiger Pfad: {}"
+
+#, python-brace-format
+msgid "Invalid use of option {}."
+msgstr "Ungültige Verwendung der Option {}."
+
+#, python-brace-format
+msgid "Invalid value for {}."
+msgstr "Ungültiger Wert für {}."
+
+msgid "Keep at least this many 24-hour periods."
+msgstr "Aufbewahrungsfrist in Tagen zu je 24 Stunden."
+
+msgid "LLM provider for PydanticAI (default: openai)"
+msgstr "LLM-Anbieter für PydanticAI (standardmäßig openai)"
+
+msgid "LOW"
+msgstr "NIEDRIG"
 
 #, python-brace-format
 msgid "Last {} session(s):"
 msgstr "Letzte {} Scan(s):"
 
+msgid ""
+"Load a built-in scan profile (quick, standard, deep, gdpr-audit, ci, "
+"medical, credentials). CLI arguments override profile values."
+msgstr ""
+"Integriertes Scanprofil laden (quick, standard, deep, gdpr-audit, ci, "
+"medical, credentials). CLI-Argumente haben Vorrang vor Profilwerten."
+
+msgid "Loading NER model..."
+msgstr "NER-Modell wird geladen …"
+
 #, python-brace-format
 msgid "Loading index from '{}' …"
 msgstr "Lade Index von '{}' …"
 
+#, python-brace-format
+msgid "Loading spaCy model: {}"
+msgstr "spaCy-Modell wird geladen: {}"
+
+msgid ""
+"Locate frontal and profile faces locally with OpenCV (includes --image-"
+"privacy)"
+msgstr ""
+"Gesichter von vorn und im Profil lokal mit OpenCV erkennen (aktiviert "
+"auch --image-privacy)"
+
+#, python-brace-format
+msgid "Low disk space in output directory: {:.1f} GB free"
+msgstr "Wenig Speicherplatz im Ausgabeverzeichnis: {:.1f} GB frei"
+
+msgid "MEDIUM"
+msgstr "MITTEL"
+
 msgid "MISSING:"
 msgstr "FEHLT:"
+
+msgid "Magic file detection (--use-magic-detection)"
+msgstr "Dateityperkennung mit libmagic (--use-magic-detection)"
+
+#, python-brace-format
+msgid "Manifest document #{} must be an object with a 'file'"
+msgstr "Dokument Nr. {} im Manifest muss ein Objekt mit dem Feld „file“ sein."
+
+msgid "Manifest must contain a 'documents' list"
+msgstr "Das Manifest muss eine Liste „documents“ enthalten."
 
 #, python-brace-format
 msgid "Manifest:  {}  ({} files)\n"
@@ -345,12 +1086,125 @@ msgstr "Manifest:  {}  ({} Dateien)\n"
 msgid "Matches found:"
 msgstr "Gefundene Treffer:"
 
+msgid "Maximum number of results to return (default: 5)"
+msgstr "Höchstzahl der ausgegebenen Ergebnisse (standardmäßig 5)"
+
+msgid ""
+"Measure detection precision/recall/F1 against an annotated ground-truth "
+"dataset.\n"
+"\n"
+"Findings are produced through the real detection pipeline (canonical type"
+"\n"
+"normalisation + structured checksum validation), then matched to gold "
+"annotations\n"
+"by canonical entity type and span overlap.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit evaluate eval/datasets/synthetic_de.json\n"
+"\n"
+"    pbd-toolkit evaluate eval/datasets/synthetic_de.json --engines regex "
+"--format json\n"
+"\n"
+"    pbd-toolkit evaluate eval/datasets/synthetic_de.json --fail-under 0.9"
+msgstr ""
+"Präzision, Recall und F1-Wert der Erkennung anhand eines annotierten "
+"Referenzdatensatzes messen.\n"
+"\n"
+"Die reguläre Erkennung vereinheitlicht die Typen und prüft die Prüfsummen"
+"\n"
+"strukturierter Funde. Anschließend werden die Funde anhand des "
+"einheitlichen\n"
+"Entitätstyps und überlappender Textstellen mit den Referenzannotationen "
+"abgeglichen.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit evaluate eval/datasets/synthetic_de.json\n"
+"\n"
+"    pbd-toolkit evaluate eval/datasets/synthetic_de.json --engines regex "
+"--format json\n"
+"\n"
+"    pbd-toolkit evaluate eval/datasets/synthetic_de.json --fail-under 0.9"
+
+msgid ""
+"Measure text-extraction recall of the file processors against a manifest."
+"\n"
+"\n"
+"Runs the real FileProcessorRegistry extraction path over each listed file"
+" and\n"
+"checks which expected snippets appear in the extracted text.  This "
+"catches\n"
+"extraction regressions (e.g. a DOCX table or CSV column-header context "
+"going\n"
+"missing) that detection metrics alone cannot see.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit eval-extraction eval/datasets/extraction/manifest.json\n"
+"\n"
+"    pbd-toolkit eval-extraction eval/datasets/extraction/manifest.json "
+"--fail-under 1.0"
+msgstr ""
+"Anhand eines Manifests messen, wie viele erwartete Textstellen die "
+"Dateiprozessoren extrahieren.\n"
+"\n"
+"Jede aufgeführte Datei durchläuft die reguläre Textextraktion der\n"
+"FileProcessorRegistry. Der Abgleich mit den erwarteten Textstellen deckt\n"
+"Verluste auf, die reine Erkennungsmetriken übersehen, etwa fehlende\n"
+"DOCX-Tabellen oder den fehlenden Bezug zu CSV-Spaltenüberschriften.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit eval-extraction eval/datasets/extraction/manifest.json\n"
+"\n"
+"    pbd-toolkit eval-extraction eval/datasets/extraction/manifest.json "
+"--fail-under 1.0"
+
+msgid ""
+"Minimum confidence score (0.0-1.0) to include a finding. Regex matches "
+"without validation default to 0.8, validated matches to 1.0."
+msgstr ""
+"Mindestkonfidenz für die Aufnahme eines Fundes (0.0–1.0). Regex-Treffer "
+"erhalten standardmäßig 0.8 ohne Validierung und 1.0 nach erfolgreicher "
+"Validierung."
+
+msgid "Minimum cosine similarity score 0.0–1.0 (default: 0.70)"
+msgstr "Mindestwert der Kosinusähnlichkeit von 0.0 bis 1.0 (standardmäßig 0.70)"
+
+#, python-brace-format
+msgid "Missing parameter: {}"
+msgstr "Fehlender Parameter: {}"
+
 msgid ""
 "Missing scan path. Provide PATH as positional argument, via --path, or in"
 " the config file as 'path'."
 msgstr ""
 "Kein Scan-Pfad angegeben. PATH als Positionsargument, über --path oder in"
 " der Konfigurationsdatei als 'path' angeben."
+
+#, python-brace-format
+msgid "Missing top-level key: '{}'"
+msgstr "Fehlender Schlüssel auf oberster Ebene: '{}'"
+
+msgid "Model name for PydanticAI (auto-determined from provider if not specified)"
+msgstr ""
+"Modellname für PydanticAI. Ohne Angabe wird das Modell anhand des "
+"Anbieters bestimmt."
+
+msgid "Multimodal API key (defaults to --openai-api-key or OPENAI_API_KEY)"
+msgstr ""
+"API-Schlüssel für multimodale Modelle (standardmäßig --openai-api-key "
+"oder OPENAI_API_KEY)"
+
+msgid "Multimodal API timeout in seconds (default: 60)"
+msgstr "Zeitlimit für die multimodale API in Sekunden (standardmäßig 60)"
+
+msgid "Multimodal model to use (default: gpt-4-vision-preview)"
+msgstr "Multimodales Modell (standardmäßig gpt-4-vision-preview)"
+
+msgid "Multimodal response did not contain message.content"
+msgstr "In der multimodalen Antwort fehlt message.content."
 
 msgid "NER Statistics"
 msgstr "NER-Statistik"
@@ -359,11 +1213,34 @@ msgstr "NER-Statistik"
 msgid "NER errors encountered: {}"
 msgstr "Aufgetretene NER-Fehler: {}"
 
+#, python-brace-format
+msgid "NER model loaded: {}"
+msgstr "NER-Modell geladen: {}"
+
+msgid "NER model moved to GPU"
+msgstr "NER-Modell auf die GPU übertragen"
+
+msgid "NER model not found. Please download it first:\n"
+msgstr "NER-Modell nicht gefunden. Bitte laden Sie es zuerst herunter.\n"
+
+#, python-brace-format
+msgid "NER warm-up failed (non-critical): {}"
+msgstr "Der NER-Testlauf ist fehlgeschlagen. Die Analyse wird fortgesetzt ({})"
+
+msgid "NONE"
+msgstr "KEIN RISIKO"
+
 msgid "New CRITICAL/HIGH findings:"
-msgstr "Neue CRITICAL-/HIGH-Funde:"
+msgstr "Neue Funde mit kritischem oder hohem Risiko:"
 
 msgid "New findings by severity:"
 msgstr "Neue Funde nach Schweregrad:"
+
+msgid "No GPU detected. NER models will run on CPU (slower)."
+msgstr "Keine GPU erkannt. Die NER-Modelle laufen auf der CPU (langsamer)."
+
+msgid "No NER labels configured"
+msgstr "Keine NER-Entitätstypen konfiguriert"
 
 msgid "No PII detected in the provided text."
 msgstr "Keine PII im angegebenen Text erkannt."
@@ -389,14 +1266,215 @@ msgstr ""
 "Hinweis: Geheimnis-Felder wurden nicht exportiert ({}). Übergeben Sie sie"
 " stattdessen per CLI-Flag oder Umgebungsvariable."
 
+msgid "Number of characters shared between adjacent text chunks (default: 200)"
+msgstr ""
+"Anzahl der Zeichen, um die sich benachbarte Textabschnitte überlappen "
+"(standardmäßig 200)"
+
+msgid "Number of parallel file workers (overrides --mode)."
+msgstr ""
+"Anzahl der parallel arbeitenden Threads für die Dateiverarbeitung. "
+"Überschreibt --mode."
+
+msgid "Number of recent scan sessions to display (default: 10)"
+msgstr ""
+"Anzahl der zuletzt ausgeführten Scans, die angezeigt werden "
+"(standardmäßig 10)"
+
+msgid ""
+"Number of surrounding characters to capture around each finding for "
+"context (0 = disabled, recommended: 50-100)"
+msgstr ""
+"Anzahl der Zeichen vor und nach jedem Fund, die als Kontext erfasst "
+"werden (0 = deaktiviert, empfohlen sind 50–100)"
+
 msgid "OK"
 msgstr "OK"
+
+msgid "Ollama API base URL (default: http://localhost:11434)"
+msgstr "Basis-URL der Ollama-API (standardmäßig http://localhost:11434)"
+
+msgid "Ollama model to use (default: llama3.2)"
+msgstr "Ollama-Modell (standardmäßig llama3.2)"
+
+msgid "Omit the findings header in CSV, raw CSV and XLSX reports."
+msgstr "Kopfzeile der Funde in CSV-, CSV-Rohdaten- und XLSX-Berichten weglassen."
+
+msgid ""
+"Only include findings at or above this severity in output: LOW, MEDIUM, "
+"HIGH, CRITICAL"
+msgstr "Nur Funde ab diesem Schweregrad ausgeben (LOW, MEDIUM, HIGH oder CRITICAL)"
+
+msgid "OpenAI API key (or set OPENAI_API_KEY env var)"
+msgstr ""
+"OpenAI-API-Schlüssel (alternativ die Umgebungsvariable OPENAI_API_KEY "
+"setzen)"
+
+msgid "OpenAI model to use (default: gpt-4o-mini)"
+msgstr "OpenAI-Modell (standardmäßig gpt-4o-mini)"
+
+msgid "OpenAI-compatible API base URL"
+msgstr "Basis-URL der OpenAI-kompatiblen API"
+
+msgid ""
+"Optional parameter; relative path to a text file containing one string "
+"per line. These strings will be matched against potential findings to "
+"exclude them from the output."
+msgstr ""
+"Optionaler relativer Pfad zu einer Textdatei mit einer Zeichenfolge pro "
+"Zeile. Passende Funde werden aus der Ausgabe ausgeschlossen."
+
+msgid "Optional parameter; stop analysis after N files"
+msgstr "Analyse nach N Dateien beenden (optional)"
+
+msgid ""
+"Optional parameter; string which to include in the file name of all "
+"output files"
+msgstr "Optionaler Namensbestandteil für alle Ausgabedateien"
+
+msgid "Options"
+msgstr "Optionen"
+
+#, python-brace-format
+msgid "Original error: {}"
+msgstr "Ursprünglicher Fehler: {}"
 
 msgid "Output directory:"
 msgstr "Ausgabeverzeichnis:"
 
+msgid "Output file path (default: stdout). Use .yaml or .json extension."
+msgstr ""
+"Pfad zur Ausgabedatei mit der Endung .yaml oder .json. Ohne Angabe geht "
+"die Ausgabe an stdout."
+
 msgid "Output file:"
 msgstr "Ausgabedatei:"
+
+msgid "Output format: 'human' (default) or 'json'"
+msgstr "Ausgabeformat 'human' (Standard) oder 'json'"
+
+msgid "Output format: 'yaml' (default) or 'json'"
+msgstr "Ausgabeformat 'yaml' (Standard) oder 'json'"
+
+msgid "Output the doctor report as JSON."
+msgstr "Diagnosebericht als JSON ausgeben."
+
+#, python-format
+msgid "Output writing failed (exit code %s)"
+msgstr "Ausgabe konnte nicht geschrieben werden (Rückgabecode %s)."
+
+msgid "Overwrite an existing hook without confirmation"
+msgstr "Vorhandenen Hook ohne Rückfrage überschreiben"
+
+msgid "PDF processing"
+msgstr "PDF-Verarbeitung"
+
+msgid "POST scan summary as JSON to this URL when the scan completes"
+msgstr "Nach dem Scan die Zusammenfassung als JSON per POST an diese URL senden"
+
+#, python-brace-format
+msgid "Path does not exist: {}"
+msgstr "Pfad existiert nicht: {}"
+
+msgid ""
+"Path for statistics JSON output file (default: auto-generated in output "
+"directory)"
+msgstr ""
+"Pfad zur JSON-Statistikdatei (standardmäßig automatisch im "
+"Ausgabeverzeichnis angelegt)"
+
+#, python-brace-format
+msgid "Path is not a directory: {}"
+msgstr "Pfad ist kein Verzeichnis: {}"
+
+#, python-brace-format
+msgid "Path is not readable: {}"
+msgstr "Pfad ist nicht lesbar: {}"
+
+msgid "Path prefix of a previously saved FAISS index to load before scanning"
+msgstr "Pfadpräfix eines gespeicherten FAISS-Index, der vor dem Scan geladen wird"
+
+msgid ""
+"Path prefix of the saved FAISS index (same value used for --vector-save-"
+"index during scanning)"
+msgstr ""
+"Pfadpräfix des gespeicherten FAISS-Index (beim Scan mit --vector-save-"
+"index angegeben)"
+
+msgid ""
+"Path prefix to save the FAISS document index after scanning (enables "
+"cross-document analysis)"
+msgstr ""
+"Pfadpräfix zum Speichern des FAISS-Dokumentindex nach dem Scan. "
+"Ermöglicht dokumentübergreifende Analysen."
+
+msgid ""
+"Path to a YAML or JSON file with additional PII exemplar categories for "
+"vector search. Existing built-in categories are extended; new names add "
+"new detection categories."
+msgstr ""
+"Pfad zu einer YAML- oder JSON-Datei mit weiteren Beispielen für die "
+"Vektorsuche. Die Beispiele ergänzen vorhandene Kategorien. Neue Namen "
+"erzeugen zusätzliche Kategorien."
+
+msgid ""
+"Path to an annotated ground-truth dataset (JSON). See "
+"eval/datasets/synthetic_de.json."
+msgstr ""
+"Pfad zu einem annotierten Referenzdatensatz (JSON). Siehe "
+"eval/datasets/synthetic_de.json."
+
+msgid ""
+"Path to an extraction manifest (JSON). See "
+"eval/datasets/extraction/manifest.json."
+msgstr ""
+"Pfad zum Extraktionsmanifest (JSON). Siehe "
+"eval/datasets/extraction/manifest.json."
+
+msgid "Path to analytics database"
+msgstr "Pfad zur Analytics-Datenbank"
+
+msgid ""
+"Path to configuration file (YAML or JSON). CLI arguments override config "
+"file values."
+msgstr ""
+"Pfad zur Konfigurationsdatei (YAML oder JSON). CLI-Argumente haben "
+"Vorrang vor den Werten in der Datei."
+
+msgid "Path to the analytics database (default: .pbd_analytics.db)"
+msgstr "Pfad zur Analytics-Datenbank (standardmäßig .pbd_analytics.db)"
+
+msgid "Path to the analytics database file (default: .pbd_analytics.db)"
+msgstr "Pfad zur Datei der Analytics-Datenbank (standardmäßig .pbd_analytics.db)"
+
+msgid "Path to the baseline (old) findings file (JSON or JSONL)"
+msgstr "Pfad zur bisherigen Funddatei als Vergleichsbasis (JSON oder JSONL)"
+
+msgid "Path to the current (new) findings file (JSON or JSONL)"
+msgstr "Pfad zur aktuellen Funddatei (JSON oder JSONL)"
+
+msgid ""
+"Path to the incremental scan cache database (default: .pbd_scan_cache.db "
+"in the output directory)."
+msgstr ""
+"Pfad zur Cache-Datenbank für inkrementelle Scans (standardmäßig "
+".pbd_scan_cache.db im Ausgabeverzeichnis)."
+
+msgid "Path traversal attempt detected"
+msgstr "Zugriff außerhalb des Scanverzeichnisses erkannt"
+
+msgid "Path validation error"
+msgstr "Fehler bei der Pfadprüfung"
+
+#, python-format
+msgid "Per-file timeout (%ss) reached during text extraction: %s"
+msgstr "Zeitlimit pro Datei (%s s) bei der Textextraktion aus %s erreicht"
+
+#, python-format
+msgid "Per-file timeout reached for %s, skipping remaining engines"
+msgstr ""
+"Zeitlimit pro Datei für %s erreicht. Die übrigen Engines werden "
+"übersprungen."
 
 #, python-brace-format
 msgid "Performance of analysis: {} analyzed files per second"
@@ -404,6 +1482,36 @@ msgstr "Analyseleistung: {} analysierte Dateien pro Sekunde"
 
 msgid "Performance:"
 msgstr "Leistung:"
+
+msgid "Permission denied"
+msgstr "Zugriff verweigert"
+
+msgid ""
+"Persist scan results to an analytics database for dashboards and trend "
+"analysis (no PII text stored)"
+msgstr ""
+"Scanergebnisse für Dashboards und Trendanalysen in einer Analytics-"
+"Datenbank speichern. Die Texte der Funde werden nicht gespeichert."
+
+msgid "Port number"
+msgstr "Portnummer"
+
+#, python-brace-format
+msgid "Possible options: {}"
+msgstr "Mögliche Optionen: {}"
+
+msgid "Preview counts (default)."
+msgstr "Anzahl der betroffenen Datensätze vorab anzeigen (Standard)."
+
+#, python-format
+msgid "Privacy-focused statistics written to: %s"
+msgstr "Datenschutzstatistik in %s gespeichert"
+
+msgid "Processing files"
+msgstr "Dateien werden verarbeitet"
+
+msgid "Processing time limit reached"
+msgstr "Zeitlimit für die Verarbeitung erreicht"
 
 #, python-brace-format
 msgid "Profile error: {}"
@@ -413,19 +1521,84 @@ msgstr "Profilfehler: {}"
 msgid "Pseudo-anonymized {} files to: {}"
 msgstr "{} Dateien pseudonymisiert nach: {}"
 
+msgid "PyTorch not installed — GPU detection skipped."
+msgstr "PyTorch ist nicht installiert. Die GPU-Erkennung wird übersprungen."
+
+msgid "PydanticAI not installed. Install with: pip install pydantic-ai"
+msgstr "PydanticAI fehlt. Installieren Sie das Paket mit pip install pydantic-ai."
+
+#, python-brace-format
+msgid "Python version: {} ✓"
+msgstr "Python-Version: {} ✓"
+
+#, python-brace-format
+msgid "Python {} is too old. Python 3.11+ is required."
+msgstr "Python {} ist zu alt. Mindestens Python 3.11 ist erforderlich."
+
 #, python-brace-format
 msgid "Quality gate FAILED: micro F1 {:.4f} < --fail-under {}"
 msgstr "Qualitäts-Gate FEHLGESCHLAGEN: Micro-F1 {:.4f} < --fail-under {}"
 
+msgid ""
+"Query a saved vector index for semantically similar document chunks.\n"
+"\n"
+"The index must have been created during a scan with [bold]--vector-save-"
+"index[/bold].\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit query ./my_index \"Name und Adresse des Kunden\"\n"
+"\n"
+"    pbd-toolkit query ./my_index --query \"credit card number\" --top-k "
+"10\n"
+"\n"
+"    pbd-toolkit query ./my_index -q \"Krankenversicherungsnummer\" "
+"--format json"
+msgstr ""
+"Gespeicherten Vektorindex nach semantisch ähnlichen Dokumentabschnitten "
+"durchsuchen.\n"
+"\n"
+"Der Index muss bei einem Scan mit [bold]--vector-save-index[/bold] "
+"erstellt worden sein.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit query ./my_index \"Name und Adresse des Kunden\"\n"
+"\n"
+"    pbd-toolkit query ./my_index --query \"credit card number\" --top-k "
+"10\n"
+"\n"
+"    pbd-toolkit query ./my_index -q \"Krankenversicherungsnummer\" "
+"--format json"
+
+msgid "Query text (alternative to the positional argument)"
+msgstr "Suchtext (alternativ zum Positionsargument)"
+
 #, python-brace-format
 msgid "Query:     {!r}"
 msgstr "Suchanfrage: {!r}"
+
+msgid "RGGB requires even dimensions and at most 20 megapixels"
+msgstr "RGGB erfordert gerade Bildabmessungen und höchstens 20 Megapixel."
+
+msgid ""
+"Rate-limit by the left-most X-Forwarded-For address (or "
+"PBD_TRUST_PROXY_HEADERS=1). Only behind a reverse proxy you control."
+msgstr ""
+"Anfragen anhand der ersten Adresse in X-Forwarded-For begrenzen "
+"(alternativ PBD_TRUST_PROXY_HEADERS=1). Nur hinter einem selbst "
+"kontrollierten Reverse-Proxy verwenden."
 
 msgid "Read completely:"
 msgstr "Vollständig gelesen:"
 
 msgid "Read partly:"
 msgstr "Teilweise gelesen:"
+
+msgid "Read visible image text locally with Tesseract (includes --image-privacy)"
+msgstr ""
+"Sichtbaren Text in Bildern lokal mit Tesseract lesen (aktiviert auch "
+"--image-privacy)"
 
 msgid "Reading from stdin … (pass --text to provide text directly)"
 msgstr "Lese von stdin … (--text verwenden, um Text direkt zu übergeben)"
@@ -437,8 +1610,41 @@ msgstr "Empfohlene Maßnahmen:"
 msgid "Redacted {} files to: {}"
 msgstr "{} Dateien geschwärzt nach: {}"
 
+msgid "Regex-based search is *not* active."
+msgstr "Die Suche mit regulären Ausdrücken ist deaktiviert."
+
+msgid "Regex-based search is active."
+msgstr "Die Suche mit regulären Ausdrücken ist aktiviert."
+
+msgid ""
+"Remove duplicate findings with identical text, file, and type across all "
+"engines"
+msgstr "Funde aller Engines mit identischem Text, Dateipfad und Typ zusammenfassen"
+
+msgid "Requested detection engine(s) not available"
+msgstr "Angeforderte Erkennungsmethoden nicht verfügbar"
+
 msgid "Resolved findings by severity:"
 msgstr "Behobene Funde nach Schweregrad:"
+
+#, python-brace-format
+msgid "Response validation failed: {}"
+msgstr "Die Antwort ist ungültig: {}"
+
+msgid "Root directory under which to recursively search for PII"
+msgstr "Ausgangsverzeichnis für die rekursive Suche nach personenbezogenen Daten"
+
+msgid ""
+"Root directory under which to recursively search for PII (alternative to "
+"positional PATH)"
+msgstr ""
+"Ausgangsverzeichnis für die rekursive Suche nach personenbezogenen Daten "
+"(alternativ zum Positionsargument PATH)"
+
+msgid "Root of the git repository (default: current directory)"
+msgstr ""
+"Stammverzeichnis des Git-Repositorys (standardmäßig das aktuelle "
+"Verzeichnis)"
 
 msgid "Run a scan with --analytics to create one."
 msgstr "Einen Scan mit --analytics ausführen, um eine zu erstellen."
@@ -450,6 +1656,26 @@ msgstr ""
 
 msgid "Scan Diff Report"
 msgstr "Scan-Diff-Bericht"
+
+msgid "Scan directories for personally identifiable information"
+msgstr "Verzeichnisse nach personenbezogenen Daten durchsuchen"
+
+msgid ""
+"Scan directory for PII using specified detection methods.\n"
+"\n"
+"At least one detection method must be enabled (--regex, --ner, --spacy-"
+"ner,\n"
+"--ollama, --openai-compatible, --multimodal, or --pydantic-ai)."
+msgstr ""
+"Verzeichnis mit den gewählten Methoden auf personenbezogene Daten prüfen."
+"\n"
+"\n"
+"Mindestens eine Erkennungsmethode muss aktiviert sein (--regex, --ner,\n"
+"--spacy-ner, --ollama, --openai-compatible, --multimodal oder --pydantic-"
+"ai)."
+
+msgid "Scan image metadata, paths, codes and DICOM patient fields locally"
+msgstr "Bildmetadaten, Pfade, Codes und DICOM-Patientenfelder lokal prüfen"
 
 #, python-brace-format
 msgid "Scan path does not exist: {}"
@@ -463,8 +1689,75 @@ msgstr "Scan-Pfad ist kein Verzeichnis: {}"
 msgid "Scan path is not readable: {}"
 msgstr "Scan-Pfad ist nicht lesbar: {}"
 
+msgid "Scan source (cli, api or all)."
+msgstr "Quelle der Scans (cli, api oder all)."
+
+#, python-format
+msgid "Scanned images will be sent to %s"
+msgstr "Gescannte Bilder werden an %s gesendet."
+
+#, python-format
+msgid "Scanned text will be sent to %s"
+msgstr "Gescannte Texte werden an %s gesendet."
+
+msgid "Secure XML parsing"
+msgstr "Sichere XML-Verarbeitung"
+
+#, python-format
+msgid "Security: %s - %s"
+msgstr "Sicherheitswarnung – %s – %s"
+
+msgid "Sentence-transformers model for vector search (default: all-MiniLM-L6-v2)"
+msgstr ""
+"Modell von Sentence Transformers für die Vektorsuche (standardmäßig all-"
+"MiniLM-L6-v2)"
+
 msgid "Severity distribution (latest scan of each path):"
 msgstr "Verteilung nach Schweregrad (letzter Scan je Pfad):"
+
+msgid "Show all matches including low-confidence ones"
+msgstr "Alle Treffer anzeigen, auch bei geringer Konfidenz"
+
+msgid ""
+"Show historical scan statistics from the analytics database.\n"
+"\n"
+"Requires a database populated with [bold]--analytics[/bold] during "
+"scanning.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit report\n"
+"\n"
+"    pbd-toolkit report --db /path/to/.pbd_analytics.db --last 20\n"
+"\n"
+"    pbd-toolkit report --format json"
+msgstr ""
+"Statistiken früherer Scans aus der Analytics-Datenbank anzeigen.\n"
+"\n"
+"Voraussetzung ist eine Datenbank, in der beim Scan mit "
+"[bold]--analytics[/bold]\n"
+"Ergebnisse gespeichert wurden.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit report\n"
+"\n"
+"    pbd-toolkit report --db /path/to/.pbd_analytics.db --last 20\n"
+"\n"
+"    pbd-toolkit report --format json"
+
+msgid "Show this message and exit."
+msgstr "Diese Hilfe anzeigen und beenden."
+
+msgid "Show version and exit"
+msgstr "Version anzeigen und beenden"
+
+msgid ""
+"Skip files that had no findings in the last complete scan and have not "
+"changed since. Changed scan options trigger a full scan."
+msgstr ""
+"Unveränderte Dateien ohne Funde im letzten vollständigen Scan "
+"überspringen. Geänderte Scanoptionen lösen einen vollständigen Scan aus."
 
 msgid "Skipped Content"
 msgstr "Übersprungene Inhalte"
@@ -475,6 +1768,16 @@ msgstr "Übersicht übersprungener Inhalte:"
 msgid "Skipped Files"
 msgstr "Übersprungene Dateien"
 
+msgid ""
+"Split large texts into overlapping chunks of this size for NER engines (0"
+" = disabled). Recommended: 2000"
+msgstr ""
+"Große Texte für NER-Engines in überlappende Abschnitte dieser Größe "
+"unterteilen (0 = deaktiviert, empfohlen sind 2000)"
+
+msgid "Start the REST API server for scanning and analytics."
+msgstr "REST-API-Server für Scans und Analysen starten."
+
 msgid "Started:"
 msgstr "Gestartet:"
 
@@ -484,15 +1787,63 @@ msgstr "Statistik"
 msgid "Statistics:"
 msgstr "Statistik:"
 
+msgid ""
+"Strict privacy statistics mode: do not keep file paths in memory (some "
+"file-unique metrics become null)."
+msgstr ""
+"Strenger Datenschutzmodus für Statistiken. Dateipfade werden nicht im "
+"Arbeitsspeicher gehalten. Einige dateibezogene Kennzahlen bleiben null."
+
+msgid "Suppress all output except errors"
+msgstr "Nur Fehlermeldungen ausgeben"
+
 #, python-brace-format
 msgid ""
 "TOTAL: {} files.\n"
 "QUALIFIED: {} files (supported file extension)\n"
 "\n"
 msgstr ""
-"GESAMT: {} Dateien.\n"
-"QUALIFIZIERT: {} Dateien (unterstützte Dateiendung)\n"
+"Dateien insgesamt: {}\n"
+"Mit unterstützter Dateiendung: {}\n"
 "\n"
+
+msgid ""
+"Test detection engines against a text snippet without scanning files.\n"
+"\n"
+"Useful for verifying that your patterns, whitelists, and engine settings\n"
+"produce the expected results before running a full scan.\n"
+"\n"
+"[bold]Examples:[/bold]\n"
+"\n"
+"    pbd-toolkit test-pattern --text \"Call me at +49 30 123456\"\n"
+"\n"
+"    echo \"IBAN: DE89370400440532013000\" | pbd-toolkit test-pattern\n"
+"\n"
+"    pbd-toolkit test-pattern --text \"anna.schmidt@example.com\" --format"
+" json"
+msgstr ""
+"Erkennungsengines an einem Textausschnitt testen, ohne Dateien zu "
+"scannen.\n"
+"\n"
+"Prüfen Sie vor einem vollständigen Scan, ob Suchmuster, Whitelists und\n"
+"Engine-Einstellungen die erwarteten Ergebnisse liefern.\n"
+"\n"
+"[bold]Beispiele[/bold]\n"
+"\n"
+"    pbd-toolkit test-pattern --text \"Call me at +49 30 123456\"\n"
+"\n"
+"    echo \"IBAN: DE89370400440532013000\" | pbd-toolkit test-pattern\n"
+"\n"
+"    pbd-toolkit test-pattern --text \"anna.schmidt@example.com\" --format"
+" json"
+
+msgid "Text to scan for PII. If omitted, reads from stdin."
+msgstr ""
+"Auf personenbezogene Daten zu prüfender Text. Ohne Angabe wird die "
+"Standardeingabe gelesen."
+
+msgid "Text to search for semantically similar document chunks"
+msgstr "Text, zu dem semantisch ähnliche Dokumentabschnitte gesucht werden"
 
 msgid "The API module requires additional dependencies."
 msgstr "Das API-Modul benötigt zusätzliche Abhängigkeiten."
@@ -521,14 +1872,117 @@ msgstr "Häufigste PII-Typen (letzter Scan je Pfad):"
 msgid "Total NER processing time: {:.2f}s"
 msgstr "Gesamte NER-Verarbeitungszeit: {:.2f}s"
 
+msgid "Type"
+msgstr "Typ"
+
 msgid "Type not supported:"
 msgstr "Dateityp nicht unterstützt:"
 
 msgid "Unchanged, no findings before:"
 msgstr "Unverändert, zuvor ohne Fund:"
 
+msgid "Unexpected error"
+msgstr "Unerwarteter Fehler"
+
+msgid "Unicode Decode Error"
+msgstr "Fehler beim Dekodieren von Unicode"
+
+msgid "Unknown command or invalid arguments."
+msgstr "Unbekannter Befehl oder ungültige Argumente."
+
+#, python-brace-format
+msgid "Unknown engine: {}"
+msgstr "Unbekannte Erkennungsmethode: {}"
+
+#, python-brace-format
+msgid "Unknown option: {}"
+msgstr "Unbekannte Option: {}"
+
+#, python-brace-format
+msgid "Unknown profile '{}'. Available profiles: {}"
+msgstr "Unbekanntes Profil „{}“. Verfügbare Profile: {}"
+
+#, python-brace-format
+msgid ""
+"Unsupported configuration file format: {}. Supported formats: .json, "
+".yaml, .yml"
+msgstr ""
+"Das Dateiformat {} wird nicht unterstützt. Zulässig sind .json, .yaml und"
+" .yml."
+
+msgid "Usage: "
+msgstr "Aufruf: "
+
+msgid "Use AI-based Named Entity Recognition for analysis (GLiNER)"
+msgstr "Benannte Entitäten mit dem KI-Modell GLiNER erkennen"
+
+msgid "Use GLiNER NER engine"
+msgstr "NER-Engine GLiNER verwenden"
+
+msgid "Use Ollama LLM for detection"
+msgstr "Sprachmodell von Ollama zur Erkennung verwenden"
+
+msgid "Use OpenAI-compatible API for detection"
+msgstr "OpenAI-kompatible API zur Erkennung verwenden"
+
+msgid ""
+"Use PydanticAI unified LLM engine (recommended, replaces --ollama, "
+"--openai-compatible, --multimodal)"
+msgstr ""
+"PydanticAI als gemeinsame Schnittstelle für Sprachmodelle verwenden "
+"(empfohlen, ersetzt --ollama, --openai-compatible und --multimodal)"
+
 msgid "Use a valid retention period and choose cli, api or all."
-msgstr "Geben Sie eine gültige Aufbewahrungsfrist an und wählen Sie cli, api oder all."
+msgstr ""
+"Geben Sie eine gültige Aufbewahrungsfrist an und wählen Sie cli, api oder"
+" all."
+
+msgid ""
+"Use magic detection as fallback when extension doesn't match (default: "
+"True)"
+msgstr ""
+"Bei unpassender Dateiendung auf die Dateisignatur zurückgreifen "
+"(standardmäßig aktiviert)"
+
+msgid "Use multimodal models for image PII detection"
+msgstr "Personenbezogene Daten in Bildern mit multimodalen Modellen erkennen"
+
+msgid "Use regex engine (default: on)"
+msgstr "Regex-Engine verwenden (standardmäßig aktiviert)"
+
+msgid "Use regular expressions for analysis"
+msgstr "Reguläre Ausdrücke für die Analyse verwenden"
+
+msgid "Use spaCy NER models for detection"
+msgstr "NER-Modelle von spaCy zur Erkennung verwenden"
+
+msgid ""
+"Use vector search as a pre-filter: only chunks with a PII signal are "
+"forwarded to other engines (saves LLM API calls)"
+msgstr ""
+"Vektorsuche als Vorfilter einsetzen. Nur Abschnitte mit Hinweisen auf "
+"personenbezogene Daten gehen an weitere Engines. Das spart Aufrufe der "
+"LLM-API."
+
+msgid ""
+"Use vector-based semantic similarity for PII detection (requires: pip "
+"install sentence-transformers)"
+msgstr ""
+"Personenbezogene Daten per Vektorsuche anhand semantischer Ähnlichkeit "
+"erkennen. Installation mit pip install sentence-transformers "
+"erforderlich."
+
+msgid "Using CPU for NER processing"
+msgstr "Entitätserkennung auf der CPU"
+
+msgid "Validate configuration and optional dependencies."
+msgstr "Konfiguration und optionale Abhängigkeiten prüfen."
+
+msgid "Vector search (--vector-search)"
+msgstr "Vektorsuche (--vector-search)"
+
+msgid "WARNING"
+msgstr "WARNUNG"
 
 msgid ""
 "Warning: --api-key is deprecated because the key is visible in the "
@@ -576,15 +2030,56 @@ msgstr "Webhook zugestellt (HTTP {}): {}"
 msgid "Webhook delivery failed: {}"
 msgstr "Webhook-Zustellung fehlgeschlagen: {}"
 
+msgid ""
+"When multiple engines detect the same PII, merge their confidence scores "
+"(max + corroboration bonus). Implies deduplication."
+msgstr ""
+"Bei übereinstimmenden Funden mehrerer Engines den höchsten Konfidenzwert "
+"um einen Bestätigungsbonus erhöhen. Aktiviert die Duplikatbereinigung."
+
+msgid "Whitelist evaluation failed"
+msgstr "Prüfung der Whitelist fehlgeschlagen"
+
 #, python-brace-format
 msgid "Whitelist file not found: {}"
 msgstr "Whitelist-Datei nicht gefunden: {}"
 
+msgid "Whitelist timed out"
+msgstr "Zeitlimit für die Prüfung der Whitelist erreicht"
+
+msgid "Worker-thread count for background scans (default: 2, or PBD_SCAN_WORKERS)"
+msgstr ""
+"Anzahl der Arbeitsthreads für Hintergrundscans (standardmäßig 2 oder der "
+"Wert von PBD_SCAN_WORKERS)"
+
+msgid "XLSX processing"
+msgstr "XLSX-Verarbeitung"
+
+msgid "YAML config files"
+msgstr "YAML-Konfigurationsdateien"
+
+msgid "YAML support requires PyYAML. Install with: pip install pyyaml"
+msgstr "YAML erfordert PyYAML. Installieren Sie das Paket mit pip install pyyaml."
+
+#, python-brace-format
+msgid "[--] Optional dependency not installed for {}: '{}'.{}"
+msgstr "[--] {}: Das optionale Paket '{}' fehlt.{}"
+
 msgid "[INCOMPLETE: not all content was read]"
 msgstr "[UNVOLLSTÄNDIG: nicht alle Inhalte wurden gelesen]"
 
+#, python-brace-format
+msgid "[OK] {}: '{}'{} installed ✓"
+msgstr "[OK] {}: '{}'{} installiert ✓"
+
+msgid "[OPTIONS]"
+msgstr "[OPTIONEN]"
+
 msgid "[completeness unknown]"
 msgstr "[Vollständigkeit unbekannt]"
+
+msgid "[default: "
+msgstr "[Standard: "
 
 #, python-brace-format
 msgid "[fail-on-incomplete] Not all content was read. Exiting with code {}."
@@ -598,18 +2093,53 @@ msgstr ""
 "[fail-on-severity] Funde mit Schweregrad {} oder höher erkannt. Beende "
 "mit Code {}."
 
+msgid "[required]"
+msgstr "[erforderlich]"
+
+#, python-brace-format
+msgid "[vector] Failed to save index: {}"
+msgstr "[vector] Der Index konnte nicht gespeichert werden: {}"
+
+msgid ""
+"[vector] Saving or loading an index needs faiss-cpu. Install with: pip "
+"install 'pbd-toolkit[vector]'"
+msgstr ""
+"[vector] Zum Speichern oder Laden eines Index ist faiss-cpu erforderlich."
+" Installation mit pip install 'pbd-toolkit[vector]'"
+
+msgid ""
+"[vector] sentence-transformers is not installed. Install with: pip "
+"install sentence-transformers\n"
+"  or: pip install 'pbd-toolkit[vector]'"
+msgstr ""
+"[vector] sentence-transformers ist nicht installiert. Installation mit "
+"pip install sentence-transformers\n"
+"  oder pip install 'pbd-toolkit[vector]'"
+
+#, python-brace-format
+msgid "[{}] Transient error (attempt {}/{}), retrying in {:.1f}s: {}"
+msgstr ""
+"[{}] Vorübergehender Fehler (Versuch {}/{}), nächster Versuch in {:.1f} "
+"s: {}"
+
+msgid "config['ai-ner'] must be a list"
+msgstr "config['ai-ner'] muss eine Liste sein"
+
+msgid "config['regex'] must be a list"
+msgstr "config['regex'] muss eine Liste sein"
+
+msgid "errors"
+msgstr "Fehler"
+
 #, python-brace-format
 msgid "failed: {}"
 msgstr "fehlgeschlagen: {}"
 
+msgid "file"
+msgstr "Datei"
+
 msgid "files"
 msgstr "Dateien"
-
-msgid "files with CRITICAL risk - immediate review recommended"
-msgstr "Dateien mit CRITICAL-Risiko - sofortige Prüfung empfohlen"
-
-msgid "files with HIGH risk - review recommended"
-msgstr "Dateien mit HIGH-Risiko - Prüfung empfohlen"
 
 msgid "files/sec"
 msgstr "Dateien/s"
@@ -617,14 +2147,104 @@ msgstr "Dateien/s"
 msgid "interrupted, no result stored"
 msgstr "abgebrochen, kein Ergebnis gespeichert"
 
+msgid "macro F1"
+msgstr "Makro-F1"
+
+msgid "micro"
+msgstr "Mikro"
+
+msgid "multimodal/OpenAI-compatible LLM"
+msgstr "Multimodales oder OpenAI-kompatibles Sprachmodell"
+
+msgid "processed"
+msgstr "verarbeitet"
+
+#, python-brace-format
+msgid "regex[{}] '{}': invalid legacy regex_compiled_pos (ignored)"
+msgstr ""
+"regex[{}] '{}': Ungültiger Wert für das veraltete Feld regex_compiled_pos"
+" (wird ignoriert)"
+
+#, python-brace-format
+msgid "regex[{}] missing/invalid 'label'"
+msgstr "regex[{}]: 'label' fehlt oder ist ungültig"
+
+#, python-brace-format
+msgid "regex[{}] missing/invalid '{}'"
+msgstr "regex[{}]: '{}' fehlt oder ist ungültig"
+
+#, python-brace-format
+msgid "regex[{}] must be an object"
+msgstr "regex[{}] muss ein Objekt sein"
+
+msgid ""
+"requests is required for multimodal detection. Install with: pip install "
+"requests"
+msgstr ""
+"Die multimodale Erkennung erfordert requests. Installieren Sie das Paket "
+"mit pip install requests."
+
+#, python-brace-format
+msgid "spaCy model '{}' loaded successfully"
+msgstr "Das spaCy-Modell „{}“ wurde geladen."
+
+#, python-brace-format
+msgid "spaCy model '{}' not found. Install with: python -m spacy download {}"
+msgstr ""
+"Das spaCy-Modell „{}“ wurde nicht gefunden. Installation mit python -m "
+"spacy download {}"
+
+msgid "spaCy model to use (default: de_core_news_lg)"
+msgstr "spaCy-Modell (standardmäßig de_core_news_lg)"
+
+msgid "spaCy not installed. Install with: pip install spacy"
+msgstr "spaCy ist nicht installiert. Installation mit pip install spacy"
+
 msgid "still running"
 msgstr "läuft noch"
 
+msgid "unknown"
+msgstr "unbekannt"
+
+#, python-brace-format
+msgid "{} error"
+msgstr "Fehler in {}"
+
 #, python-brace-format
 msgid "{} findings ({} CRITICAL, {} HIGH)"
-msgstr "{} Funde ({} CRITICAL, {} HIGH)"
+msgstr "Funde insgesamt {} (davon {} kritisch, {} hoch)"
+
+#, python-brace-format
+msgid ""
+"{} regex entries have regex_compiled_pos that does not match their list "
+"index; these legacy positions are ignored."
+msgstr ""
+"regex_compiled_pos weicht {}-mal vom Listenindex ab. Diese veralteten "
+"Positionsangaben werden ignoriert."
 
 #, python-brace-format
 msgid "{}. The scan was not started."
 msgstr "{}. Der Scan wurde nicht gestartet."
+
+#, python-brace-format
+msgid "{}: group names beginning with {} are reserved"
+msgstr "{}: Gruppennamen mit dem Präfix {} sind reserviert"
+
+#, python-brace-format
+msgid "{}: invalid 'validation'"
+msgstr "{}: 'validation' ist ungültig"
+
+#, python-brace-format
+msgid "{}: invalid regex: {}"
+msgstr "{}: Ungültiger regulärer Ausdruck: {}"
+
+#, python-brace-format
+msgid "{}: missing/invalid 'expression'"
+msgstr "{}: 'expression' fehlt oder ist ungültig"
+
+#, python-brace-format
+msgid "{}: use named references instead of numeric backreferences or conditionals"
+msgstr ""
+"{}: Verwenden Sie benannte Referenzen anstelle von numerischen "
+"Rückverweisen oder Bedingungen"
 

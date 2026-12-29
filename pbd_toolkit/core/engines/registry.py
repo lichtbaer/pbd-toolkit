@@ -76,7 +76,7 @@ def _instantiate_engine(
 
     if name not in engines:
         if logger:
-            logger.warning(f"Engine '{name}' is not installed")
+            logger.warning(config._("Engine '{}' is not installed").format(name))
         return None
 
     try:
@@ -84,12 +84,14 @@ def _instantiate_engine(
         if engine.is_available():
             return engine
         if logger:
-            logger.warning(f"Engine '{name}' is not available")
+            logger.warning(config._("Engine '{}' is not available").format(name))
         return None
     except Exception as e:
         if logger:
             logger.warning(
-                f"Failed to initialize engine '{name}': {type(e).__name__}: {e}",
+                config._("Failed to initialize engine '{}': {}: {}").format(
+                    name, type(e).__name__, e
+                ),
                 exc_info=verbose,
             )
         return None

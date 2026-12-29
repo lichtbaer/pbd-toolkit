@@ -544,9 +544,13 @@ pbd-toolkit scan /data --regex --summary-format json
 
 ### `LANGUAGE`
 
-Set interface language: `de` (German, default) or `en` (English).
+Set `LANGUAGE=de` for German help, progress, diagnostics and summaries.
+English is the default, including for unsupported language codes.
+Command names, flags and machine-readable results stay the same.
 
 ```bash
+LANGUAGE=de pbd-toolkit scan --help
+LANGUAGE=de pbd-toolkit scan /data --regex
 LANGUAGE=en pbd-toolkit scan /data --regex
 ```
 

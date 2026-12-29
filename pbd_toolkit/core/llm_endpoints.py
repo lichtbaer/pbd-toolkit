@@ -9,6 +9,7 @@ endpoint for images, and enabling image detection never redirects text.
 from __future__ import annotations
 
 import ipaddress
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -88,7 +89,9 @@ def multimodal_base_url(config: EngineConfig) -> str | None:
     return None
 
 
-def require_multimodal_base_url(config: EngineConfig) -> str:
+def require_multimodal_base_url(
+    config: EngineConfig, *, translate_func: Callable[[str], str] = str
+) -> str:
     """Return the endpoint for images.
 
     Raises:
@@ -97,9 +100,11 @@ def require_multimodal_base_url(config: EngineConfig) -> str:
     base = multimodal_base_url(config)
     if base is None:
         raise ConfigurationError(
-            "--multimodal needs an explicit endpoint, because images are sent to it. "
-            "Set --multimodal-api-base, e.g. http://localhost:8000/v1 for a local "
-            f"server or {DEFAULT_OPENAI_API_BASE} for the OpenAI cloud."
+            translate_func(
+                "--multimodal needs an explicit endpoint, because images are sent to it. "
+                "Set --multimodal-api-base, e.g. http://localhost:8000/v1 for a local "
+                "server or {} for the OpenAI cloud."
+            ).format(DEFAULT_OPENAI_API_BASE)
         )
     return base
 

@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from collections.abc import Callable
 
 # A re.Match carries its pattern, but no Config. Make the outer name reversible
 # so the direct match API, scan fingerprint and isolated worker all share the
@@ -48,48 +49,63 @@ def _scope(expression: str) -> str:
     return f"(?{flags}:{expression})" if flags else expression
 
 
-def compile_regex_rules(entries: list[dict]) -> re.Pattern[str]:
+def compile_regex_rules(
+    entries: list[dict], *, translate_func: Callable[[str], str] = str
+) -> re.Pattern[str]:
     """Compile the ordered JSON/YAML rule list into one finditer pattern.
 
     Each expression must work on its own. Inner names are shared across the
     alternation. Only the generated outer names identify detection rules.
     """
     if not isinstance(entries, list) or not entries:
-        raise ValueError("Expected a non-empty list of regex rules")
+        raise ValueError(translate_func("Expected a non-empty list of regex rules"))
     branches = []
     occurrences: Counter[str] = Counter()
     owners: dict[str, int] = {}
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            raise ValueError(f"regex[{index}] must be an object")
+            raise ValueError(
+                translate_func("regex[{}] must be an object").format(index)
+            )
         label = entry.get("label")
         if not isinstance(label, str) or not label.strip():
-            raise ValueError(f"regex[{index}] missing/invalid 'label'")
+            raise ValueError(
+                translate_func("regex[{}] missing/invalid 'label'").format(index)
+            )
         context = f"regex[{index}] '{label}'"
         expression = entry.get("expression")
         if not isinstance(expression, str) or not expression:
-            raise ValueError(f"{context}: missing/invalid 'expression'")
+            raise ValueError(
+                translate_func("{}: missing/invalid 'expression'").format(context)
+            )
         validator = entry.get("validation", "")
         if not isinstance(validator, str):
-            raise ValueError(f"{context}: invalid 'validation'")
+            raise ValueError(translate_func("{}: invalid 'validation'").format(context))
         tokens = _VERBOSE_TOKENS if _VERBOSE.search(expression) else _TOKENS
         if any(token.lastgroup for token in tokens.finditer(expression)):
             raise ValueError(
-                f"{context}: use named references instead of numeric backreferences or conditionals"
+                translate_func(
+                    "{}: use named references instead of numeric backreferences or conditionals"
+                ).format(context)
             )
         try:
             inner = re.compile(expression, re.IGNORECASE)
         except (re.error, OverflowError, RecursionError, ValueError) as exc:
-            raise ValueError(f"{context}: invalid regex: {exc}") from exc
+            raise ValueError(
+                translate_func("{}: invalid regex: {}").format(context, exc)
+            ) from exc
         for name in inner.groupindex:
             if name.startswith(_PREFIX):
                 raise ValueError(
-                    f"{context}: group names beginning with {_PREFIX} are reserved"
+                    translate_func(
+                        "{}: group names beginning with {} are reserved"
+                    ).format(context, _PREFIX)
                 )
             if name in owners:
                 raise ValueError(
-                    f"Combined regex failed to compile: group '{name}' is defined "
-                    f"in regex[{owners[name]}] and {context}"
+                    translate_func(
+                        "Combined regex failed to compile: group '{}' is defined in regex[{}] and {}"
+                    ).format(name, owners[name], context)
                 )
             owners[name] = index
 
@@ -101,4 +117,6 @@ def compile_regex_rules(entries: list[dict]) -> re.Pattern[str]:
     try:
         return re.compile("|".join(branches), re.IGNORECASE)
     except (re.error, OverflowError, RecursionError, ValueError) as exc:
-        raise ValueError(f"Combined regex failed to compile: {exc}") from exc
+        raise ValueError(
+            translate_func("Combined regex failed to compile: {}").format(exc)
+        ) from exc

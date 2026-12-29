@@ -15,6 +15,7 @@ from pbd_toolkit.core import constants
 from pbd_toolkit.core.context import ReportingContext
 from pbd_toolkit.core.coverage import FileStatus
 from pbd_toolkit.core.exceptions import OutputError
+from pbd_toolkit.core.i18n import risk_label, scan_error_label
 from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
 from pbd_toolkit.core.severity import combined_file_risk
 
@@ -120,7 +121,7 @@ def write_output(
         try:
             context.output_writer.finalize(metadata=output_metadata)
         except OutputError as e:
-            context.logger.error(f"Failed to write output: {e}")
+            context.logger.error(context._("Failed to write output: %s"), e)
             raise typer.Exit(code=constants.EXIT_GENERAL_ERROR)
     else:
         if csv_file_handle:
@@ -143,7 +144,8 @@ def log_scan_results(
         key=lambda item: item[1],
         reverse=True,
     ):
-        context.logger.info(f"{k:>10}: {v:>10} Dateien")
+        unit = context._("file") if v == 1 else context._("files")
+        context.logger.info(f"{k:>10}: {v:>10} {unit}")
     context.logger.info(
         context._(
             "TOTAL: {} files.\nQUALIFIED: {} files (supported file extension)\n\n"
@@ -154,14 +156,19 @@ def log_scan_results(
 
     context.logger.info(context._("Findings"))
     context.logger.info("--------\n")
-    context.logger.info(context._("--> see *_findings.csv\n\n"))
+    if context.output_file_path:
+        context.logger.info(
+            "%s %s\n\n", context._("Output file:"), context.output_file_path
+        )
 
     # Skipped files summary
     if scan_result and scan_result.skipped_files:
         context.logger.info(context._("Skipped Files"))
         context.logger.info("-------------\n")
         for reason, file_list in scan_result.skipped_files.items():
-            context.logger.info(f"\t{reason}: {len(file_list)} file(s)")
+            context.logger.info(
+                context._("\t{}: {} file(s)").format(reason, len(file_list))
+            )
             for f in file_list:
                 context.logger.info(f"\t\t{paths.get(f, f)}")
         context.logger.info("")
@@ -171,8 +178,11 @@ def log_scan_results(
         context.logger.info(line)
     details = context.coverage.details()
     for entry in details["partly_scanned_files"]:
+        reasons = ", ".join(
+            scan_error_label(reason, context._) for reason in entry["reasons"]
+        )
         context.logger.info(
-            f"\t{context._('Read partly:')} {paths.get(entry['file'], entry['file'])} ({', '.join(entry['reasons'])})"
+            f"\t{context._('Read partly:')} {paths.get(entry['file'], entry['file'])} ({reasons})"
         )
     for path in details["no_text_files"]:
         context.logger.info(f"\t{context._('No text found:')} {paths.get(path, path)}")
@@ -181,7 +191,7 @@ def log_scan_results(
     context.logger.info(context._("Errors"))
     context.logger.info("------\n")
     for err_type, file_errors in errors.items():
-        context.logger.info(f"\t{err_type}")
+        context.logger.info(f"\t{scan_error_label(err_type, context._)}")
         for f in file_errors:
             context.logger.info(f"\t\t{paths.get(f, f)}")
 
@@ -269,7 +279,11 @@ def _coverage_lines(context: ReportingContext) -> list[str]:
         line = f"  {label} {count:,}"
         if status is FileStatus.UNSUPPORTED:
             top = list(summary["unsupported_by_extension"].items())
-            shown = ", ".join(f"{ext}: {n}" for ext, n in top[:10])
+            no_extension = _("(none)")
+            shown = ", ".join(
+                f"{no_extension if ext == '(none)' else ext}: {n}"
+                for ext, n in top[:10]
+            )
             line += f" ({shown}{', …' if len(top) > 10 else ''})"
         lines.append(line)
     if summary["unreadable_directories"]:
@@ -377,7 +391,11 @@ def print_console_summary(
     if errors:
         typer.echo(context._("Errors Summary:"))
         for k, v in errors.items():
-            typer.echo(f"  {k}: {len(v)} {context._('files')}")
+            typer.echo(
+                context._("  {}: {} files").format(
+                    scan_error_label(k, context._), len(v)
+                )
+            )
         typer.echo()
 
     if context.statistics.skipped_content:
@@ -399,7 +417,11 @@ def print_console_summary(
         typer.echo(context._("File Risk Assessment:"))
         for _rl in ("CRITICAL", "HIGH", "MEDIUM", "LOW"):
             if _rl in risk_distribution:
-                typer.echo(f"  {_rl}: {risk_distribution[_rl]} {context._('files')}")
+                typer.echo(
+                    context._("  {}: {} files").format(
+                        risk_label(_rl, context._), risk_distribution[_rl]
+                    )
+                )
 
         _risk_weight = {
             "CRITICAL": 4,
@@ -422,7 +444,11 @@ def print_console_summary(
                 _types = ", ".join(
                     sorted({m.type for m in matches_by_file.get(_fpath, []) if m.type})
                 )
-                typer.echo(f"  [{_risk}] {_fpath} ({_match_count} findings: {_types})")
+                typer.echo(
+                    context._("  [{}] {} ({} findings: {})").format(
+                        risk_label(_risk, context._), _fpath, _match_count, _types
+                    )
+                )
             typer.echo()
 
         # Actionable recommendations
@@ -432,11 +458,15 @@ def print_console_summary(
             typer.echo(context._("Recommended actions:"))
             if _critical_count > 0:
                 typer.echo(
-                    f"  ! {_critical_count} {context._('files with CRITICAL risk - immediate review recommended')}"
+                    context._(
+                        "  ! {} files with CRITICAL risk - immediate review recommended"
+                    ).format(_critical_count)
                 )
             if _high_count > 0:
                 typer.echo(
-                    f"  ! {_high_count} {context._('files with HIGH risk - review recommended')}"
+                    context._(
+                        "  ! {} files with HIGH risk - review recommended"
+                    ).format(_high_count)
                 )
             typer.echo()
 
@@ -515,10 +545,10 @@ def write_statistics_output(
             }
         )
         context.logger.info(
-            f"Privacy-focused statistics written to: {statistics_file_path}"
+            context._("Privacy-focused statistics written to: %s"), statistics_file_path
         )
     except OutputError as e:
-        context.logger.error(f"Failed to write statistics output: {e}")
+        context.logger.error(context._("Failed to write statistics output: %s"), e)
 
 
 def finalize_analytics(
@@ -545,4 +575,4 @@ def finalize_analytics(
             coverage=context.coverage.summary(),
         )
     except Exception as exc:
-        logger.warning("Failed to finalize analytics session: %s", exc)
+        logger.warning(context._("Failed to finalize analytics session: %s"), exc)

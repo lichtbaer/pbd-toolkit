@@ -10,37 +10,135 @@ Usage:
     python scripts/update_catalog.py check      # fail if the catalog is stale or incomplete
 """
 
+import ast
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
+from string import Formatter
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "pbd_toolkit" / "locales"
 POT = LOCALES / "base.pot"
-SOURCES = ["pbd_toolkit/core/cli.py", "pbd_toolkit/core/scan_reporting.py"]
-KEYWORDS = ["-k", "_", "-k", "translate_func"]
+# Include the live CLI, excluding the deprecated argparse path in cli_setup.
+SOURCES = [
+    "pbd_toolkit/core/cli.py",
+    "pbd_toolkit/core/cli_help.py",
+    "pbd_toolkit/core/config.py",
+    "pbd_toolkit/core/config_loader.py",
+    "pbd_toolkit/core/llm_endpoints.py",
+    "pbd_toolkit/core/profiles.py",
+    "pbd_toolkit/core/scan_options.py",
+    "pbd_toolkit/eval/dataset.py",
+    "pbd_toolkit/eval/extraction.py",
+    "pbd_toolkit/eval/runner.py",
+    "pbd_toolkit/core/doctor.py",
+    "pbd_toolkit/core/engines/llm_retry.py",
+    "pbd_toolkit/core/engines/pydantic_ai_engine.py",
+    "pbd_toolkit/core/engines/registry.py",
+    "pbd_toolkit/core/engines/spacy_engine.py",
+    "pbd_toolkit/core/engines/vector_engine.py",
+    "pbd_toolkit/core/i18n.py",
+    "pbd_toolkit/core/processor.py",
+    "pbd_toolkit/core/regex_rules.py",
+    "pbd_toolkit/core/scan_reporting.py",
+    "pbd_toolkit/core/scan_runner.py",
+    "pbd_toolkit/core/scanner.py",
+]
+
+
+def _raw_text(expr: ast.expr) -> Iterator[str]:
+    """Find literal prose in an output expression, ignoring data and formatting."""
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        yield expr.value
+    elif isinstance(expr, ast.JoinedStr):
+        for part in expr.values:
+            yield from _raw_text(part)
+    elif isinstance(expr, ast.FormattedValue):
+        yield from _raw_text(expr.value)
+    elif isinstance(expr, ast.BinOp):
+        yield from _raw_text(expr.left)
+        yield from _raw_text(expr.right)
+    elif isinstance(expr, ast.IfExp):
+        yield from _raw_text(expr.body)
+        yield from _raw_text(expr.orelse)
+    elif isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute):
+        if expr.func.attr in {"format", "format_map", "strip"}:
+            yield from _raw_text(expr.func.value)
+
+
+def _messages(path: Path) -> Iterator[str]:
+    """Read gettext calls and Typer help from source without importing the app."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            if any(
+                isinstance(dec, ast.Call) and ast.unparse(dec.func) == "app.command"
+                for dec in node.decorator_list
+            ):
+                if doc := ast.get_docstring(node):
+                    yield doc
+        if not isinstance(node, ast.Call):
+            continue
+        name = ast.unparse(node.func)
+        if name in {"typer.Typer", "typer.Argument", "typer.Option", "app.command"}:
+            for kw in node.keywords:
+                if kw.arg in {"help", "short_help", "epilog"}:
+                    if not isinstance(kw.value, ast.Constant) or not isinstance(
+                        kw.value.value, str
+                    ):
+                        raise SystemExit(
+                            f"{path}:{node.lineno}: expected literal Typer help"
+                        )
+                    yield kw.value.value
+        if (
+            name.rsplit(".", 1)[-1] in {"_", "N_", "translate_func", "InputError"}
+            and node.args
+        ):
+            arg = node.args[0]
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                yield arg.value
+            elif isinstance(arg, (ast.JoinedStr, ast.BinOp)):
+                raise SystemExit(
+                    f"{path}:{node.lineno}: format messages after translation"
+                )
+        if name in {
+            "typer.echo",
+            "typer.secho",
+            "typer.confirm",
+            "typer.prompt",
+        } or name.endswith((".info", ".warning", ".error", ".critical", ".exception")):
+            message = (
+                node.args[0]
+                if node.args
+                else next(
+                    (k.value for k in node.keywords if k.arg in {"message", "text"}),
+                    None,
+                )
+            )
+            if message is not None:
+                for text in _raw_text(message):
+                    if any(
+                        c.isalpha() for c in text.replace("%s", "")
+                    ) and text not in {"pbd-toolkit ", "[vector] "}:
+                        raise SystemExit(
+                            f"{path}:{node.lineno}: untranslated {name} text {text!r}"
+                        )
+
+
+def source_ids() -> set[str]:
+    return {msg for source in SOURCES for msg in _messages(ROOT / source) if msg}
 
 
 def extract() -> None:
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "babel.messages.frontend",
-            "extract",
-            "-F",
-            "babel.cfg",
-            *KEYWORDS,
-            "-o",
-            str(POT),
-            "--no-location",
-            "--sort-output",
-            "--project=pbd-toolkit",
-            *SOURCES,
-        ],
-        cwd=ROOT,
-        check=True,
-    )
+    from babel.messages.catalog import Catalog
+    from babel.messages.pofile import write_po
+
+    catalog = Catalog(project="pbd-toolkit")
+    for msg in sorted(source_ids()):
+        catalog.add(msg)
+    with POT.open("wb") as target:
+        write_po(target, catalog, no_location=True, sort_output=True)
 
 
 def update() -> None:
@@ -51,6 +149,8 @@ def update() -> None:
                 "-m",
                 "babel.messages.frontend",
                 "update",
+                "--ignore-obsolete",
+                "--no-fuzzy-matching",
                 "-i",
                 str(POT),
                 "-d",
@@ -133,72 +233,75 @@ def compile_catalogs() -> None:
         )
 
 
-def check() -> None:
-    """CI drift gate: re-extract to a temp file and diff msgids against the
-    committed catalog; fail if any de/en entry is fuzzy or untranslated."""
-    import tempfile
+def _placeholders(template: str) -> list[tuple[str, str | None, str | None]]:
+    return [
+        (field, spec, conversion)
+        for _, field, spec, conversion in Formatter().parse(template)
+        if field is not None
+    ]
 
+
+def check() -> None:
+    """Check source, template, translations and the binaries shipped in the wheel."""
+    from babel.messages.mofile import read_mo
     from babel.messages.pofile import read_po
 
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_pot = Path(tmp) / "base.pot"
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "babel.messages.frontend",
-                "extract",
-                "-F",
-                "babel.cfg",
-                *KEYWORDS,
-                "-o",
-                str(tmp_pot),
-                "--no-location",
-                "--sort-output",
-                "--omit-header",
-                "--project=pbd-toolkit",
-                *SOURCES,
-            ],
-            cwd=ROOT,
-            check=True,
-        )
-
-        with open(POT, "rb") as f:
-            committed_catalog = read_po(f)
-        with open(tmp_pot, "rb") as f:
-            fresh_catalog = read_po(f)
-
-        committed_ids = {m.id for m in committed_catalog if m.id}
-        fresh_ids = {m.id for m in fresh_catalog if m.id}
-        if committed_ids != fresh_ids:
-            missing = fresh_ids - committed_ids
-            extra = committed_ids - fresh_ids
-            if missing:
-                print(
-                    "New strings not yet extracted into pbd_toolkit/locales/base.pot:",
-                    file=sys.stderr,
-                )
-                for m in sorted(missing):
-                    print(f"  + {m!r}", file=sys.stderr)
-            if extra:
-                print(
-                    "Stale strings in pbd_toolkit/locales/base.pot (no longer in source):",
-                    file=sys.stderr,
-                )
-                for m in sorted(extra):
-                    print(f"  - {m!r}", file=sys.stderr)
+    def compare(expected: set[str], actual: set[str], path: Path) -> None:
+        if expected != actual:
+            for label, delta in (
+                ("New strings not yet extracted into", expected - actual),
+                ("Stale strings in", actual - expected),
+            ):
+                if delta:
+                    print(f"{label} {path}:", file=sys.stderr)
+                    for msg in sorted(delta):
+                        print(f"  {msg!r}", file=sys.stderr)
             sys.exit(1)
 
+    ids = source_ids()
+    with POT.open("rb") as f:
+        compare(ids, {m.id for m in read_po(f) if m.id}, POT)
     for lang in ("de", "en"):
         po_path = LOCALES / lang / "LC_MESSAGES" / "base.po"
-        with open(po_path, "rb") as f:
+        with po_path.open("rb") as f:
             catalog = read_po(f, locale=lang)
-        bad = [m.id for m in catalog if m.id and (not m.string or "fuzzy" in m.flags)]
+        compare(ids, {m.id for m in catalog if m.id}, po_path)
+        bad = [
+            m.id
+            for m in catalog
+            if m.id
+            and (
+                not m.string
+                or "fuzzy" in m.flags
+                or (lang == "en" and m.id != m.string)
+            )
+        ]
         if bad:
-            print(f"Untranslated/fuzzy entries in {po_path}:", file=sys.stderr)
-            for m in bad:
-                print(f"  {m!r}", file=sys.stderr)
+            print(f"Untranslated/fuzzy entries in {po_path}: {bad!r}", file=sys.stderr)
             sys.exit(1)
+        for msg, errors in catalog.check():
+            print(
+                f"Invalid translation in {po_path}: {msg.id!r}: {errors}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        for message in catalog:
+            if "python-brace-format" in message.flags:
+                if _placeholders(message.id) != _placeholders(message.string):
+                    raise SystemExit(
+                        f"Changed placeholders in {po_path}: {message.id!r}"
+                    )
+        binary = po_path.with_suffix(".mo")
+        if not binary.is_file():
+            raise SystemExit(f"Missing compiled catalog {binary}")
+        with binary.open("rb") as f:
+            compiled = read_mo(f)
+        if {m.id: m.string for m in compiled if m.id} != {
+            m.id: m.string for m in catalog if m.id
+        }:
+            raise SystemExit(
+                f"Outdated compiled catalog {binary}. Run update_catalog.py compile."
+            )
 
     print("i18n catalog check passed.")
 
