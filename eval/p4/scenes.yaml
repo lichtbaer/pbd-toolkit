@@ -1,0 +1,89 @@
+# Six tiles per sheet in reading order. Visual cues describe the pixels, not an identity.
+# Boxes use left, top, right, bottom. The optional print layout uses x, y, font size.
+people:
+  - id: portrait
+    visual: [person, face]
+    faces: [[120, 4, 407, 368]]
+    field: [EMAIL, "ada@example.test"]
+  - id: profile
+    visual: [person, face, side_view]
+    faces: [[80, 5, 385, 337]]
+    field: [PERSON, "Miro Mustertag"]
+  - id: team
+    visual: [person, face, group]
+    faces: [[77, 34, 196, 179], [201, 88, 339, 248], [350, 60, 469, 207]]
+    field: [ORGANIZATION, "Beispielhafen GmbH"]
+  - id: hallway
+    visual: [person, rear_view, surveillance]
+    field: [DATE, "2024-06-21 09:35"]
+  - id: mask
+    visual: [person, face, partial_occlusion]
+    faces: [[133, 3, 384, 355]]
+    field: [PERSON, "Liv Testtal"]
+  - id: waiting
+    visual: []
+    field: [EMAIL, "praxis@example.test"]
+medical:
+  - id: thorax
+    visual: [medical_image, radiograph]
+    field: [PERSON, "Lina Beispiel"]
+  - id: wrist
+    visual: [medical_image, radiograph, implant]
+    field: [MRN, "MRN: DEMOAA"]
+  - id: brain
+    visual: [medical_image, mri]
+    field: [PERSON, "Alva Testsee"]
+  - id: abdomen
+    visual: [medical_image, ct]
+    field: [MRN, "MRN: DEMOAB"]
+  - id: kidney
+    visual: [medical_image, ultrasound]
+    field: [PERSON, "Bo Probehof"]
+  - id: dental
+    visual: [medical_image, radiograph, teeth]
+    field: [MRN, "MRN: DEMOAC"]
+objects:
+  - id: car
+    visual: [vehicle, plate_holder]
+    field: [VEHICLE, "XX-PB 404"]
+    print: [200, 335, 24]
+  - id: mailbox
+    visual: [mailbox]
+    field: [PERSON, "Sina Musterfeld"]
+    print: [145, 251, 25]
+  - id: badge
+    visual: [employee_badge, face]
+    faces: [[61, 222, 188, 376]]
+    field: [PERSON, "Jona Musterwiese"]
+    print: [216, 293, 27]
+  - id: screen
+    visual: [monitor]
+    field: [EMAIL, "support@example.test"]
+    print: [99, 185, 29]
+  - id: band
+    visual: [wristband]
+    field: [MRN, "MRN: DEMOAD"]
+    print: [148, 200, 32]
+  - id: parcel
+    visual: [shipping_label]
+    field: [ADDRESS, "Testufer 7, Musterstadt"]
+    print: [93, 264, 31]
+details:
+  - id: print
+    visual: [fingerprint]
+    field: [PERSON, "Eli Probegrund"]
+  - id: iris
+    visual: [iris]
+    field: [PERSON, "Ada Probekind"]
+  - id: tattoo
+    visual: [tattoo]
+    field: [EMAIL, "atelier@example.test"]
+  - id: scar
+    visual: [scar]
+    field: [MRN, "MRN: DEMOAE"]
+  - id: signature
+    visual: [signature]
+    field: [PERSON, "Miro Mustertag"]
+  - id: lake
+    visual: []
+    field: [EMAIL, "foto@example.test"]

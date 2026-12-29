@@ -70,6 +70,10 @@ P1 erweitert die alltäglichen Fachfälle und die Extraktionsprüfung. P2 brauch
 
 **Stand nach den P1-Formatprüfungen.** Die Registry erkennt `.xml` und `.tif` direkt. Die Bildanalyse bleibt modellabhängig. Logdateien ohne unterstützte Endung lassen sich über die optionale MIME-Erkennung als Klartext lesen. Das [P1-Paket](p1-coverage.md) prüft auch den Unterschied zwischen `app.env` und einer versteckten `.env`.
 
+## P4 – Bildinhalte und versteckte Informationen
+
+Die [P4-Testmatrix](p4/README.md) trennt Personen und individuelle Merkmale im Bild, medizinische Inhalte, sichtbare Kennungen, EXIF/IPTC/XMP, DICOM-Patientenfelder, Codes, Vorschaubilder und Pfadangaben. Alle 148 Varianten haben maschinenlesbare Sollwerte. Beim Vergleich die Abdeckung des Scanners und die Ergebnisse der separaten Referenzleser getrennt ausweisen.
+
 ## Welche Daten soll der Scanner finden?
 
 Die Tabelle ordnet alle 34 kanonischen Typen einem Testkontext zu. Maßgeblich für Regex sind die [konfigurierten Muster](../pbd_toolkit/core/config_types.json). Fachliche Annotationen bleiben engineübergreifend gleich. Je Profil wird zusätzlich festgelegt, welche davon das Profil erkennen soll.

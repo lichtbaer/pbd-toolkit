@@ -110,6 +110,12 @@ The manifest lists source files with `expected` (and optional `forbidden`) snipp
 extraction runs through the real `FileProcessorRegistry`.  Shipped fixtures are
 plain-text formats so the gate is hermetic and CI-friendly.
 
+## Synthetic images and hidden metadata (P4)
+
+See the [P4 guide](p4/README.md) for 148 visual, medical and metadata fixtures,
+including DICOM, EXIF thumbnails, QR and Code 128. It separates actual scanner
+coverage from offline checks with independent readers.
+
 ## Bilingual synthetic fixtures (P1)
 
 Run `python -m scripts.generate_p1` from the repository root to generate the
