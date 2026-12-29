@@ -1,17 +1,20 @@
 """MSG file processor using extract-msg library."""
 
 import logging
-import re
+from inspect import getattr_static
 from typing import Any
 
 from pbd_toolkit.core import skip_counters
 from pbd_toolkit.file_processors.embedded import (
-    Attachment,
     ContainerProcessor,
     Nesting,
     may_descend,
-    read_attachments,
+    read_embedded,
+    reserve_attachment,
+    reserve_attachment_bytes,
 )
+from pbd_toolkit.file_processors.msg_html import extract_html_text
+from pbd_toolkit.file_processors.msg_layout import MsgLayout
 
 try:
     import extract_msg
@@ -67,23 +70,39 @@ class MsgProcessor(ContainerProcessor):
                 ) from e
 
         try:
-            msg = extract_msg.Message(file_path)
+            # Opening with delayAttachments avoids materializing an entire tree
+            # before our processor has enforced its own resource limits.
+            msg = extract_msg.Message(file_path, delayAttachments=True)
             try:
-                return self._message_text(msg, nesting or Nesting())
+                layout = (
+                    MsgLayout.from_file(file_path)
+                    if isinstance(msg, getattr(extract_msg, "MSGFile", ()))
+                    else None
+                )
+                return self._message_text(msg, nesting or Nesting(), layout)
             finally:
                 msg.close()
         except (FileNotFoundError, PermissionError, ImportError):
             raise
-        except Exception as e:
-            # Re-raise with context
-            raise Exception(f"Error processing MSG file: {str(e)}") from e
+        except Exception as exc:
+            # Keep raw exception text out of operational diagnostics.
+            raise Exception("Error processing MSG file") from exc
 
-    def _message_text(self, msg: Any, nesting: Nesting) -> str:
-        """Return the text of an opened message and its attachments."""
-        text_parts: list[str] = []
+    def _message_text(
+        self,
+        msg: Any,
+        nesting: Nesting,
+        layout: MsgLayout | None = None,
+        prefix: tuple[str, ...] = (),
+    ) -> str:
+        """Return text; a skipped field/attachment always affects coverage."""
+        parts: list[str] = []
+        if layout is not None:
+            layout.indices(prefix, "recip")
 
-        # Extract headers (these often contain PII)
-        headers_to_extract = [
+        # Header accessors can trigger recipient decoding. Isolate each accessor
+        # rather than discarding good body text if a recipient is malformed.
+        for field in (
             "from",
             "to",
             "cc",
@@ -96,56 +115,6 @@ class MsgProcessor(ContainerProcessor):
             "displayTo",
             "displayCc",
             "displayBcc",
-        ]
-
-        for header_name in headers_to_extract:
-            header_value = getattr(msg, header_name, None)
-            if header_value:
-                # Handle both string and list values
-                if isinstance(header_value, list):
-                    text_parts.extend([str(v) for v in header_value if v])
-                else:
-                    text_parts.append(str(header_value))
-
-        # Extract body content
-        # Try plain text first
-        if hasattr(msg, "body") and msg.body:
-            body_text = msg.body
-            if body_text.strip():
-                text_parts.append(body_text.strip())
-
-        # Try HTML body if available
-        if hasattr(msg, "htmlBody") and msg.htmlBody:
-            # extract-msg returns the HTML body as raw bytes.
-            raw_html_body = msg.htmlBody
-            html_body = (
-                raw_html_body.decode("utf-8", errors="replace")
-                if isinstance(raw_html_body, bytes)
-                else str(raw_html_body)
-            )
-            # Extract text from HTML (remove tags)
-            text = self._extract_text_from_html(html_body)
-            if text.strip():
-                text_parts.append(text.strip())
-
-        # Extract attachment metadata (filenames may contain PII)
-        if hasattr(msg, "attachments") and msg.attachments:
-            for attachment in msg.attachments:
-                # Extract attachment filename
-                if hasattr(attachment, "longFilename") and attachment.longFilename:
-                    text_parts.append(attachment.longFilename)
-                elif hasattr(attachment, "shortFilename") and attachment.shortFilename:
-                    text_parts.append(attachment.shortFilename)
-
-                # Extract attachment display name if available
-                if hasattr(attachment, "displayName") and attachment.displayName:
-                    text_parts.append(attachment.displayName)
-
-            text_parts.extend(self._attachment_texts(msg.attachments, nesting))
-
-        # Extract other properties that might contain PII
-        # Email addresses from various properties
-        email_properties = [
             "senderEmail",
             "senderEmailAddress",
             "senderName",
@@ -153,76 +122,135 @@ class MsgProcessor(ContainerProcessor):
             "receivedRepresentingEmailAddress",
             "sentRepresentingEmail",
             "sentRepresentingEmailAddress",
-        ]
+        ):
+            try:
+                value = getattr(msg, field, None)
+                if value:
+                    if isinstance(value, (list, tuple)):
+                        parts.extend(str(v) for v in value if v)
+                    else:
+                        parts.append(str(value))
+            except Exception as exc:
+                _logger.debug("Unreadable MSG header (%s)", type(exc).__name__)
+                skip_counters.record_skip("msg_header_unreadable")
 
-        for prop_name in email_properties:
-            prop_value = getattr(msg, prop_name, None)
-            if prop_value:
-                text_parts.append(str(prop_value))
+        for field in ("body", "htmlBody"):
+            try:
+                value = getattr(msg, field, None)
+                if value:
+                    text = (
+                        extract_html_text(value) if field == "htmlBody" else str(value)
+                    )
+                    if text.strip():
+                        parts.append(text.strip())
+            except Exception as exc:
+                _logger.debug("Unreadable MSG body (%s)", type(exc).__name__)
+                skip_counters.record_skip("msg_body_unreadable")
 
-        return " ".join(text_parts)
+        parts.extend(self._attachment_texts(msg, nesting, layout, prefix))
+        return " ".join(parts)
 
-    def _attachment_texts(self, attachments: list[Any], nesting: Nesting) -> list[str]:
-        """Return the text of files and messages attached to a message."""
+    def _attachment_texts(
+        self,
+        msg: Any,
+        nesting: Nesting,
+        layout: MsgLayout | None,
+        prefix: tuple[str, ...],
+    ) -> list[str]:
+        """Read one attachment at a time, before data access enforce budgets."""
         texts: list[str] = []
-        files: list[Attachment] = []
-        for attachment in attachments:
-            data = getattr(attachment, "data", None)
-            if hasattr(data, "attachments"):
-                # An attached Outlook item, already opened by extract-msg.
-                if may_descend(nesting, "msg_attachment"):
-                    try:
-                        texts.append(self._message_text(data, nesting.inner()))
-                    except Exception as exc:
-                        _logger.debug("Skipping unreadable attached message: %s", exc)
-                        skip_counters.record_skip("msg_attachment_unreadable")
-                continue
-            name = getattr(attachment, "longFilename", None) or getattr(
-                attachment, "shortFilename", None
+        label = "msg_attachment"
+        # For real OLE2 messages enumerate raw storage names rather than asking
+        # extract-msg to eagerly materialize a possibly truncated collection.
+        # Its public initAttachmentFunc initializes just one chosen storage.
+        try:
+            entries = (
+                layout.indices(prefix, "attach")
+                if layout is not None
+                else getattr(msg, "attachments", ()) or ()
             )
-            files.append(
-                Attachment(
-                    data if isinstance(data, bytes) else None,
+        except Exception as exc:
+            _logger.debug(
+                "Unreadable MSG attachment collection (%s)", type(exc).__name__
+            )
+            skip_counters.record_skip(f"{label}_unreadable")
+            return texts
+
+        for position, entry in enumerate(entries, start=1):
+            if not reserve_attachment(nesting, label, position):
+                break
+            if not may_descend(nesting, label):
+                break
+            declared = 0
+            if layout is not None:
+                declared = layout.attachment_size(prefix, entry)
+                if not reserve_attachment_bytes(nesting, label, declared):
+                    continue
+            try:
+                attachment = (
+                    msg.initAttachmentFunc(msg, entry) if layout is not None else entry
+                )
+                name = None
+                try:
+                    name = getattr(attachment, "longFilename", None) or getattr(
+                        attachment, "shortFilename", None
+                    )
+                    if name:
+                        texts.append(str(name))
+                    display_name = getattr(attachment, "displayName", None)
+                    if display_name:
+                        texts.append(str(display_name))
+                except Exception as exc:
+                    _logger.debug(
+                        "Unreadable MSG attachment metadata (%s)", type(exc).__name__
+                    )
+                    skip_counters.record_skip(f"{label}_metadata_unreadable")
+                data = getattr(attachment, "data", None)
+                # getattr_static avoids triggering the child's lazy attachments
+                # descriptor just to determine whether it is a nested message.
+                is_embedded_msg = (
+                    data is not None
+                    and getattr_static(data, "attachments", None) is not None
+                )
+                if is_embedded_msg:
+                    try:
+                        child_prefix = (
+                            layout.child_prefix(prefix, entry) if layout else ()
+                        )
+                        texts.append(
+                            self._message_text(data, nesting.inner(), layout, child_prefix)
+                        )
+                    finally:
+                        close = getattr(data, "close", None)
+                        if callable(close):
+                            close()
+                    continue
+                if not isinstance(data, bytes):
+                    skip_counters.record_skip(f"{label}_unreadable")
+                    continue
+                if not reserve_attachment_bytes(
+                    nesting, label, len(data), charged=declared
+                ):
+                    continue
+                text = read_embedded(
+                    data,
                     name,
                     getattr(attachment, "mimetype", None) or "",
+                    label,
+                    nesting,
                 )
-            )
-        return texts + read_attachments(files, "msg_attachment", nesting)
+                if text and text.strip():
+                    texts.append(f"[Attachment: {name or 'unnamed'}]\n{text}")
+            except Exception as exc:
+                _logger.debug(
+                    "Skipping unreadable MSG attachment (%s)", type(exc).__name__
+                )
+                skip_counters.record_skip(f"{label}_unreadable")
+        return texts
 
     def _extract_text_from_html(self, html_content: str) -> str:
-        """Extract plain text from HTML content.
-
-        Removes HTML tags and extracts text content.
-        Uses simple regex approach for basic HTML tag removal.
-
-        Args:
-            html_content: HTML content as string
-
-        Returns:
-            Plain text extracted from HTML
-        """
-        if not html_content:
-            return ""
-
-        # Remove HTML tags
-        text = re.sub(r"<[^>]+>", " ", html_content)
-
-        # Decode HTML entities (basic ones)
-        html_entities = {
-            "&nbsp;": " ",
-            "&amp;": "&",
-            "&lt;": "<",
-            "&gt;": ">",
-            "&quot;": '"',
-            "&apos;": "'",
-        }
-        for entity, char in html_entities.items():
-            text = text.replace(entity, char)
-
-        # Clean up whitespace
-        text = " ".join(text.split())
-
-        return text
+        """Compatibility entry point for static HTML text extraction."""
+        return extract_html_text(html_content)
 
     @staticmethod
     def can_process(extension: str) -> bool:  # type: ignore[override]  # registry inspects arity; see base_processor.can_process

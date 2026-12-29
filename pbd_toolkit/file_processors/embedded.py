@@ -25,6 +25,8 @@ _logger = logging.getLogger(__name__)
 _MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024  # 50 MB per attachment
 _MAX_ATTACHMENTS = 50  # per message
 _MAX_DEPTH = 3  # attachment of an attachment of an attachment
+_MAX_ROOT_ATTACHMENTS = 200
+_MAX_ROOT_ATTACHMENT_BYTES = 256 * 1024 * 1024
 
 
 @dataclass
@@ -32,6 +34,14 @@ class UnpackedBytes:
     """How much data the archives in one file have produced so far."""
 
     total: int = 0
+
+
+@dataclass
+class MailBudget:
+    """Shared across one message tree, including mixed mail/archive containers."""
+
+    attachments: int = 0
+    bytes: int = 0
 
 
 @dataclass(frozen=True)
@@ -42,10 +52,11 @@ class Nesting:
     # Shared by all levels: with a limit per archive, archives in archives could still
     # unpack to almost any size.
     unpacked: UnpackedBytes = field(default_factory=UnpackedBytes)
+    mail: MailBudget = field(default_factory=MailBudget)
 
     def inner(self) -> Nesting:
         """Return the position of a container inside this one."""
-        return Nesting(self.depth + 1, self.unpacked)
+        return Nesting(self.depth + 1, self.unpacked, self.mail)
 
 
 class ContainerProcessor(BaseFileProcessor):
@@ -79,32 +90,51 @@ def may_descend(nesting: Nesting, label: str) -> bool:
     return False
 
 
+def reserve_attachment(nesting: Nesting, label: str, position: int) -> bool:
+    """Check count limits before accessing attachment data."""
+    if position > _MAX_ATTACHMENTS:
+        _logger.warning("Too many attachments; stopping at %d", _MAX_ATTACHMENTS)
+        skip_counters.record_skip(f"{label}_limit_reached")
+        return False
+    if nesting.mail.attachments >= _MAX_ROOT_ATTACHMENTS:
+        _logger.warning("Root attachment count limit reached")
+        skip_counters.record_skip(f"{label}_root_limit_reached")
+        return False
+    nesting.mail.attachments += 1
+    return True
+
+
+def reserve_attachment_bytes(
+    nesting: Nesting, label: str, size: int, *, charged: int = 0
+) -> bool:
+    """Charge declared/actual bytes conservatively before further processing."""
+    if size > _MAX_ATTACHMENT_BYTES:
+        _logger.warning(
+            "Skipping oversized email attachment (%d MB)", size // (1024 * 1024)
+        )
+        skip_counters.record_skip(f"{label}_oversized")
+        return False
+    additional = max(0, size - charged)
+    if nesting.mail.bytes + additional > _MAX_ROOT_ATTACHMENT_BYTES:
+        _logger.warning("Root attachment byte limit reached")
+        skip_counters.record_skip(f"{label}_root_bytes_exceeded")
+        return False
+    nesting.mail.bytes += additional
+    return True
+
+
 def read_attachments(
     attachments: Iterable[Attachment], label: str, nesting: Nesting
 ) -> list[str]:
-    """Return the text of each attachment of one message.
-
-    Args:
-        attachments: The attachments of the message
-        label: Start of the reasons in ``skip_counters``, e.g. ``eml_attachment``
-        nesting: Position of the message
-    """
+    """Read attached files, enforcing shared limits and recording omissions."""
     parts: list[str] = []
     for count, (payload, filename, content_type) in enumerate(attachments, start=1):
-        if count > _MAX_ATTACHMENTS:
-            _logger.warning("Too many attachments; stopping at %d", _MAX_ATTACHMENTS)
-            skip_counters.record_skip(f"{label}_limit_reached")
+        if not reserve_attachment(nesting, label, count):
             break
         if payload is None:
             skip_counters.record_skip(f"{label}_unreadable")
             continue
-        if len(payload) > _MAX_ATTACHMENT_BYTES:
-            _logger.warning(
-                "Skipping oversized email attachment (%d MB): %s",
-                len(payload) // (1024 * 1024),
-                filename or "<unnamed>",
-            )
-            skip_counters.record_skip(f"{label}_oversized")
+        if not reserve_attachment_bytes(nesting, label, len(payload)):
             continue
         text = read_embedded(payload, filename, content_type, label, nesting)
         if text and text.strip():
@@ -158,7 +188,7 @@ def read_embedded(
             result = processor.extract_text(tmp_path)
         return result if isinstance(result, str) else "\n".join(result)
     except Exception as exc:
-        _logger.debug("Skipping unreadable embedded file %s: %s", filename, exc)
+        _logger.debug("Skipping unreadable embedded file (%s)", type(exc).__name__)
         skip_counters.record_skip(f"{label}_unreadable")
         return None
     finally:
@@ -166,4 +196,5 @@ def read_embedded(
             try:
                 os.unlink(tmp_path)
             except OSError as exc:
-                _logger.debug("Failed to remove temp file %s: %s", tmp_path, exc)
+                _logger.debug("Failed to remove temp file (%s)", type(exc).__name__)
+                skip_counters.record_skip(f"{label}_cleanup_failed")

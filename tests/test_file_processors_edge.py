@@ -415,7 +415,7 @@ class _FakeMessage:
 
 
 def _patch_extract_msg(mocker, message_factory):
-    fake_module = types.SimpleNamespace(Message=message_factory)
+    fake_module = types.SimpleNamespace(Message=lambda path, **kwargs: message_factory(path))
     mocker.patch("pbd_toolkit.file_processors.msg_processor.extract_msg", fake_module)
     return fake_module
 

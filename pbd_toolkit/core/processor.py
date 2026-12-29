@@ -50,6 +50,7 @@ from pbd_toolkit.core.scanner import FileInfo
 from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.file_processors import FileProcessorRegistry
 from pbd_toolkit.file_processors.image_processor import ImageProcessor
+from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 from pbd_toolkit.file_processors.registry import FileProcessorRegistryLike
 
 _ASCII_CONTROL_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]")
@@ -488,7 +489,7 @@ class TextProcessor:
                 with self._process_lock:
                     for reason, count in skipped.items():
                         self.statistics.add_skip(reason, count)
-        if skipped and status is FileStatus.COMPLETE:
+        if skipped and status in (FileStatus.COMPLETE, FileStatus.NO_TEXT):
             status = FileStatus.PARTIAL
         return FileOutcome(status, (*reasons, *sorted(skipped)))
 
@@ -553,6 +554,8 @@ class TextProcessor:
                 self.config.logger.debug(f"Skipping unsupported file type: {full_path}")
             return outcome(FileStatus.UNSUPPORTED)
 
+        is_msg = isinstance(processor, MsgProcessor)
+        diagnostic_path = "<MSG>" if is_msg else full_path
         file_start_time = time.monotonic()
         file_timeout = self.config.max_processing_time_seconds
 
@@ -645,7 +648,7 @@ class TextProcessor:
                         )
 
             if self.config.verbose and not reported:
-                self.config.logger.debug(f"Successfully processed: {full_path}")
+                self.config.logger.debug(f"Successfully processed: {diagnostic_path}")
 
             if reported:
                 return outcome(FileStatus.PARTIAL)
@@ -655,24 +658,27 @@ class TextProcessor:
 
         except docx.opc.exceptions.PackageNotFoundError:
             error_msg = "DOCX Empty Or Protected"
-            self.config.logger.warning(f"{error_msg}: {full_path}")
+            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except UnicodeDecodeError:
             error_msg = "Unicode Decode Error"
-            self.config.logger.warning(f"{error_msg}: {full_path}")
+            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except PermissionError:
             error_msg = "Permission denied"
-            self.config.logger.warning(f"{error_msg}: {full_path}")
+            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except FileNotFoundError:
             error_msg = "File not found"
-            self.config.logger.warning(f"{error_msg}: {full_path}")
+            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except Exception as excpt:
-            error_msg = f"Unexpected error: {type(excpt).__name__}: {str(excpt)}"
+            error_msg = f"Unexpected error: {type(excpt).__name__}"
+            if not is_msg:
+                error_msg += f": {excpt}"
             self.config.logger.error(
-                f"{error_msg}: {full_path}", exc_info=self.config.verbose
+                f"{error_msg}: {diagnostic_path}",
+                exc_info=self.config.verbose and not is_msg,
             )
             return fail(error_msg)
 
