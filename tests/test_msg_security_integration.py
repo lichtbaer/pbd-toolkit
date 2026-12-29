@@ -352,6 +352,9 @@ def test_msg_engine_error_logs_omit_exception_chain_and_keep_other_findings(
 def test_msg_timeout_log_keeps_path_out_of_diagnostics(
     tmp_path, make_config, monkeypatch
 ):
+    import time
+
+    from pbd_toolkit.core import processor as processor_module
     from pbd_toolkit.core.processor import _TIMEOUT_ERROR
     from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
 
@@ -361,8 +364,15 @@ def test_msg_timeout_log_keeps_path_out_of_diagnostics(
     )
     config._load_regex_pattern()
     clock = iter(range(0, 100000, 100))
+    # Keep asyncio/AnyIO clocks in other tests untouched by this simulation.
     monkeypatch.setattr(
-        "pbd_toolkit.core.processor.time.monotonic", lambda: next(clock)
+        processor_module,
+        "time",
+        SimpleNamespace(
+            monotonic=lambda: next(clock),
+            time=time.time,
+            perf_counter=time.perf_counter,
+        ),
     )
     result = ScanRunner().run(ScanRequest(config=config, logger=config.logger))
     assert result.errors == {_TIMEOUT_ERROR: [str(path)]}
