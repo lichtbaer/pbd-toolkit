@@ -1,0 +1,164 @@
+{"run": "fork-plain", "file": "addresses.docx", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "addresses.html", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "addresses.pdf", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "addresses.txt", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "banking.docx", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "banking.html", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "banking.pdf", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "banking.txt", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-a.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-a.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-a.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-a.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-b.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-b.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-b.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "boundary-b.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "broken.docx", "extraction": "failed", "scored": false, "reason": "extraction_error"}
+{"run": "fork-plain", "file": "invalid.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "invalid.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "invalid.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "invalid.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "mixed.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "mixed.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "mixed.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "mixed.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "overlap.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-plain", "file": "overlap.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-plain", "file": "overlap.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-plain", "file": "overlap.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-plain", "file": "repeat.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18], ["EMAIL", 20, 38], ["EMAIL", 40, 58]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "repeat.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18], ["EMAIL", 20, 38], ["EMAIL", 40, 58]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "repeat.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18], ["EMAIL", 20, 38], ["EMAIL", 40, 58]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "repeat.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18], ["EMAIL", 20, 38], ["EMAIL", 40, 58]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "unicode.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "unicode.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "unicode.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "unicode.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-plain", "file": "version.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-plain", "file": "version.html", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-plain", "file": "version.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-plain", "file": "version.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-whitelist", "file": "addresses.docx", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "addresses.html", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "addresses.pdf", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "addresses.txt", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16], ["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "banking.docx", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "banking.html", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "banking.pdf", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "banking.txt", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32], ["IBAN", 35, 57]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-a.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-a.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-a.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-a.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-b.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-b.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-b.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "boundary-b.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "broken.docx", "extraction": "failed", "scored": false, "reason": "extraction_error"}
+{"run": "fork-whitelist", "file": "invalid.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "invalid.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "invalid.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "invalid.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "mixed.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "mixed.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "mixed.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "mixed.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 40], ["IP_ADDRESS", 5, 17]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "overlap.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-whitelist", "file": "overlap.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-whitelist", "file": "overlap.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-whitelist", "file": "overlap.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "fork-whitelist", "file": "repeat.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 20, 38]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "repeat.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 20, 38]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "repeat.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 20, 38]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "repeat.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 20, 38]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "unicode.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "unicode.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "unicode.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "unicode.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "fork-whitelist", "file": "version.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-whitelist", "file": "version.html", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-whitelist", "file": "version.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "fork-whitelist", "file": "version.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-plain", "file": "addresses.docx", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-plain", "file": "addresses.html", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-plain", "file": "addresses.pdf", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-plain", "file": "addresses.txt", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-plain", "file": "banking.docx", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-plain", "file": "banking.html", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-plain", "file": "banking.pdf", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-plain", "file": "banking.txt", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-plain", "file": "boundary-a.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-a.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-a.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-a.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-b.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-b.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-b.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "boundary-b.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "broken.docx", "extraction": "failed", "scored": false, "reason": "scan_error"}
+{"run": "hbdi-plain", "file": "invalid.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-plain", "file": "invalid.html", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-plain", "file": "invalid.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-plain", "file": "invalid.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-plain", "file": "mixed.docx", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-plain", "file": "mixed.html", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-plain", "file": "mixed.pdf", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-plain", "file": "mixed.txt", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-plain", "file": "overlap.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-plain", "file": "overlap.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-plain", "file": "overlap.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-plain", "file": "overlap.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-plain", "file": "repeat.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18]], "fp": [], "fn": [["EMAIL", 20, 38], ["EMAIL", 40, 58]]}
+{"run": "hbdi-plain", "file": "repeat.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18]], "fp": [], "fn": [["EMAIL", 20, 38], ["EMAIL", 40, 58]]}
+{"run": "hbdi-plain", "file": "repeat.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18]], "fp": [], "fn": [["EMAIL", 20, 38], ["EMAIL", 40, 58]]}
+{"run": "hbdi-plain", "file": "repeat.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 0, 18]], "fp": [], "fn": [["EMAIL", 20, 38], ["EMAIL", 40, 58]]}
+{"run": "hbdi-plain", "file": "unicode.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "unicode.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "unicode.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "unicode.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-plain", "file": "version.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-plain", "file": "version.html", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-plain", "file": "version.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-plain", "file": "version.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-whitelist", "file": "addresses.docx", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-whitelist", "file": "addresses.html", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-whitelist", "file": "addresses.pdf", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-whitelist", "file": "addresses.txt", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 6, 16]], "fp": [], "fn": [["IP_ADDRESS", 26, 39], ["IP_ADDRESS", 47, 57]]}
+{"run": "hbdi-whitelist", "file": "banking.docx", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-whitelist", "file": "banking.html", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-whitelist", "file": "banking.pdf", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-whitelist", "file": "banking.txt", "extraction": "exact", "scored": true, "tp": [["IBAN", 5, 32]], "fp": [], "fn": [["IBAN", 35, 57]]}
+{"run": "hbdi-whitelist", "file": "boundary-a.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-a.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-a.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-a.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-b.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-b.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-b.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "boundary-b.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "broken.docx", "extraction": "failed", "scored": false, "reason": "scan_error"}
+{"run": "hbdi-whitelist", "file": "invalid.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-whitelist", "file": "invalid.html", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-whitelist", "file": "invalid.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-whitelist", "file": "invalid.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [["IBAN", 13, 35]], "fn": []}
+{"run": "hbdi-whitelist", "file": "mixed.docx", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-whitelist", "file": "mixed.html", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-whitelist", "file": "mixed.pdf", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-whitelist", "file": "mixed.txt", "extraction": "exact", "scored": true, "tp": [["IP_ADDRESS", 5, 17]], "fp": [], "fn": [["EMAIL", 22, 40]]}
+{"run": "hbdi-whitelist", "file": "overlap.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-whitelist", "file": "overlap.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-whitelist", "file": "overlap.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-whitelist", "file": "overlap.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 23, 45]], "fp": [], "fn": [["IP_ADDRESS", 23, 32]]}
+{"run": "hbdi-whitelist", "file": "repeat.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": [["EMAIL", 20, 38]]}
+{"run": "hbdi-whitelist", "file": "repeat.html", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": [["EMAIL", 20, 38]]}
+{"run": "hbdi-whitelist", "file": "repeat.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": [["EMAIL", 20, 38]]}
+{"run": "hbdi-whitelist", "file": "repeat.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [], "fn": [["EMAIL", 20, 38]]}
+{"run": "hbdi-whitelist", "file": "unicode.docx", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "unicode.html", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "unicode.pdf", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "unicode.txt", "extraction": "exact", "scored": true, "tp": [["EMAIL", 22, 41]], "fp": [], "fn": []}
+{"run": "hbdi-whitelist", "file": "version.docx", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-whitelist", "file": "version.html", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-whitelist", "file": "version.pdf", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}
+{"run": "hbdi-whitelist", "file": "version.txt", "extraction": "exact", "scored": true, "tp": [], "fp": [["IP_ADDRESS", 24, 34]], "fn": []}

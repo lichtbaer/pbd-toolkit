@@ -49,6 +49,13 @@ A dataset is a JSON list of documents. All PII **must be synthetic**.
 - `start` / `end` are optional but recommended — when present they are validated against
   `text` on load, so a drifting offset fails fast.
 
+## Historical HBDI comparison
+
+The [offline two-revision benchmark](comparison/README.md) runs the fork and
+a pinned historical HBDI CLI over the same TXT, HTML, DOCX and PDF bytes.
+It reports exact spans, repeated findings and whitelist behavior separately
+from extraction quality. Its scores use stricter matching than `evaluate`.
+
 ## Matching model
 
 A prediction is a true positive for a gold annotation when their **canonical** types are
