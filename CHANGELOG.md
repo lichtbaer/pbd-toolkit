@@ -8,6 +8,9 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Added
 
+- [Analytics retention](docs/user-guide/cli.md#prune-analytics-history) with
+  `pbd-toolkit prune`. Preview counts for completed scans by database, age
+  and source. Deletion requires `--execute` and is disabled by default.
 - CPython 3.13 support on Linux x86-64. CI tests the same release wheel
   on 3.12 and 3.13. See the [tested profiles](docs/getting-started/installation.md#python-313-compatibility).
 

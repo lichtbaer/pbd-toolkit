@@ -119,6 +119,10 @@ concurrent scan requests, keeping in mind each scan is itself CPU/IO bound.
 `GET /api/v1/analytics/...` answers from the analytics database, which the API and
 `pbd-toolkit scan --analytics` fill.
 
+The database owner can [preview or prune completed sessions](cli.md#prune-analytics-history)
+with `--source api` for API scans only. The server never schedules deletion.
+The existing single-session deletion endpoint remains available.
+
 - **With `session_id`**, the numbers are those of one scan.
 - **Without it**, they cover the *latest completed scan of every scan path*. Repeated scans
   do not add up. If scan paths overlap (`/data` and `/data/hr`), their common files count
