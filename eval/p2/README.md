@@ -45,7 +45,7 @@ uv run --no-sync python -m scripts.p2_load --hardware rechner-a --baseline dist/
 uv run --no-sync python -m scripts.p2_load --hardware rechner-a --count 10000 --output dist/gross.json
 ```
 
-Der Runner erzeugt die Daten temporär und misst mindestens drei Runden mit je drei separaten CLI-Prozessen, einem Worker und einem frischen Scan-Cache je Runde. Die Zeiten umfassen Prozessstart, Scan und JSON-Ausgabe. Dateierzeugung und anschließende Validierung liegen außerhalb der Messung. Der Betriebssystem-Cache bleibt aktiv.
+Der Runner erzeugt die Daten temporär und misst mindestens drei Runden mit je drei separaten CLI-Prozessen, einem Worker und einem frischen Scan-Cache je Runde. Der Lastvergleich und die P2-Tests ignorieren die persönliche Scankonfiguration aus `PBD_TOOLKIT_CONFIG`, damit keine zusätzlichen Engines, Webhooks oder Analysedatenbanken aktiviert werden. Die Zeiten umfassen Prozessstart, Scan und JSON-Ausgabe. Dateierzeugung und anschließende Validierung liegen außerhalb der Messung. Der Betriebssystem-Cache bleibt aktiv.
 
 | Phase | Dateien aus dem Cache bei 1.000 / 10.000 | Erwartete Treffer |
 | --- | --- | --- |

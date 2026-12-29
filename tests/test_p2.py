@@ -2,6 +2,7 @@
 
 import base64
 import json
+import subprocess
 import sys
 import tarfile
 from collections import Counter
@@ -19,7 +20,13 @@ from pbd_toolkit.core.cli import app
 from pbd_toolkit.file_processors import pdf_processor
 from scripts import p2_profiles
 from scripts.generate_p2 import generate, package
-from scripts.p2_load import PHASES, benchmark, generate_load, regressions
+from scripts.p2_load import (
+    PHASES,
+    SCAN_OVERRIDES,
+    benchmark,
+    generate_load,
+    regressions,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -35,8 +42,19 @@ def corpus(tmp_path_factory):
     return root
 
 
+@pytest.fixture
+def user_analytics_db(tmp_path, monkeypatch):
+    database = tmp_path / "user.db"
+    config = tmp_path / "user.json"
+    config.write_text(
+        json.dumps({"analytics": True, "analytics_db": str(database)}), encoding="utf-8"
+    )
+    monkeypatch.setenv("PBD_TOOLKIT_CONFIG", str(config))
+    return database
+
+
 def scan(path, tmp_path):
-    result = CliRunner().invoke(
+    result = CliRunner(env=dict.fromkeys(SCAN_OVERRIDES)).invoke(
         app,
         [
             "scan",
@@ -94,10 +112,11 @@ def test_package(corpus, tmp_path):
 
 
 @pytest.mark.slow
-def test_incremental_roundtrip(tmp_path):
+def test_incremental_roundtrip(tmp_path, user_analytics_db):
     manifest = generate_load(tmp_path, 50, duplicates=0)
     assert manifest["copies"] == 0
     report = benchmark(tmp_path, manifest, 1, "test")
+    assert not user_analytics_db.exists()
     assert set(report["median_seconds"]) == set(PHASES)
     target = manifest["change"]["file"]
     assert (
@@ -117,12 +136,13 @@ def test_regression_limit():
         regressions(baseline, {**current, "profile": {"hardware": "two"}})
 
 
-def test_controls(corpus, tmp_path):
+def test_controls(corpus, tmp_path, user_analytics_db):
     folder = corpus / "controls"
     expected = read(corpus / "controls.json")
     with tarfile.open(folder / "legacy.tar.gz") as tar:
         assert tar.extractfile("contact.txt").read() == b"inside@example.test"
     data = scan(folder, tmp_path)
+    assert not user_analytics_db.exists()
     coverage = data["metadata"]["coverage"]
     assert not coverage["complete"]
     assert not coverage["stopped_early"]
@@ -136,6 +156,18 @@ def test_controls(corpus, tmp_path):
     assert [(Path(f["file"]).name, f["text"]) for f in data["findings"]] == [
         ("zz-readable.txt", "next@example.test")
     ]
+
+
+def test_profiles_import_without_dev_extra():
+    # Each documented profile installs just its own extra, without the XLS writer.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; sys.modules['xlwt'] = None; import scripts.p2_profiles",
+        ],
+        check=True,
+    )
 
 
 def test_images_without_model(corpus, tmp_path):

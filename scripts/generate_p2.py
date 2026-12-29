@@ -6,12 +6,12 @@ import tarfile
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from PIL import Image, ImageDraw, ImageFont
 from PIL import __version__ as pillow_version
 
 from scripts.generate_p1 import cases, write_json
-from scripts.p1_documents import archive
 from scripts.p2_load import SEED, add_load_arguments, generate_load
 from scripts.pdf_fixture import build_pdf
 
@@ -119,13 +119,12 @@ def package(root: Path, output: Path) -> None:
     if output.resolve().is_relative_to(root.resolve()):
         raise ValueError("Write the archive outside the scan corpus")
     output.parent.mkdir(exist_ok=True, parents=True)
-    files = {
-        p.relative_to(root).as_posix(): p.read_bytes()
-        for p in sorted(root.rglob("*"))
-        if p.is_file()
-    }
-    with output.open("xb") as stream:
-        stream.write(archive(files))
+    with ZipFile(output, "x") as archive:
+        for path in sorted(root.rglob("*")):
+            if path.is_file():
+                # ZipInfo uses a fixed timestamp independent of the source file.
+                info = ZipInfo(path.relative_to(root).as_posix())
+                archive.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import platform
 import random
 import subprocess
@@ -17,6 +18,18 @@ SEED = 202606
 FORMATS = ("txt", "html", "csv", "json", "xml")
 PHASES = ("cold", "warm", "changed")
 CHANGE = "updated@example.test"
+# A user's default scan config can enable analytics, webhooks or remote engines.
+# Keep both revisions on the same local-only defaults, including in CLI tests.
+SCAN_OVERRIDES = (
+    "PBD_TOOLKIT_CONFIG",
+    "PBD_OUTPUT_DIR",
+    "PBD_LOG_LEVEL",
+    "PBD_OCR_LANG",
+    "PBD_OCR_DPI",
+    "PII_TOOLKIT_PROGRESS_ESTIMATE",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+)
 
 
 def render(ext: str, text: str) -> bytes:
@@ -95,8 +108,9 @@ def scan(folder: Path, out: Path, cache: Path, expected: dict, skipped: int) -> 
         "--output-dir",
         str(out),
     ]
+    env = {k: v for k, v in os.environ.items() if k not in SCAN_OVERRIDES}
     start = time.perf_counter()
-    result = subprocess.run(args, capture_output=True, text=True, timeout=1800)
+    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=1800)
     elapsed = time.perf_counter() - start
     if result.returncode:
         raise RuntimeError(result.stderr + result.stdout)
