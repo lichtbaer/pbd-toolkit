@@ -26,6 +26,7 @@ API_SETTINGS = frozenset(
         "image_privacy",
         "image_ocr",
         "image_faces",
+        "image_raw_size",
         "deduplicate",
         "incremental",
         "text_chunk_size",

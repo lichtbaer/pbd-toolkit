@@ -42,6 +42,10 @@ OCR_DPI: int = 300
 # Tesseract accuracy and reduces memory; no extra dependency.
 OCR_GRAYSCALE: bool = True
 
+# Bounds for local image decoding and RAW geometry validation.
+IMAGE_MAX_PIXELS = 20_000_000
+IMAGE_MAX_FRAMES = 32
+
 # Configuration file path
 CONFIG_FILE: str = "config_types.json"
 

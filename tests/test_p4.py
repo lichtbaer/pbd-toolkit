@@ -228,18 +228,17 @@ def test_local_image_channels(corpus, monkeypatch, tmp_path):
         "_faces",
         lambda image: [(0, 0, 100, 100)] if image.size == (160, 160) else [],
     )
-    report = run_scan(root / "scan", tmp_path / "reports", "--image-faces")
+    report = run_scan(
+        root / "scan",
+        tmp_path / "reports",
+        "--image-faces",
+        "--image-raw-size",
+        "512x512",
+        "--fail-on-incomplete",
+    )
     coverage = report["metadata"]["coverage"]
-    assert coverage["files"]["scanned_completely"] == 143
-    assert coverage["unsupported_by_extension"] == {
-        k: 1 for k in (".raw", ".dng", ".nii", ".nrrd")
-    }
-    assert coverage["partly_scanned_files"] == [
-        {
-            "file": str(root / "scan/formats/sample.svg"),
-            "reasons": ["image_svg_rendering_unsupported"],
-        }
-    ]
+    assert coverage["complete"]
+    assert coverage["files"]["scanned_completely"] == 148
     hits = {
         (
             Path(m["file"]).relative_to(root / "scan").as_posix(),
@@ -276,4 +275,5 @@ def test_local_image_channels(corpus, monkeypatch, tmp_path):
     assert checks["dicom_fields"] == {"tested": 36, "matched": 36}
     assert checks["sensitive_codes"] == {"tested": 6, "matched": 6}
     assert checks["neutral_codes_clear"] == {"tested": 2, "matched": 2}
+    assert checks["neutral_images_clear"] == {"tested": 2, "matched": 2}
     assert checks["visible_text"] == {"tested": 62, "matched": 0}

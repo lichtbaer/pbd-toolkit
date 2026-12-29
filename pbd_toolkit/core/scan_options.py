@@ -2,10 +2,25 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from typing import Any
+
+from pbd_toolkit.core.constants import IMAGE_MAX_PIXELS
+
+
+def raw_dimensions(size: str) -> tuple[int, int]:
+    """The layout of a headerless file must be explicit."""
+    if not isinstance(size, str) or not re.fullmatch(
+        r"[1-9][0-9]{0,4}[xX][1-9][0-9]{0,4}", size
+    ):
+        raise ValueError("Expected image_raw_size in WIDTHxHEIGHT format")
+    width, height = map(int, size.lower().split("x"))
+    if width % 2 or height % 2 or width * height > IMAGE_MAX_PIXELS:
+        raise ValueError("RGGB requires even dimensions and at most 20 megapixels")
+    return width, height
 
 
 class EngineName(StrEnum):
@@ -86,6 +101,7 @@ class ScanOptions:
     image_privacy: bool = False
     image_ocr: bool = False
     image_faces: bool = False
+    image_raw_size: str | None = None
     magic_fallback: bool = True
     outname: str | None = None
     whitelist: str | None = None
@@ -141,6 +157,9 @@ class ScanOptions:
                     values[name] = value.lower() == "true"
         if "exclude" in values:
             values["exclude"] = list(values["exclude"] or ())
+        if values.get("image_raw_size") is not None:
+            raw_dimensions(values["image_raw_size"])
+            values["image_privacy"] = True
         return cls(**values)
 
     @property
@@ -167,6 +186,8 @@ class ScanOptions:
                 image_ocr=self.image_ocr,
                 image_faces=self.image_faces,
             )
+        if self.image_raw_size:
+            summary["image_raw_size"] = self.image_raw_size
         return summary
 
 

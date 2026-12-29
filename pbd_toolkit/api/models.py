@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from pbd_toolkit.api.scan_options import API_ENGINES, DEFAULT_API_ENGINE
 from pbd_toolkit.core.profiles import PROFILES
-from pbd_toolkit.core.scan_options import OPTION_NAMES, ScanOptions
+from pbd_toolkit.core.scan_options import OPTION_NAMES, ScanOptions, raw_dimensions
 
 # ------------------------------------------------------------------
 # Scan request / response
@@ -45,7 +45,11 @@ class ScanRequest(BaseModel):
     )
     image_faces: bool = Field(
         ScanOptions.image_faces,
-        description="Locate frontal faces locally with OpenCV (includes --image-privacy)",
+        description="Locate frontal and profile faces locally with OpenCV (includes --image-privacy)",
+    )
+    image_raw_size: str | None = Field(
+        ScanOptions.image_raw_size,
+        description="WIDTHxHEIGHT of headerless 16-bit little-endian RGGB images. Enables local image scanning.",
     )
     deduplicate: bool = Field(
         ScanOptions.deduplicate, description="Remove duplicate findings"
@@ -68,6 +72,13 @@ class ScanRequest(BaseModel):
     context_chars: int = Field(
         ScanOptions.context_chars, ge=0, description="Context chars around findings"
     )
+
+    @field_validator("image_raw_size")
+    @classmethod
+    def validate_raw_size(cls, size: str | None) -> str | None:
+        if size is not None:
+            raw_dimensions(size)
+        return size
 
     @model_validator(mode="before")
     @classmethod
