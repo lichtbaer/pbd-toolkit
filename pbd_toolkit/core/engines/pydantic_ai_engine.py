@@ -9,13 +9,18 @@ import json
 import os
 import threading
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from pbd_toolkit.core import llm_endpoints, skip_counters
-from pbd_toolkit.core.config import Config
-from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.config import EngineConfig
+from pbd_toolkit.core.engines.base import (
+    DetectionResult,
+    EngineContext,
+    engine_settings,
+)
 from pbd_toolkit.core.engines.llm_retry import retry_with_backoff
 from pbd_toolkit.core.exceptions import EngineError
 
@@ -67,12 +72,13 @@ class PydanticAIEngine:
     # can run multiple file workers without overwhelming local servers (vLLM/LocalAI/Ollama).
     thread_safe = True
 
-    def __init__(self, config: Config):
+    def __init__(self, config: EngineConfig | EngineContext):
         """Initialize PydanticAI engine.
 
         Args:
             config: Configuration object with LLM settings
         """
+        config = engine_settings(config)
         self.config = config
         self.enabled = (
             getattr(config, "use_ollama", False)
@@ -124,7 +130,7 @@ class PydanticAIEngine:
         # Internal synchronization and concurrency limiting
         limits = getattr(self.config, "engine_concurrency_limits", {}) or {}
         limit = 1
-        if isinstance(limits, dict):
+        if isinstance(limits, Mapping):
             configured = limits.get(self.name)
             if isinstance(configured, int) and configured >= 1:
                 limit = configured

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 import typer
 
 from pbd_toolkit.core import constants
-from pbd_toolkit.core.context import ApplicationContext
+from pbd_toolkit.core.context import ReportingContext
 from pbd_toolkit.core.coverage import FileStatus
 from pbd_toolkit.core.exceptions import OutputError
 from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
@@ -41,7 +41,7 @@ def compute_file_risk_scores(
 
 
 def build_output_metadata(
-    context: ApplicationContext,
+    context: ReportingContext,
     errors: dict[str, list[str]],
     file_risk_scores: dict[str, str],
     matches_by_file: dict[str, list[PiiMatch]],
@@ -59,18 +59,8 @@ def build_output_metadata(
             else None
         ),
         "duration_seconds": context.statistics.duration_seconds,
-        "path": context.config.path,
-        "methods": {
-            "regex": context.config.use_regex,
-            "ner": context.config.use_ner,
-            "spacy_ner": getattr(context.config, "use_spacy_ner", False),
-            "ollama": getattr(context.config, "use_ollama", False),
-            "openai_compatible": getattr(
-                context.config, "use_openai_compatible", False
-            ),
-            "multimodal": getattr(context.config, "use_multimodal", False),
-            "pydantic_ai": getattr(context.config, "use_pydantic_ai", False),
-        },
+        "path": context.scan_path,
+        "methods": dict(context.methods),
         "total_files": context.statistics.total_files_found,
         "analyzed_files": context.statistics.files_processed,
         "matches_found": context.statistics.matches_found,
@@ -112,7 +102,7 @@ def build_output_metadata(
 
 
 def write_output(
-    context: ApplicationContext,
+    context: ReportingContext,
     output_metadata: dict[str, Any],
     csv_file_handle: TextIO | None,
 ) -> None:
@@ -121,7 +111,7 @@ def write_output(
         if not context.output_writer.supports_streaming:
             from pbd_toolkit.core.severity import _LEVEL_WEIGHT as _SW
 
-            _min_sev = getattr(context.config, "min_severity", None)
+            _min_sev = context.output.min_severity
             _threshold = _SW.get(_min_sev, 0) if _min_sev else 0
             for pm in context.match_container.pii_matches:
                 if _threshold and _SW.get(pm.severity or "", 0) < _threshold:
@@ -138,7 +128,7 @@ def write_output(
 
 
 def log_scan_results(
-    context: ApplicationContext,
+    context: ReportingContext,
     errors: dict[str, list[str]],
     scan_result: ScanResult | None = None,
     diagnostic_paths: dict[str, str] | None = None,
@@ -217,7 +207,7 @@ def log_scan_results(
 
     # NER statistics
     if (
-        context.config.use_ner
+        context.methods["ner"]
         and context.statistics.ner_stats.total_chunks_processed > 0
     ):
         context.logger.info("\n" + context._("NER Statistics"))
@@ -258,7 +248,7 @@ def log_scan_results(
             )
 
 
-def _coverage_lines(context: ApplicationContext) -> list[str]:
+def _coverage_lines(context: ReportingContext) -> list[str]:
     """Describe how much was read; every file is counted in exactly one line."""
     _ = context._
     summary = context.coverage.summary()
@@ -291,7 +281,7 @@ def _coverage_lines(context: ApplicationContext) -> list[str]:
     return lines
 
 
-def _print_coverage(context: ApplicationContext) -> None:
+def _print_coverage(context: ReportingContext) -> None:
     typer.echo(context._("Coverage (files):"))
     for line in _coverage_lines(context):
         typer.echo(line)
@@ -306,7 +296,7 @@ def _print_coverage(context: ApplicationContext) -> None:
 
 
 def print_console_summary(
-    context: ApplicationContext,
+    context: ReportingContext,
     errors: dict[str, list[str]],
     file_risk_scores: dict[str, str],
     matches_by_file: dict[str, list[PiiMatch]],
@@ -457,24 +447,17 @@ def print_console_summary(
 
 
 def write_statistics_output(
-    context: ApplicationContext,
-    args: object,
+    context: ReportingContext,
     statistics_aggregator: StatisticsAggregator | None,
-    output_dir: str,
+    statistics_file_path: str,
     outslug: str,
 ) -> None:
     """Generate and write statistics output if statistics mode is enabled."""
     if statistics_aggregator is None:
         return
 
-    # Determine output path
-    if hasattr(args, "statistics_output") and args.statistics_output:
-        statistics_file_path = args.statistics_output
-    else:
-        statistics_file_path = output_dir + outslug + "_statistics.json"
-
     aggregated_stats = statistics_aggregator.get_statistics()
-    strict = bool(getattr(args, "statistics_strict", False))
+    strict = statistics_aggregator.strict
 
     scan_metadata = {
         "scan_id": outslug,
@@ -490,18 +473,8 @@ def write_statistics_output(
         ),
         "duration_seconds": round(context.statistics.duration_seconds, 2),
         # Strict mode promises "no file paths"; the scan root is one too.
-        "scan_path": None if strict else context.config.path,
-        "detection_methods": {
-            "regex": context.config.use_regex,
-            "ner": context.config.use_ner,
-            "spacy_ner": getattr(context.config, "use_spacy_ner", False),
-            "ollama": getattr(context.config, "use_ollama", False),
-            "openai_compatible": getattr(
-                context.config, "use_openai_compatible", False
-            ),
-            "multimodal": getattr(context.config, "use_multimodal", False),
-            "pydantic_ai": getattr(context.config, "use_pydantic_ai", False),
-        },
+        "scan_path": None if strict else context.scan_path,
+        "detection_methods": dict(context.methods),
         "total_files_scanned": context.statistics.total_files_found,
         "total_files_analyzed": context.statistics.files_processed,
         "total_matches_found": context.statistics.matches_found,
@@ -551,7 +524,7 @@ def write_statistics_output(
 def finalize_analytics(
     analytics_store: AnalyticsStoreProtocol | None,
     analytics_session_id: str | None,
-    context: ApplicationContext,
+    context: ReportingContext,
     logger: logging.Logger,
 ) -> None:
     """Store the result of the scan in the analytics database."""

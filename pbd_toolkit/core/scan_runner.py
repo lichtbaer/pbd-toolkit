@@ -118,6 +118,7 @@ class ScanRequest:
         **services: Any,
     ) -> ScanRequest:
         """Wire shared scan controls once. Each caller supplies its own I/O and workers."""
+        output = config.output
         return cls(
             config=config,
             logger=logger,
@@ -125,13 +126,13 @@ class ScanRequest:
             enable_deduplication=options.deduplicate,
             enable_confidence_fusion=options.confidence_fusion,
             validate_structured_findings=options.structured_validation,
-            min_confidence=config.min_confidence,
+            min_confidence=output.min_confidence,
             incremental=options.incremental,
-            cache_path=config.cache_path,
+            cache_path=config.scan.cache_path,
             statistics_mode=options.statistics_mode,
             statistics_strict=options.statistics_strict,
             statistics_output=options.statistics_output,
-            fail_on_severity=config.fail_on_severity,
+            fail_on_severity=output.fail_on_severity,
             fail_on_incomplete=options.fail_on_incomplete,
             **services,
         )
@@ -141,9 +142,8 @@ class ScanRequest:
 class ScanRunResult:
     """Stable output of :meth:`ScanRunner.run`.
 
-    Exposes both summary data and the live ``context`` / ``statistics`` objects
-    so callers can reuse ``scan_reporting`` presentation helpers without
-    re-plumbing their signatures.
+    Exposes summary data, the application context and live statistics.
+    Pass ``context.for_reporting()`` to the presentation helpers.
     """
 
     # Raw scan statistics.
@@ -192,34 +192,36 @@ class ScanRunner:
         ``typer``) so it stays presentation-neutral and shared by all callers.
         """
         logger = context.logger
+        scan = context.config.scan
+        engine = context.config.engine
         logger.info(context._("Analysis"))
         logger.info("====================\n")
         logger.info(
             context._("Analysis started at {}\n").format(context.statistics.start_time)
         )
 
-        if context.config.use_regex:
+        if engine.use_regex:
             logger.info(context._("Regex-based search is active."))
         else:
             logger.info(context._("Regex-based search is *not* active."))
 
-        if context.config.use_ner:
+        if engine.use_ner:
             logger.info(context._("AI-based search is active."))
-            if context.config.verbose:
+            if engine.verbose:
                 logger.debug(f"NER Model: {constants.NER_MODEL_NAME}")
-                logger.debug(f"NER Threshold: {context.config.ner_threshold}")
-                logger.debug(f"NER Labels: {context.config.ner_labels}")
+                logger.debug(f"NER Threshold: {engine.ner_threshold}")
+                logger.debug(f"NER Labels: {engine.ner_labels}")
         else:
             logger.info(context._("AI-based search is *not* active."))
 
-        for content, host in remote_destinations(context.config):
+        for content, host in remote_destinations(engine):
             logger.warning("Scanned %s will be sent to %s", content, host)
 
-        if context.config.verbose:
-            logger.debug(f"Search path: {context.config.path}")
+        if engine.verbose:
+            logger.debug(f"Search path: {scan.path}")
             logger.debug(f"Output directory: {output_dir}")
-            if context.config.whitelist_path:
-                logger.debug(f"Whitelist file: {context.config.whitelist_path}")
+            if scan.whitelist_path:
+                logger.debug(f"Whitelist file: {scan.whitelist_path}")
                 logger.debug(
                     f"Whitelist entries: {len(context.match_container.whitelist)}"
                 )
@@ -234,6 +236,10 @@ class ScanRunner:
             ModelError: If a requested detection engine is not available.
         """
         config = request.config
+        scan = config.scan
+        engine = config.engine
+        output = config.output
+        runtime = config.runtime
         logger = request.logger
 
         # --- Match container ---------------------------------------------------
@@ -243,9 +249,9 @@ class ScanRunner:
             enable_confidence_fusion=request.enable_confidence_fusion,
             validate_structured_findings=request.validate_structured_findings,
             min_confidence=request.min_confidence,
-            min_severity=config.min_severity,
-            dedup_max_entries=config.dedup_max_entries,
-            max_whitelist_regex_len=config.max_whitelist_regex_len,
+            min_severity=output.min_severity,
+            dedup_max_entries=output.dedup_max_entries,
+            max_whitelist_regex_len=scan.max_whitelist_regex_len,
         )
         pmc.set_csv_writer(request.csv_writer)
         pmc.set_output_format(request.output_format)
@@ -278,8 +284,8 @@ class ScanRunner:
         # --- Whitelist ---------------------------------------------------------
         import os
 
-        if config.whitelist_path and os.path.isfile(config.whitelist_path):
-            with open(config.whitelist_path, encoding="utf-8") as file:
+        if scan.whitelist_path and os.path.isfile(scan.whitelist_path):
+            with open(scan.whitelist_path, encoding="utf-8") as file:
                 pmc.whitelist = file.read().splitlines()
             pmc._compile_whitelist_pattern()
 
@@ -298,7 +304,7 @@ class ScanRunner:
 
         # --- Incremental cache -------------------------------------------------
         scan_cache = None
-        if request.incremental and config.vector_save_index:
+        if request.incremental and engine.vector_save_index:
             # The saved index must contain every file, also unchanged ones.
             logger.warning(
                 "Incremental scanning is ignored because a vector index is saved"
@@ -346,7 +352,9 @@ class ScanRunner:
                 + ", ".join(text_processor.unavailable_engines)
             )
         scanner = FileScanner(
-            config, file_processor_registry=request.file_processor_registry
+            scan,
+            runtime=runtime,
+            file_processor_registry=request.file_processor_registry,
         )
 
         worker_count = max(1, int(request.worker_count))
@@ -361,7 +369,7 @@ class ScanRunner:
                 with _stats_lock:
                     diagnostic_paths[file_info.path] = "<MSG>"
             if scan_cache is not None and scan_cache.is_unchanged(file_info.path):
-                if config.verbose:
+                if runtime.verbose:
                     logger.debug(
                         "Incremental: skipping unchanged file %s",
                         diagnostic_paths.get(file_info.path, file_info.path),
@@ -391,19 +399,19 @@ class ScanRunner:
                     statistics_aggregator.add_file_scanned(
                         file_info.path, was_analyzed=True
                     )
-                    if config.use_regex:
+                    if engine.use_regex:
                         statistics_aggregator.add_file_processed(
                             file_info.path, "regex"
                         )
-                    if config.use_ner:
+                    if engine.use_ner:
                         statistics_aggregator.add_file_processed(
                             file_info.path, "gliner"
                         )
-                    if getattr(config, "use_spacy_ner", False):
+                    if engine.use_spacy_ner:
                         statistics_aggregator.add_file_processed(
                             file_info.path, "spacy-ner"
                         )
-                    if getattr(config, "use_pydantic_ai", False):
+                    if engine.use_pydantic_ai:
                         statistics_aggregator.add_file_processed(
                             file_info.path, "pydantic-ai"
                         )
@@ -425,9 +433,9 @@ class ScanRunner:
         # --- Scan --------------------------------------------------------------
         try:
             scan_result = scanner.scan(
-                path=config.path,
+                path=scan.path,
                 file_callback=process_file,
-                stop_count=config.stop_count,
+                stop_count=scan.stop_count,
             )
         finally:
             if executor is not None:
@@ -477,22 +485,26 @@ class ScanRunner:
 
         statistics.stop()
 
+        reporting = context.for_reporting()
         scan_reporting.finalize_analytics(
-            request.analytics_store, request.analytics_session_id, context, logger
+            request.analytics_store, request.analytics_session_id, reporting, logger
         )
 
         scan_reporting.log_scan_results(
-            context, errors, scan_result=scan_result, diagnostic_paths=diagnostic_paths
+            reporting,
+            errors,
+            scan_result=scan_result,
+            diagnostic_paths=diagnostic_paths,
         )
 
         # --- Output writing ----------------------------------------------------
         write_error_code = 0
         output_metadata = scan_reporting.build_output_metadata(
-            context, errors, file_risk_scores, matches_by_file
+            reporting, errors, file_risk_scores, matches_by_file
         )
         try:
             scan_reporting.write_output(
-                context, output_metadata, request.csv_file_handle
+                reporting, output_metadata, request.csv_file_handle
             )
         except typer.Exit as exc:
             # ``write_output`` raises ``typer.Exit`` on ``OutputError``.  The runner
@@ -503,15 +515,14 @@ class ScanRunner:
         # --- Statistics output -------------------------------------------------
         statistics_output_path: str | None = None
         if statistics_aggregator is not None:
-            scan_reporting.write_statistics_output(
-                context,
-                request,
-                statistics_aggregator,
-                request.output_dir or "",
-                request.outslug or "",
-            )
             statistics_output_path = request.statistics_output or (
                 f"{request.output_dir or ''}{request.outslug or ''}_statistics.json"
+            )
+            scan_reporting.write_statistics_output(
+                reporting,
+                statistics_aggregator,
+                statistics_output_path,
+                request.outslug or "",
             )
 
         # --- Severity counts + CI/CD gate -------------------------------------

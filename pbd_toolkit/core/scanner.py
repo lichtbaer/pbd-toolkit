@@ -1,14 +1,16 @@
 """File scanner for discovering and validating files."""
 
 import fnmatch
+import logging
 import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from tqdm import tqdm
 
-from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.config import RuntimeConfig, ScanConfig
 from pbd_toolkit.core.file_type_detector import FileTypeDetector
 from pbd_toolkit.file_processors import FileProcessorRegistry, image_privacy
 from pbd_toolkit.file_processors.msg_processor import MsgProcessor
@@ -68,6 +70,16 @@ class FileInfo:
     mime_type: str | None = None
 
 
+class _ScanContext(Protocol):
+    """Compatibility input for callers that still pass the configuration facade."""
+
+    @property
+    def scan(self) -> ScanConfig: ...
+
+    @property
+    def runtime(self) -> RuntimeConfig: ...
+
+
 class FileScanner:
     """Scans directories for files and validates them.
 
@@ -81,33 +93,29 @@ class FileScanner:
 
     def __init__(
         self,
-        config: Config,
+        config: ScanConfig | _ScanContext,
         file_processor_registry: FileProcessorRegistryLike | None = None,
-    ):
-        """Initialize file scanner.
+        *,
+        runtime: RuntimeConfig | None = None,
+    ) -> None:
+        """Use scan settings and the run's logger and verbosity.
 
-        Only ``config.scan`` (file discovery/safety settings) and
-        ``config.runtime`` (logger, verbosity) are actually used internally —
-        the full ``Config`` is accepted (and kept as ``self.config``) purely
-        for backward compatibility with existing callers, not because the
-        scanner needs the rest of it.
-
-        Args:
-            config: Configuration object with validation settings
-            file_processor_registry: Registry used to decide whether a file's
-                extension is supported. Defaults to the process-global
-                ``FileProcessorRegistry``, so existing callers are unaffected.
-                Pass ``FileProcessorRegistry.snapshot()`` (or a test double) to
-                pin a processor set that later registrations cannot change.
+        A registry snapshot pins the supported extensions for this scan.
+        Legacy callers may pass a facade with scan and runtime groups.
         """
-        self.config = config
+        if not isinstance(config, ScanConfig):
+            if runtime is None:
+                runtime = config.runtime
+            config = config.scan
+        self.scan_config = config
+        runtime = runtime or RuntimeConfig()
+        self._logger = runtime.logger or logging.getLogger(__name__)
+        self._verbose = runtime.verbose
         self.file_processor_registry: FileProcessorRegistryLike = (
             file_processor_registry
             if file_processor_registry is not None
             else FileProcessorRegistry
         )
-        self.scan_config = config.scan
-        self.runtime_config = config.runtime
         self._error_lock = threading.Lock()
         self._extension_counts: dict[str, int] = {}
         self._errors: dict[str, list[str]] = {}
@@ -183,7 +191,7 @@ class FileScanner:
             directory = str(error.filename or path)
             unreadable_directories.append(directory)
             error_msg = "Directory not readable"
-            self.runtime_config.logger.warning(f"{error_msg}: {directory}")
+            self._logger.warning(f"{error_msg}: {directory}")
             self._add_error(error_msg, directory)
 
         pending_futures: list[concurrent.futures.Future] = []
@@ -199,25 +207,21 @@ class FileScanner:
         total_files_estimate = None
         if (
             not stop_count
-            and self.runtime_config.verbose
+            and self._verbose
             and os.environ.get("PII_TOOLKIT_PROGRESS_ESTIMATE") == "1"
         ):
-            self.runtime_config.logger.debug(
-                "Counting files for progress estimation..."
-            )
+            self._logger.debug("Counting files for progress estimation...")
             try:
                 total_files_estimate = sum(len(files) for _, _, files in os.walk(path))
-                self.runtime_config.logger.debug(
-                    f"Estimated total files: {total_files_estimate}"
-                )
+                self._logger.debug(f"Estimated total files: {total_files_estimate}")
             except Exception as e:
-                self.runtime_config.logger.warning(f"Failed to count files: {e}")
+                self._logger.warning(f"Failed to count files: {e}")
 
         # Initialize progress bar (verbose-only).
         # Note: tqdm telemetry is disabled by default in recent versions.
         # For additional privacy, set TQDM_DISABLE_TELEMETRY=1 environment variable.
         progress_bar = None
-        if self.runtime_config.verbose:
+        if self._verbose:
             progress_bar = tqdm(
                 total=total_files_estimate if total_files_estimate else None,
                 desc="Processing files",
@@ -255,13 +259,11 @@ class FileScanner:
                     if not is_valid:
                         if error_msg:
                             if "Path traversal" in error_msg:
-                                self.runtime_config.logger.warning(
+                                self._logger.warning(
                                     f"Security: {error_msg} - {full_path}"
                                 )
                             else:
-                                self.runtime_config.logger.warning(
-                                    f"{error_msg} - {full_path}"
-                                )
+                                self._logger.warning(f"{error_msg} - {full_path}")
                             self._add_error(error_msg, full_path)
                         continue
 
@@ -270,7 +272,7 @@ class FileScanner:
                     try:
                         file_size_mb = os.path.getsize(full_path) / (1024 * 1024)
                     except OSError as e:
-                        self.runtime_config.logger.debug(
+                        self._logger.debug(
                             "Could not determine file size for %s: %s", full_path, e
                         )
 
@@ -298,8 +300,8 @@ class FileScanner:
                                 )
                                 if detected_ext:
                                     ext = detected_ext
-                                    if self.runtime_config.verbose:
-                                        self.runtime_config.logger.debug(
+                                    if self._verbose:
+                                        self._logger.debug(
                                             f"Inferred extension from MIME type: {ext}"
                                         )
 
@@ -310,7 +312,7 @@ class FileScanner:
                         ext, full_path, mime_type_str
                     )
                     if processor is None and not image_privacy.enabled(
-                        self.config, ext
+                        self.scan_config, ext
                     ):
                         # Unsupported file type: skip processing (but keep extension counts).
                         unsupported_extensions[ext] = (
@@ -323,18 +325,18 @@ class FileScanner:
                     diagnostic_path = (
                         "<MSG>" if isinstance(processor, MsgProcessor) else full_path
                     )
-                    if mime_type and self.runtime_config.verbose:
-                        self.runtime_config.logger.debug(
+                    if mime_type and self._verbose:
+                        self._logger.debug(
                             "Detected MIME type for %s: %s", diagnostic_path, mime_type
                         )
                     # Log file processing in verbose mode
-                    if self.runtime_config.verbose:
+                    if self._verbose:
                         if file_size_mb is not None:
-                            self.runtime_config.logger.debug(
+                            self._logger.debug(
                                 f"Processing file {total_files_found}: {diagnostic_path} ({file_size_mb:.2f} MB)"
                             )
                         else:
-                            self.runtime_config.logger.debug(
+                            self._logger.debug(
                                 f"Processing file {total_files_found}: {diagnostic_path} (size unknown)"
                             )
 
@@ -373,9 +375,9 @@ class FileScanner:
                                                     fut, "<unknown>"
                                                 )
                                                 error_msg = f"Callback async error: {type(e).__name__}: {str(e)}"
-                                                self.runtime_config.logger.error(
+                                                self._logger.error(
                                                     f"{error_msg}: {fpath}",
-                                                    exc_info=self.runtime_config.verbose,
+                                                    exc_info=self._verbose,
                                                 )
                                                 if fpath != "<unknown>":
                                                     self._add_error(error_msg, fpath)
@@ -383,17 +385,17 @@ class FileScanner:
                                                     self._add_error(error_msg, "")
                                     except Exception as drain_exc:
                                         # Keep scanning even if draining fails, but log for debuggability.
-                                        self.runtime_config.logger.warning(
+                                        self._logger.warning(
                                             "Failed to drain pending futures: %s: %s",
                                             type(drain_exc).__name__,
                                             drain_exc,
-                                            exc_info=self.runtime_config.verbose,
+                                            exc_info=self._verbose,
                                         )
                         except Exception as e:
                             error_msg = f"Callback error: {type(e).__name__}: {str(e)}"
-                            self.runtime_config.logger.error(
+                            self._logger.error(
                                 f"{error_msg}: {full_path}",
-                                exc_info=self.runtime_config.verbose,
+                                exc_info=self._verbose,
                             )
                             self._add_error(error_msg, full_path)
                     else:
@@ -436,9 +438,9 @@ class FileScanner:
                         error_msg = (
                             f"Callback async error: {type(e).__name__}: {str(e)}"
                         )
-                        self.runtime_config.logger.error(
+                        self._logger.error(
                             f"{error_msg}: {full_path}",
-                            exc_info=self.runtime_config.verbose,
+                            exc_info=self._verbose,
                         )
                         if full_path != "<unknown>":
                             self._add_error(error_msg, full_path)
@@ -446,11 +448,11 @@ class FileScanner:
                             self._add_error(error_msg, "")
             except Exception as wait_exc:
                 # If waiting itself fails, log and continue with scan result.
-                self.runtime_config.logger.warning(
+                self._logger.warning(
                     "Failed to wait for pending futures at scan end: %s: %s",
                     type(wait_exc).__name__,
                     wait_exc,
-                    exc_info=self.runtime_config.verbose,
+                    exc_info=self._verbose,
                 )
 
         # Build and return result

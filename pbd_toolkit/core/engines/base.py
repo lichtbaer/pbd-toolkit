@@ -16,8 +16,40 @@ from multiple worker threads.  When absent or ``False``, calls are serialised.
 """
 
 from abc import abstractmethod
-from dataclasses import dataclass, field
-from typing import Any, Protocol
+from dataclasses import dataclass, field, fields
+from inspect import getattr_static
+from typing import Protocol
+
+from pbd_toolkit.core.config import EngineConfig
+
+
+class EngineContext(Protocol):
+    """Compatibility input for callers that still pass the configuration facade."""
+
+    @property
+    def engine(self) -> EngineConfig: ...
+
+
+def engine_settings(config: EngineConfig | EngineContext) -> EngineConfig:
+    """Narrow the legacy facade before constructing or retaining an engine.
+
+    Older callers may also supply a config-like object with only engine fields.
+    """
+    if isinstance(config, EngineConfig):
+        return config
+    scoped = getattr(config, "engine", None)
+    if isinstance(scoped, EngineConfig):
+        return scoped
+    # Legacy namespaces can carry unrelated fields. Only copy declared
+    # engine inputs, using defaults for absent or dynamically resolved names.
+    missing = object()
+    return EngineConfig(
+        **{
+            f.name: getattr(config, f.name)
+            for f in fields(EngineConfig)
+            if getattr_static(config, f.name, missing) is not missing
+        }
+    )
 
 
 @dataclass
@@ -54,8 +86,8 @@ class DetectionEngine(Protocol):
     enabled: bool
     """Whether this engine is currently enabled."""
 
-    def __init__(self, config: Any) -> None:
-        """Construct an engine from a ``Config`` (or config-like) object."""
+    def __init__(self, config: EngineConfig) -> None:
+        """Construct an engine from its scoped settings."""
         ...
 
     @abstractmethod

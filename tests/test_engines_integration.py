@@ -17,7 +17,7 @@ class TestMultipleEnginesIntegration:
 
     def test_regex_and_gliner_together(self):
         """Test regex and GLiNER engines working together."""
-        mock_config = Mock(spec=Config)
+        mock_config = Config()
         mock_config.use_regex = True
         mock_config.use_ner = True
         mock_config.regex_pattern = compile_regex_rules(
@@ -53,7 +53,7 @@ class TestMultipleEnginesIntegration:
 
     def test_engine_results_aggregated(self):
         """Test that results from multiple engines are aggregated."""
-        mock_config = Mock(spec=Config)
+        mock_config = Config()
         mock_config.use_regex = True
         mock_config.use_ner = True
         mock_config.regex_pattern = compile_regex_rules(
@@ -88,7 +88,7 @@ class TestMultipleEnginesIntegration:
 
     def test_engine_failure_doesnt_stop_others(self):
         """Test that one engine failure doesn't stop others."""
-        mock_config = Mock(spec=Config)
+        mock_config = Config()
         mock_config.use_regex = True
         mock_config.use_ner = True
         mock_config.regex_pattern = compile_regex_rules(

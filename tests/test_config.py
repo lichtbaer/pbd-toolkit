@@ -1,9 +1,19 @@
 """Tests for configuration management."""
 
 import os
+from dataclasses import FrozenInstanceError, fields
+
+import pytest
 
 from pbd_toolkit.core import constants
-from pbd_toolkit.core.config import Config, ScanConfig, load_extended_config
+from pbd_toolkit.core.config import (
+    Config,
+    EngineConfig,
+    OutputConfig,
+    RuntimeConfig,
+    ScanConfig,
+    load_extended_config,
+)
 
 
 class TestConfig:
@@ -41,6 +51,13 @@ class TestConfig:
         assert config.use_regex is True
         assert config.use_ner is False
         assert config.verbose is False
+        assert config.scan.path == mock_args.path
+        assert config.engine.use_regex and config.engine.regex_pattern is not None
+        assert config.output.outname is mock_args.outname
+        assert config.runtime.logger is mock_logger
+        assert config.runtime.csv_writer is mock_csv_writer
+        assert config.runtime.csv_file_handle is mock_csv_file
+        assert config.runtime._ is mock_translate
 
     def test_validate_path_valid(self, temp_dir):
         """Test path validation with valid path."""
@@ -237,8 +254,7 @@ class TestConfig:
 
 
 class TestScopedSubConfigs:
-    """Tests for the scoped sub-config objects (scan/engine/output/runtime)
-    and the live top-level -> sub-config sync (see #77)."""
+    """Scoped settings are snapshots of the public, writable facade."""
 
     def test_construction_populates_sub_configs(self):
         """Sub-configs reflect constructor kwargs immediately."""
@@ -248,9 +264,7 @@ class TestScopedSubConfigs:
         assert config.scan.max_pending_futures == 7
         assert config.runtime.verbose is True
 
-    def test_post_construction_assignment_is_live_synced(self):
-        """Setting a mirrored top-level field after construction updates the
-        owning sub-config immediately -- not just at __post_init__ time."""
+    def test_new_snapshots_reflect_legacy_assignment(self):
         config = Config()
 
         config.verbose = True
@@ -260,7 +274,7 @@ class TestScopedSubConfigs:
 
         assert config.runtime.verbose is True
         assert config.scan.max_file_size_mb == 42.0
-        assert config.scan.exclude_patterns == ["*.bak"]
+        assert config.scan.exclude_patterns == ("*.bak",)
         assert config.scan.use_magic_detection is True
 
     def test_bulk_attribute_load_stays_in_sync(self):
@@ -342,15 +356,81 @@ class TestScopedSubConfigs:
         assert is_valid is False
         assert calls  # Config's translate function was used, not skipped
 
-    def test_replacing_sub_config_wholesale_can_be_resynced(self):
-        """_sync_sub_configs() is kept as an explicit escape hatch for the one
-        case __setattr__ can't handle: replacing a sub-config object outright."""
-        config = Config(max_pending_futures=5)
-        config.scan = ScanConfig()  # fresh, out of sync with top-level
-        assert config.scan.max_pending_futures != 5
+    def test_scope_defaults_and_field_coverage(self):
+        config = Config()
+        assert config.scan == ScanConfig()
+        assert config.engine == EngineConfig()
+        assert config.output == OutputConfig()
+        assert config.runtime == RuntimeConfig(_=config._)
+        scopes = (config.scan, config.engine, config.output, config.runtime)
+        assert {f.name for f in fields(config)} == {
+            f.name for scope in scopes for f in fields(scope)
+        }
 
-        config._sync_sub_configs()
-        assert config.scan.max_pending_futures == 5
+    def test_scopes_are_read_only_and_stable_across_facade_edits(self):
+        config = Config()
+        scan, engine, output, runtime = (
+            config.scan,
+            config.engine,
+            config.output,
+            config.runtime,
+        )
+        for scope, name in (
+            (scan, "path"),
+            (engine, "use_regex"),
+            (output, "min_confidence"),
+            (runtime, "verbose"),
+        ):
+            with pytest.raises(FrozenInstanceError):
+                setattr(scope, name, None)
+        with pytest.raises(AttributeError):
+            config.scan = ScanConfig()
+        config.path = "/changed"
+        config.use_regex = True
+        config.min_confidence = 0.9
+        config.verbose = True
+        assert scan.path == "" and config.scan.path == "/changed"
+        assert not engine.use_regex and config.engine.use_regex
+        assert output.min_confidence == 0.0 and config.output.min_confidence == 0.9
+        assert not runtime.verbose and config.runtime.verbose
+        assert runtime.ner_stats is config.ner_stats
+
+    def test_collections_are_detached_and_immutable(self):
+        config = Config(
+            exclude_patterns=["*.bak"],
+            engine_concurrency_limits={"regex": 2},
+            ner_labels=["person"],
+            ner_label_thresholds={"person": 0.8},
+            ollama_labels=[{"label": "person"}],
+        )
+        scan, engine = config.scan, config.engine
+        config.exclude_patterns.append("*.tmp")
+        config.engine_concurrency_limits.clear()
+        config.ner_labels.append("name")
+        config.ner_label_thresholds.clear()
+        config.ollama_labels[0]["label"] = "name"
+        assert scan.exclude_patterns == ("*.bak",)
+        assert config.scan.exclude_patterns == ("*.bak", "*.tmp")
+        assert engine.ner_labels == ("person",)
+        assert engine.ner_label_thresholds == {"person": 0.8}
+        assert engine.engine_concurrency_limits == {"regex": 2}
+        assert engine.ollama_labels[0]["label"] == "person"
+        with pytest.raises(TypeError):
+            engine.ner_label_thresholds["person"] = 0.5
+        with pytest.raises(TypeError):
+            engine.ollama_labels[0]["label"] = "name"
+        with pytest.raises(TypeError):
+            engine.engine_concurrency_limits["regex"] = 4
+
+    def test_secrets_are_confined_to_engine_settings_and_hidden_in_repr(self):
+        config = Config(
+            openai_api_key="secret",
+            multimodal_api_key="secret",
+            pydantic_ai_api_key="secret",
+        )
+        assert "secret" not in repr(config) + repr(config.engine)
+        for scope in (config.scan, config.output, config.runtime):
+            assert not any(f.name.endswith("_api_key") for f in fields(scope))
 
 
 class TestExtendedConfig:

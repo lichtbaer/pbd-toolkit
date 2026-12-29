@@ -58,8 +58,7 @@ CREATE TABLE IF NOT EXISTS file_cache (
 # Everything else is part of the fingerprint, so a new option is safe by default.
 _IRRELEVANT_CONFIG_FIELDS = frozenset(
     {
-        # Views of the flat fields, and runtime objects.
-        "scan", "engine", "output", "runtime",
+        # Runtime objects.
         "logger", "csv_writer", "csv_file_handle", "ner_model", "ner_stats", "_",
         # Which files are scanned, how fast, and where results go.
         "path", "stop_count", "exclude_patterns", "max_file_size_mb",

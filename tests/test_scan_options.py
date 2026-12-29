@@ -183,25 +183,28 @@ def test_profile_preserves_explicit_false_zero_and_local_engines(monkeypatch):
     assert resolve_api_options(".", []).engines == [EngineName.REGEX]
 
 
-def test_typer_precedence_and_request_wiring(tmp_path, monkeypatch):
+@pytest.mark.parametrize("extension", ["json", "yaml"])
+def test_typer_precedence_and_request_wiring(tmp_path, monkeypatch, extension):
     data = tmp_path / "input"
     data.mkdir()
     (data / "file.txt").write_text("nothing here")
-    config = tmp_path / "config.json"
+    config = tmp_path / f"config.{extension}"
     dest = tmp_path / "from-config"
-    config.write_text(
-        json.dumps(
-            {
-                "output_dir": str(dest),
-                "text_chunk_size": 1000,
-                "min_confidence": 0.75,
-                "magic_fallback": False,
-                "fail_on_severity": "critical",
-                "openai_api_key": "file-key",
-                "structured_validation": True,
-            }
-        )
-    )
+    settings = {
+        "output_dir": str(dest),
+        "text_chunk_size": 1000,
+        "min_confidence": 0.75,
+        "magic_fallback": False,
+        "fail_on_severity": "critical",
+        "openai_api_key": "file-key",
+        "structured_validation": True,
+        "exclude": ["*.bak"],
+    }
+    if extension == "yaml":
+        yaml = pytest.importorskip("yaml")
+        config.write_text(yaml.safe_dump(settings))
+    else:
+        config.write_text(json.dumps(settings))
     monkeypatch.setenv("PBD_OUTPUT_DIR", str(tmp_path / "from-env"))
     monkeypatch.setenv("OPENAI_API_KEY", "env-key")
     captured = []
@@ -237,14 +240,18 @@ def test_typer_precedence_and_request_wiring(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     (request,) = captured
     cfg = request.config
-    assert cfg.use_regex and cfg.magic_detection_fallback
+    assert cfg.scan.path == str(data)
+    assert cfg.scan.exclude_patterns == ("*.bak",)
+    assert cfg.engine.use_regex and cfg.scan.magic_detection_fallback
+    assert cfg.engine.regex_pattern is not None
+    assert cfg.runtime.logger is request.logger
     assert cfg.text_chunk_size == cfg.output.text_chunk_size == 0
-    assert request.min_confidence == cfg.min_confidence == 0
+    assert request.min_confidence == cfg.output.min_confidence == 0
     assert request.incremental and cfg.use_incremental and cfg.scan.use_incremental
     assert cfg.cache_path == request.cache_path == str(tmp_path / "cache.db")
-    assert cfg.openai_api_key == "file-key"
+    assert cfg.engine.openai_api_key == "file-key"
     assert (
-        request.fail_on_severity == "CRITICAL"
+        request.fail_on_severity == cfg.output.fail_on_severity == "CRITICAL"
         and not request.validate_structured_findings
     )
     assert list(dest.glob("*_findings.json"))

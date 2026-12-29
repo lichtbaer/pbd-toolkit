@@ -601,9 +601,40 @@ class TestCliExportConfig:
         )
         assert result.exit_code == 0
         payload = json.loads(result.output)
-        assert "scan" in payload
-        assert "engine" in payload
-        assert "output" in payload
+        assert set(payload) == {"scan", "engine", "output"}
+        assert payload["scan"]["exclude_patterns"] == []
+        assert payload["engine"]["engine_concurrency_limits"] == {}
+        assert "max_whitelist_regex_len" not in payload["scan"]
+        assert (
+            not {"ner_model", "regex_pattern", "logger", "verbose"}
+            & payload["engine"].keys()
+        )
+        assert "dedup_max_entries" not in payload["output"]
+
+    def test_export_config_yaml_uses_public_fields_and_plain_collections(
+        self, tmp_path
+    ):
+        yaml = pytest.importorskip("yaml")
+        base = tmp_path / "overrides.json"
+        base.write_text(
+            json.dumps(
+                {
+                    "exclude_patterns": ["*.bak"],
+                    "engine_concurrency_limits": {"pydantic-ai": 3},
+                    "ner_model": "local-model",
+                    "ner_labels": ["sensitive-label"],
+                    "logger": "internal",
+                }
+            )
+        )
+        result = runner.invoke(
+            app, ["export-config", "--config", str(base)], catch_exceptions=False
+        )
+        assert result.exit_code == 0
+        payload = yaml.safe_load(result.output)
+        assert payload["scan"]["exclude_patterns"] == ["*.bak"]
+        assert payload["engine"]["engine_concurrency_limits"] == {"pydantic-ai": 3}
+        assert not {"ner_model", "ner_labels", "logger"} & payload["engine"].keys()
 
     def test_export_config_writes_to_file(self, temp_dir):
         out_path = os.path.join(temp_dir, "exported.yaml")

@@ -33,13 +33,13 @@ patterns:
 ```
 
 ```python
-from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.config import EngineConfig
 from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.regex_rules import compile_regex_rules
 
 rules = RegexEngine.load_custom_patterns("rules.yaml")
 pattern = compile_regex_rules(rules)
-engine = RegexEngine(Config(use_regex=True, regex_pattern=pattern))
+engine = RegexEngine(EngineConfig(use_regex=True, regex_pattern=pattern))
 hits = engine.detect("CUST-1234 ref-AA-AA")
 assert [(hit.text, hit.offset) for hit in hits] == [("CUST-1234", 0), ("ref-AA-AA", 10)]
 ```

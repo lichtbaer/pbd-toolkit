@@ -16,6 +16,11 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Changed
 
+- Python integrations receive frozen snapshots of scan, engine, output and
+  runtime settings. Set options on `Config` before constructing components.
+  Registered engine factories now receive [`EngineConfig`](docs/developer/architecture.md#scoped-configuration).
+  CLI flags and configuration file formats stay the same.
+
 - CLI and REST scans share typed options. Explicit values, including false
   and zero, override profile settings. A supplied REST engine list takes
   precedence over engines in a profile. CLI-only scan options in a REST

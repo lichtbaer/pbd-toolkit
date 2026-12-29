@@ -3,7 +3,6 @@
 import re
 from unittest.mock import Mock, patch
 
-from pbd_toolkit.core.config import NerStats
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.processor import TextProcessor
 
@@ -80,7 +79,6 @@ class TestTextProcessor:
         mock_config.ner_model = mock_ner_model
         mock_config.ner_labels = ["person"]
         mock_config.ner_threshold = 0.5
-        mock_config.ner_stats = NerStats()
 
         mock_time.side_effect = [0.0, 0.1]  # start_time, end_time
 
@@ -102,7 +100,6 @@ class TestTextProcessor:
         mock_config.ner_model = mock_ner_model
         mock_config.ner_labels = ["person"]
         mock_config.ner_threshold = 0.5
-        mock_config.ner_stats = NerStats()
 
         text = "Some text"
         processor.process_text(text, "/test/file.txt")

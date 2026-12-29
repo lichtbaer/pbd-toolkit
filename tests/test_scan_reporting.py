@@ -1,7 +1,7 @@
 """Tests for pbd_toolkit.core.scan_reporting: post-scan logging, console summary, output
 finalisation, statistics output and analytics finalisation.
 
-All tests build a *real* ``ApplicationContext``/``Config``/``Statistics`` and a
+All tests use a *real* ``ReportingContext`` projected from the application and a
 real ``logging.Logger`` (captured via ``caplog``); console output is captured
 via ``capsys`` and files are written under ``tmp_path`` only.
 """
@@ -12,14 +12,13 @@ import datetime
 import json
 import logging
 import os
-from argparse import Namespace
 
 import pytest
 import typer
 
 from pbd_toolkit.core import constants, scan_reporting
 from pbd_toolkit.core.config import Config
-from pbd_toolkit.core.context import ApplicationContext
+from pbd_toolkit.core.context import ApplicationContext, ReportingContext
 from pbd_toolkit.core.exceptions import OutputError
 from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
 from pbd_toolkit.core.scanner import ScanResult
@@ -78,10 +77,11 @@ def make_context(tmp_path, logger):
         *,
         matches: list[PiiMatch] | None = None,
         output_writer: OutputWriter | None = None,
+        output_file_path: str | None = None,
         timed: bool = True,
         translate=None,
         **config_kwargs,
-    ) -> ApplicationContext:
+    ) -> ReportingContext:
         cfg_kwargs = {"path": str(tmp_path), "use_regex": True, "logger": logger}
         cfg_kwargs.update(config_kwargs)
         config = Config(**cfg_kwargs)
@@ -97,11 +97,12 @@ def make_context(tmp_path, logger):
             statistics=stats,
             match_container=container,
             output_writer=output_writer,
+            output_file_path=output_file_path,
             output_format="json" if output_writer else "csv",
         )
         if translate is not None:
             ctx.translate_func = translate
-        return ctx
+        return ctx.for_reporting()
 
     return _make
 
@@ -459,8 +460,7 @@ class TestPrintConsoleSummary:
         assert data["file_risk_scores"] == scores
 
     def test_json_summary_minimal(self, make_context, capsys):
-        ctx = make_context(timed=False)
-        ctx.output_file_path = "/ctx/path.json"
+        ctx = make_context(timed=False, output_file_path="/ctx/path.json")
 
         scan_reporting.print_console_summary(
             ctx, {}, {}, {}, "/fallback", "/o/", "json"
@@ -567,8 +567,7 @@ class TestPrintConsoleSummary:
         assert "CRITICAL risk" not in out
 
     def test_human_summary_prefers_context_output_path(self, make_context, capsys):
-        ctx = make_context()
-        ctx.output_file_path = "/ctx/out.json"
+        ctx = make_context(output_file_path="/ctx/out.json")
         scan_reporting.print_console_summary(ctx, {}, {}, {}, "/arg/out.json", "/o/")
         assert "Output file: /ctx/out.json" in capsys.readouterr().out
 
@@ -594,24 +593,23 @@ class TestWriteStatisticsOutput:
 
     def test_none_aggregator_writes_nothing(self, make_context, tmp_path):
         ctx = make_context()
-        out_dir = str(tmp_path) + os.sep
-        scan_reporting.write_statistics_output(ctx, Namespace(), None, out_dir, "slug")
+        scan_reporting.write_statistics_output(
+            ctx, None, str(tmp_path / "out.json"), "slug"
+        )
         assert list(tmp_path.iterdir()) == []
 
-    def test_default_path_and_content(self, make_context, tmp_path, caplog):
+    def test_statistics_content(self, make_context, tmp_path, caplog):
         ctx = make_context()
         ctx.statistics.total_files_found = 4
         ctx.statistics.files_processed = 2
         ctx.statistics.matches_found = 5
-        out_dir = str(tmp_path) + os.sep
-        args = Namespace(statistics_output=None, statistics_strict=False)
+        stats_file = tmp_path / "scan-1_statistics.json"
 
         with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
             scan_reporting.write_statistics_output(
-                ctx, args, self._aggregator(), out_dir, "scan-1"
+                ctx, self._aggregator(), str(stats_file), "scan-1"
             )
 
-        stats_file = tmp_path / "scan-1_statistics.json"
         assert stats_file.exists()
         data = json.loads(stats_file.read_text(encoding="utf-8"))
         meta = data["metadata"]
@@ -646,10 +644,8 @@ class TestWriteStatisticsOutput:
         ns.errors = 1
         target = tmp_path / "custom" / "stats.json"
         target.parent.mkdir()
-        args = Namespace(statistics_output=str(target), statistics_strict=True)
-
         scan_reporting.write_statistics_output(
-            ctx, args, self._aggregator(strict=True), str(tmp_path) + os.sep, "slug"
+            ctx, self._aggregator(strict=True), str(target), "slug"
         )
 
         assert not (tmp_path / "slug_statistics.json").exists()
@@ -667,22 +663,44 @@ class TestWriteStatisticsOutput:
         # Never-started scan: duration is clamped to 1 ms, so matches/s is 0
         assert data["performance_metrics"]["matches_per_second"] == 0
 
-    def test_args_without_statistics_attributes(self, make_context, tmp_path):
-        ctx = make_context()
-        scan_reporting.write_statistics_output(
-            ctx, object(), self._aggregator(), str(tmp_path) + os.sep, "s"
+    @pytest.mark.parametrize("strict", [False, True])
+    def test_runner_supplies_default_path_and_report_scope(
+        self, tmp_path, logger, monkeypatch, strict
+    ):
+        from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
+
+        scan_dir = tmp_path / "scan"
+        scan_dir.mkdir()
+        request = ScanRequest(
+            config=Config(path=str(scan_dir), logger=logger),
+            logger=logger,
+            statistics_mode=True,
+            statistics_strict=strict,
+            output_dir=str(tmp_path) + os.sep,
+            outslug="s",
         )
-        data = json.loads((tmp_path / "s_statistics.json").read_text())
-        assert data["metadata"]["statistics_strict"] is False
+        write_stats = scan_reporting.write_statistics_output
+
+        def capture(context, *args, **kwargs):
+            assert isinstance(context, ReportingContext)
+            assert not hasattr(context, "config")
+            return write_stats(context, *args, **kwargs)
+
+        monkeypatch.setattr(scan_reporting, "write_statistics_output", capture)
+        result = ScanRunner().run(request)
+        assert result.context.config is request.config
+        stats_file = tmp_path / "s_statistics.json"
+        assert result.statistics_output_path == str(stats_file)
+        data = json.loads(stats_file.read_text())
+        assert data["metadata"]["statistics_strict"] is strict
+        assert data["metadata"]["scan_path"] == (None if strict else str(scan_dir))
 
     def test_output_error_is_logged_not_raised(self, make_context, tmp_path, caplog):
         ctx = make_context()
         # A directory path cannot be opened for writing -> OSError -> OutputError
-        args = Namespace(statistics_output=str(tmp_path), statistics_strict=False)
-
         with caplog.at_level(logging.ERROR, logger=LOGGER_NAME):
             scan_reporting.write_statistics_output(
-                ctx, args, self._aggregator(), str(tmp_path) + os.sep, "s"
+                ctx, self._aggregator(), str(tmp_path), "s"
             )
 
         assert any(

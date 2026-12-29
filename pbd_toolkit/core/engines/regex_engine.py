@@ -24,8 +24,12 @@ loaded with ``RegexEngine.load_custom_patterns(path)`` and compiled with
 import logging
 import re
 
-from pbd_toolkit.core.config import Config
-from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.config import EngineConfig
+from pbd_toolkit.core.engines.base import (
+    DetectionResult,
+    EngineContext,
+    engine_settings,
+)
 from pbd_toolkit.core.exceptions import EngineError
 from pbd_toolkit.core.regex_rules import rule_for_group
 from pbd_toolkit.core.regex_runtime import (
@@ -86,12 +90,13 @@ class RegexEngine:
     # Regex detection is thread-safe (pure computation on inputs + shared compiled pattern).
     thread_safe = True
 
-    def __init__(self, config: Config):
+    def __init__(self, config: EngineConfig | EngineContext):
         """Initialize regex engine.
 
         Args:
             config: Configuration object with regex pattern
         """
+        config = engine_settings(config)
         self.config = config
         self.enabled = config.use_regex
         self.pattern = config.regex_pattern

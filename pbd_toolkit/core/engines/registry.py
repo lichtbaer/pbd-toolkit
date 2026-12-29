@@ -45,9 +45,14 @@ an empty registry; import the package first.
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Protocol
+from typing import Protocol
 
-from pbd_toolkit.core.engines.base import DetectionEngine
+from pbd_toolkit.core.config import EngineConfig
+from pbd_toolkit.core.engines.base import (
+    DetectionEngine,
+    EngineContext,
+    engine_settings,
+)
 from pbd_toolkit.core.scan_options import EngineName
 
 
@@ -57,7 +62,7 @@ def _registry_key(name: str) -> str:
 
 
 def _instantiate_engine(
-    engines: dict[str, type[DetectionEngine]], name: str, config: Any
+    engines: dict[str, type[DetectionEngine]], name: str, config: EngineConfig
 ) -> DetectionEngine | None:
     """Look up *name* in *engines* and construct it, handling the failure modes.
 
@@ -99,7 +104,7 @@ class EngineRegistryLike(Protocol):
     either — or a test double — with no special-casing at the call site.
     """
 
-    def get_engine(self, name: str, config: Any) -> DetectionEngine | None:
+    def get_engine(self, name: str, config: EngineConfig) -> DetectionEngine | None:
         """Instantiate the engine registered as *name*, or return ``None``."""
         ...
 
@@ -122,9 +127,11 @@ class EngineRegistrySnapshot:
     def __init__(self, engines: dict[str, type[DetectionEngine]]):
         self._engines = dict(engines)
 
-    def get_engine(self, name: str, config: Any) -> DetectionEngine | None:
+    def get_engine(
+        self, name: str, config: EngineConfig | EngineContext
+    ) -> DetectionEngine | None:
         """Get an engine instance from this snapshot's engine table."""
-        return _instantiate_engine(self._engines, name, config)
+        return _instantiate_engine(self._engines, name, engine_settings(config))
 
     def list_engines(self) -> list[str]:
         """List engine names captured in this snapshot."""
@@ -155,7 +162,9 @@ class EngineRegistry:
         cls._engines[_registry_key(name)] = engine_class
 
     @classmethod
-    def get_engine(cls, name: str, config: Any) -> DetectionEngine | None:
+    def get_engine(
+        cls, name: str, config: EngineConfig | EngineContext
+    ) -> DetectionEngine | None:
         """Get an engine instance.
 
         Args:
@@ -165,7 +174,7 @@ class EngineRegistry:
         Returns:
             Engine instance if found and available, None otherwise
         """
-        return _instantiate_engine(cls._engines, name, config)
+        return _instantiate_engine(cls._engines, name, engine_settings(config))
 
     @classmethod
     def list_engines(cls) -> list[str]:

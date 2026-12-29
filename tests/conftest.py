@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from pbd_toolkit.core import skip_counters
-from pbd_toolkit.core.config import Config, NerStats, RuntimeConfig, ScanConfig
+from pbd_toolkit.core.config import Config
 
 
 class RecordingHandler(logging.Handler):
@@ -37,10 +37,7 @@ class RecordingHandler(logging.Handler):
 def build_config(**overrides) -> Config:
     """Return a real ``Config`` with a real, recording logger.
 
-    Preferred over the ``mock_config`` fixture for new tests: a ``Mock(spec=Config)``
-    with hand-wired attributes drifts from the real 400-line dataclass, and the
-    ``__setattr__`` mirroring into ``config.scan`` / ``config.runtime`` only
-    works on the real object. Any Config field can be overridden by keyword;
+    Any Config field can be overridden by keyword;
     ``config.logger.handlers[0]`` is a :class:`RecordingHandler`.
     """
     logger = logging.getLogger(f"pbd.test.{uuid.uuid4().hex}")
@@ -129,76 +126,6 @@ def sample_whitelist():
 
 
 @pytest.fixture
-def mock_config():
-    """Create a mock Config object for testing.
-
-    Legacy fixture. Prefer ``make_config`` / ``real_config`` (a real ``Config``)
-    in new tests; this Mock must be kept in sync with ``Config`` by hand.
-    """
-    config = Mock(spec=Config)
-    config.verbose = False
-    config.stop_count = None
-    config.logger = Mock()
-    config.logger.debug = Mock()
-    config.logger.warning = Mock()
-    config.logger.error = Mock()
-    config.logger.info = Mock()
-
-    # Defaults used by engines/processor
-    config.use_regex = False
-    config.use_ner = False
-    config.use_spacy_ner = False
-    config.use_ollama = False
-    config.use_openai_compatible = False
-    config.use_multimodal = False
-    config.use_pydantic_ai = False
-
-    config.regex_pattern = None
-    config.ner_model = None
-    config.ner_labels = []
-    config.ner_threshold = 0.5
-    config.ner_stats = NerStats()
-
-    # Chunking defaults (used by processor._split_into_chunks)
-    config.text_chunk_size = 0
-    config.text_chunk_overlap = 200
-    config.context_chars = 0
-    config.max_processing_time_seconds = 300
-    config.vector_save_index = None
-
-    # Vector search defaults
-    config.use_vector_search = False
-    config.use_vector_triage = False
-
-    # File scanning defaults
-    config.use_magic_detection = False
-    config.magic_detection_fallback = True
-    config.max_pending_futures = 512
-
-    # Tuning limits
-    config.dedup_max_entries = 500_000
-    config.max_whitelist_regex_len = 500
-
-    # Mock validate_file_path to always return valid
-    def validate_file_path(path):
-        return True, None
-
-    config.validate_file_path = validate_file_path
-    config.max_file_size_mb = 500.0
-
-    # FileScanner reads only config.scan / config.runtime (see pbd_toolkit/core/scanner.py).
-    # A plain Mock(spec=Config) doesn't auto-populate these as real
-    # ScanConfig/RuntimeConfig objects, so wire them explicitly to mirror the
-    # flat attributes set above.
-    config.scan = ScanConfig(
-        use_magic_detection=config.use_magic_detection,
-        magic_detection_fallback=config.magic_detection_fallback,
-        max_pending_futures=config.max_pending_futures,
-        max_file_size_mb=config.max_file_size_mb,
-        max_processing_time_seconds=config.max_processing_time_seconds,
-        exclude_patterns=[],
-    )
-    config.scan.validate_file_path = validate_file_path
-    config.runtime = RuntimeConfig(logger=config.logger, verbose=config.verbose)
-
-    return config
+def mock_config(temp_dir):
+    """Compatibility fixture with real scoped settings and a mock logger."""
+    return Config(path=temp_dir, logger=Mock(spec=logging.Logger))
