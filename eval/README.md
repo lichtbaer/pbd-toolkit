@@ -1,6 +1,6 @@
 # Detection-quality evaluation harness
 
-[Synthetische Testdaten direkt nutzen (P0)](p0.md) · [Testdatenplan](testdatenplan.md)
+[Synthetische Testdaten direkt nutzen (P0)](p0.md) · [P2 – Last, OCR und Modelle](p2/README.md) · [Testdatenplan](testdatenplan.md)
 
 This package measures **precision / recall / F1** of the detection engines against an
 annotated ground-truth dataset, grouped by *canonical* entity type
