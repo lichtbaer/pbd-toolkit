@@ -14,6 +14,11 @@ The default compose file expects these local folders:
 
 ## Build variants
 
+The pinned base image uses CPython 3.12. CI scans a synthetic MSG file
+offline in the minimal and office images. For a tested Python 3.13 setup,
+use the [wheel installation](installation.md#python-313-compatibility)
+on Linux x86-64. The Docker profiles have no 3.13 runtime verification.
+
 The `Dockerfile` accepts a `PIP_EXTRAS` build arg to enable optional features:
 
 - Minimal: no extras (regex + basic text/pdf/html)

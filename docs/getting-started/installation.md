@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.11 or higher
+- CPython 3.11, 3.12 or 3.13 on Linux x86-64
 - pip (Python package manager)
 - (Optional) Virtual environment (recommended)
 
@@ -34,6 +34,48 @@ pip install -r requirements.txt
 ```
 
 **Note**: `requirements.txt` is intentionally minimal. For most real-world usage, install feature extras (see below).
+
+## Python 3.13 compatibility
+
+The checks below cover standard CPython on Linux x86-64. The local profile
+verification used 3.13.5, glibc 2.41 and uv 0.8.17. CI builds one release wheel
+from the source distribution and tests it in clean 3.12 and 3.13 environments
+outside the checkout. Use the wheel from a release containing these changes.
+The [Docker images](docker.md#build-variants) still use Python 3.12.
+
+| Profile | Verification on 3.13 |
+|---|---|
+| Base wheel | German and English CLI scans with an IBAN and a synthetic MSG with attachments |
+| CI extras (`dev,office,images,magic,llm,api`) | Frozen install, unit and integration tests, typing, lint, regex quality and extraction checks including DOCX, PDF and MSG. LLM tests use doubles. |
+| Installed `api,spacy` wheel | Authenticated API scan with a temporary SQLite database and a small German spaCy NER pipeline trained and reloaded locally |
+| `ocr` | Local image-only PDF with English Tesseract and Poppler. Install the [native tools and language packs](#ocr-for-scanned-pdfs) separately. |
+| `gliner,vector` | Local CPU inference with a synthetic BERT backbone, GLiNER, SentenceTransformers and separate FAISS index tests |
+
+The local `--all-extras` install passed `uv pip check`. Of 217 external
+packages selected by the lock on this platform, 215 have compatible wheels.
+`odfpy==1.4.1` and `red-black-tree-mod==1.22` require builds from source,
+even for the base install. Prepare those wheels before an offline deployment.
+The locked PyTorch 2.16 Linux x86-64 wheel requires glibc 2.28 or newer.
+The GLiNER extra now requires GLiNER 0.2.31 and Transformers 5.27.1 at
+minimum because the previous DeBERTa implementation used the removed
+`torch.jit.script` API.
+
+To repeat the optional checks from a checkout, use a separate environment.
+Allow over 3 GB of downloads for the ML dependencies. The inference check
+runs offline after installation and uses no pretrained weights.
+
+```bash
+export UV_PROJECT_ENVIRONMENT=.venv-ml
+uv sync --frozen --python 3.13 --extra dev --extra gliner --extra vector
+uv pip check --python .venv-ml/bin/python
+.venv-ml/bin/python -I scripts/test_ml_install.py
+.venv-ml/bin/python -m pytest -q tests/test_vector_features.py
+unset UV_PROJECT_ENVIRONMENT
+```
+
+These are compatibility checks. They do not measure pretrained model quality
+or verify GPU inference, external services, free-threaded Python, Windows,
+macOS, ARM or Alpine Linux.
 
 ## Recommended Installation (feature extras)
 
