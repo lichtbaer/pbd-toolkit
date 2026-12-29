@@ -1,10 +1,11 @@
 """Tests for application context."""
 
+from dataclasses import FrozenInstanceError
 from unittest.mock import Mock
 
 import pytest
 
-from pbd_toolkit.core.context import ApplicationContext
+from pbd_toolkit.core.context import ApplicationContext, ReportingContext
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.core.writers import CsvWriter
@@ -19,6 +20,41 @@ def csv_writer(tmp_path):
 
 class TestApplicationContext:
     """Tests for ApplicationContext class."""
+
+    def test_reporting_context_snapshots_only_public_scan_settings(self, make_config):
+        config = make_config(
+            path="/data",
+            use_openai_compatible=True,
+            openai_api_key="not-a-real-key",
+            min_severity="HIGH",
+        )
+        app = ApplicationContext(
+            config=config,
+            logger=config.logger,
+            statistics=Statistics(),
+            match_container=PiiMatchContainer(),
+            translate_func=lambda text: f"translated {text}",
+        )
+        report = app.for_reporting()
+        assert isinstance(report, ReportingContext)
+        assert not hasattr(report, "config")
+        assert not hasattr(report, "engine")
+        assert "not-a-real-key" not in repr(report)
+        assert report.statistics is app.statistics
+        assert report.coverage is app.coverage
+        assert report._ is app.translate_func
+        assert report._("Title") == "translated Title"
+
+        config.path = "/another"
+        config.use_openai_compatible = False
+        config.min_severity = "LOW"
+        assert report.scan_path == "/data"
+        assert report.methods["openai_compatible"] is True
+        assert report.output.min_severity == "HIGH"
+        with pytest.raises(FrozenInstanceError):
+            report.scan_path = "/other"
+        with pytest.raises(TypeError):
+            report.methods["ner"] = True
 
     def test_context_initialization(self, mock_config):
         """Test ApplicationContext can be initialized."""

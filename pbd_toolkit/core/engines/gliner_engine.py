@@ -1,9 +1,14 @@
 """GLiNER-based NER detection engine."""
 
 import threading
+from collections.abc import Mapping
 
-from pbd_toolkit.core.config import Config
-from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.config import EngineConfig
+from pbd_toolkit.core.engines.base import (
+    DetectionResult,
+    EngineContext,
+    engine_settings,
+)
 from pbd_toolkit.core.exceptions import EngineError
 
 # Exposed for test patching and runtime label mapping
@@ -21,20 +26,21 @@ class GLiNEREngine:
     # Engine protects the model call with an internal lock.
     thread_safe = True
 
-    def __init__(self, config: Config):
+    def __init__(self, config: EngineConfig | EngineContext):
         """Initialize GLiNER engine.
 
         Args:
             config: Configuration object with GLiNER model
         """
+        config = engine_settings(config)
         self.config = config
         self.enabled = getattr(config, "use_ner", False)
         self.model = getattr(config, "ner_model", None)
-        self.labels = getattr(config, "ner_labels", []) or []
+        self.labels = list(getattr(config, "ner_labels", ()) or ())
         self.threshold = getattr(config, "ner_threshold", 0.5)
         # Optional per-label thresholds (keyed by GLiNER label); fall back to threshold.
         _lt = getattr(config, "ner_label_thresholds", {})
-        self.label_thresholds = _lt if isinstance(_lt, dict) else {}
+        self.label_thresholds = _lt if isinstance(_lt, Mapping) else {}
         # Separate lock for thread-safe model calls
         self._lock = threading.Lock()
 

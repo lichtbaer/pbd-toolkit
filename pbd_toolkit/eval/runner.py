@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 
-from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.config import Config, EngineConfig
 from pbd_toolkit.core.entity_types import canonical_for
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.regex_runtime import regex_session
@@ -51,7 +51,7 @@ def build_config(engines: list[str]) -> Config:
 
 
 def _predictions_for_text(
-    text: str, engines: list[str], config: Config
+    text: str, engines: list[str], config: EngineConfig
 ) -> list[Annotation]:
     """Run the enabled engines over one text and return normalised predictions."""
     from pbd_toolkit.core.engines.registry import EngineRegistry
@@ -86,7 +86,7 @@ def run_evaluation(
 ) -> EvaluationResult:
     """Evaluate the given engines over a dataset and return aggregated metrics."""
     engine_list = list(engines) if engines else list(DEFAULT_ENGINES)
-    config = build_config(engine_list)
+    config = build_config(engine_list).engine
 
     pairs: list[tuple[list[Annotation], list[Annotation]]] = []
     for doc in documents:

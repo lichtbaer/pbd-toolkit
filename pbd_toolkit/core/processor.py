@@ -40,7 +40,7 @@ from pathlib import Path
 import docx.opc.exceptions
 
 from pbd_toolkit.core import skip_counters
-from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.config import Config, EngineConfig
 from pbd_toolkit.core.coverage import FileOutcome, FileStatus
 from pbd_toolkit.core.engines import EngineRegistry
 from pbd_toolkit.core.engines.base import DetectionEngine, DetectionResult
@@ -114,6 +114,9 @@ class TextProcessor:
                 registrations cannot change.
         """
         self.config = config
+        self._scan = config.scan
+        self._output = config.output
+        self._runtime = config.runtime
         self.match_container = match_container
         self.statistics = statistics
         self.file_processor_registry: FileProcessorRegistryLike = (
@@ -133,25 +136,24 @@ class TextProcessor:
         # Initialize engines from registry (may be refreshed if config changes)
         self.engines: list[DetectionEngine] = []
         self._engine_locks: dict[str, threading.Lock] = {}
-        self._enabled_engine_names: list[str] = []
-        self._init_engines()
+        self._init_engines(config.engine)
 
-    def _init_engines(self) -> None:
+    def _init_engines(self, settings: EngineConfig) -> None:
         """(Re)initialize engines and per-engine locks from current config."""
         self.engines = []
         # Requested engines that cannot run; the scan must not start without them.
         self.unavailable_engines: list[str] = []
-        enabled_engines = self._get_enabled_engines()
-        self._enabled_engine_names = enabled_engines
-
-        for engine_name in enabled_engines:
-            engine = self.engine_registry.get_engine(engine_name, self.config)
+        self._engine_config = settings
+        self._enabled_engines = self._engine_selection(settings)
+        # Aliases (Ollama, OpenAI and multimodal) share one PydanticAI instance.
+        for engine_name in dict.fromkeys(
+            e.registry_name for e in self._enabled_engines
+        ):
+            engine = self.engine_registry.get_engine(engine_name, settings)
             if engine and engine.is_available():
                 self.engines.append(engine)
-                if self.config.verbose and self.config.logger:
-                    self.config.logger.debug(
-                        f"Engine '{engine_name}' loaded and enabled"
-                    )
+                if settings.verbose and settings.logger:
+                    settings.logger.debug(f"Engine '{engine_name}' loaded and enabled")
             else:
                 self.unavailable_engines.append(engine_name)
 
@@ -164,30 +166,14 @@ class TextProcessor:
             if not getattr(engine, "thread_safe", False)
         }
 
+    @staticmethod
+    def _engine_selection(config: Config | EngineConfig) -> tuple[EngineName, ...]:
+        return tuple(e for e in EngineName if getattr(config, f"use_{e.option}"))
+
     def _ensure_engines_current(self) -> None:
-        """Refresh engines if config flags have changed since initialization.
-
-        This helps tests and supports scenarios where a Config is mutated after
-        processor construction.
-        """
-        enabled_engines = self._get_enabled_engines()
-        if enabled_engines != self._enabled_engine_names:
-            self._init_engines()
-
-    def _get_enabled_engines(self) -> list[str]:
-        """Get list of enabled engine names from config.
-
-        Returns:
-            List of engine names to use
-        """
-        # Aliases (Ollama, OpenAI and multimodal) share one PydanticAI instance.
-        return list(
-            dict.fromkeys(
-                engine.registry_name
-                for engine in EngineName
-                if getattr(self.config, f"use_{engine.option}")
-            )
-        )
+        """Refresh the snapshot only when legacy callers change engine flags."""
+        if self._engine_selection(self.config) != self._enabled_engines:
+            self._init_engines(self.config.engine)
 
     @staticmethod
     def _update_ner_stats(stats, processing_time: float, results: list) -> None:
@@ -218,7 +204,7 @@ class TextProcessor:
         """Record an engine processing error in stats, logs and the error list."""
         if engine_name in ("gliner", "spacy-ner", "pydantic-ai"):
             with self._process_lock:
-                self.config.ner_stats.errors += 1
+                self._runtime.ner_stats.errors += 1
                 if self.statistics:
                     self.statistics.ner_stats.errors += 1
         if self.statistics:
@@ -228,8 +214,8 @@ class TextProcessor:
         msg = f"Engine '{engine_name}' error for {path}: {type(error).__name__}"
         if _diagnostic_path is None:
             msg += f": {error}"
-        log_fn = getattr(self.config.logger, level, self.config.logger.warning)
-        log_fn(msg, exc_info=self.config.verbose and _diagnostic_path is None)
+        log_fn = getattr(self._runtime.logger, level, self._runtime.logger.warning)
+        log_fn(msg, exc_info=self._runtime.verbose and _diagnostic_path is None)
         cause = error.__cause__ if isinstance(error, EngineError) else None
         kind = type(cause or error).__name__
         self._add_error(f"{engine_name} error: {kind}", file_path, error_callback)
@@ -313,7 +299,7 @@ class TextProcessor:
         self._ensure_engines_current()
 
         # Vector triage pre-filter: skip chunk if no PII signal detected
-        if _image_metadata is None and self.config.use_vector_triage:
+        if _image_metadata is None and self._engine_config.use_vector_triage:
             if not self._vector_triage_pass(text):
                 return
 
@@ -325,8 +311,8 @@ class TextProcessor:
         if not text.strip():
             return
 
-        if self.config.verbose:
-            self.config.logger.debug(
+        if self._runtime.verbose:
+            self._runtime.logger.debug(
                 "Processing text from %s (len=%d)",
                 _diagnostic_path or file_path,
                 len(text),
@@ -336,19 +322,21 @@ class TextProcessor:
 
         # Determine text chunks for processing.  Chunking applies when
         # text_chunk_size > 0 AND the text exceeds that size.
-        chunk_size = self.config.text_chunk_size
-        chunk_overlap = self.config.text_chunk_overlap
+        chunk_size = self._output.text_chunk_size
+        chunk_overlap = self._output.text_chunk_overlap
         text_chunks = self._split_into_chunks_with_offsets(
             text, chunk_size, chunk_overlap
         )
 
+        # Keep the detection API list-based while sharing immutable settings.
+        labels = list(self._engine_config.ner_labels)
         # Run all enabled engines
         for engine in self.engines:
             if _image_metadata is not None and engine.name not in _LOCAL_TEXT_ENGINES:
                 continue
             # Check per-file deadline before starting the next engine
             if _deadline is not None and time.monotonic() > _deadline:
-                self.config.logger.warning(
+                self._runtime.logger.warning(
                     "Per-file timeout reached for %s, skipping remaining engines",
                     _diagnostic_path if _diagnostic_path is not None else file_path,
                 )
@@ -364,7 +352,7 @@ class TextProcessor:
                 timed_out = False
                 try:
                     chunk_results = self._run_engine_detect(
-                        engine, chunk, labels=self.config.ner_labels, deadline=_deadline
+                        engine, chunk, labels=labels, deadline=_deadline
                     )
                 except Exception as e:
                     # Keep what this engine found so far and report the gap.
@@ -417,7 +405,7 @@ class TextProcessor:
             ]:
                 with self._process_lock:
                     self._update_ner_stats(
-                        self.config.ner_stats, processing_time, results
+                        self._runtime.ner_stats, processing_time, results
                     )
                     if self.statistics:
                         self._update_ner_stats(
@@ -435,7 +423,7 @@ class TextProcessor:
                 all_results,
                 file_path,
                 source_text=text,
-                context_chars=self.config.context_chars,
+                context_chars=self._output.context_chars,
                 deadline=_deadline,
                 on_whitelist_error=lambda reason: self._add_error(
                     reason, file_path, error_callback
@@ -564,7 +552,7 @@ class TextProcessor:
         # Notify the vector engine of the current file so that indexed chunks
         # carry the correct file path and hash (enables cross-document analysis
         # and incremental-scan support).
-        if self.config.vector_save_index:
+        if self._engine_config.vector_save_index:
             for engine in self.engines:
                 if engine.name == "vector-search" and hasattr(
                     engine, "set_current_file"
@@ -588,16 +576,18 @@ class TextProcessor:
             ext, full_path, mime_type
         )
 
-        local_image = image_privacy.enabled(self.config, ext)
+        local_image = image_privacy.enabled(self._scan, ext)
         if processor is None and not local_image:
-            if self.config.verbose:
-                self.config.logger.debug(f"Skipping unsupported file type: {full_path}")
+            if self._runtime.verbose:
+                self._runtime.logger.debug(
+                    f"Skipping unsupported file type: {full_path}"
+                )
             return outcome(FileStatus.UNSUPPORTED)
 
         is_msg = isinstance(processor, MsgProcessor)
         diagnostic_path = "<IMAGE>" if local_image else "<MSG>" if is_msg else full_path
         file_start_time = time.monotonic()
-        file_timeout = self.config.max_processing_time_seconds
+        file_timeout = self._scan.max_processing_time_seconds
         deadline = file_start_time + file_timeout if file_timeout > 0 else None
 
         try:
@@ -608,10 +598,10 @@ class TextProcessor:
             # Handle image files with PydanticAI engine (supports multimodal)
             if isinstance(processor, ImageProcessor):
                 if (
-                    self.config.use_multimodal
-                    or self.config.use_pydantic_ai
-                    or self.config.use_ollama
-                    or self.config.use_openai_compatible
+                    self._engine_config.use_multimodal
+                    or self._engine_config.use_pydantic_ai
+                    or self._engine_config.use_ollama
+                    or self._engine_config.use_openai_compatible
                 ):
                     # Get PydanticAI engine (handles multimodal detection)
                     pydantic_ai_engine = None
@@ -626,7 +616,7 @@ class TextProcessor:
                             results = self._run_engine_detect(
                                 pydantic_ai_engine,
                                 "",
-                                labels=self.config.ner_labels,
+                                labels=list(self._engine_config.ner_labels),
                                 image_path=full_path,
                             )
                         except EngineError as e:
@@ -648,19 +638,19 @@ class TextProcessor:
                             )
                             if reported:
                                 return outcome(FileStatus.PARTIAL)
-                        if self.config.verbose:
-                            self.config.logger.debug(
+                        if self._runtime.verbose:
+                            self._runtime.logger.debug(
                                 f"Processed image with PydanticAI engine: {full_path}"
                             )
                         return outcome(FileStatus.COMPLETE)
                     else:
-                        if self.config.verbose:
-                            self.config.logger.debug(
+                        if self._runtime.verbose:
+                            self._runtime.logger.debug(
                                 f"PydanticAI engine not available, skipping image: {full_path}"
                             )
                 else:
-                    if self.config.verbose:
-                        self.config.logger.debug(
+                    if self._runtime.verbose:
+                        self._runtime.logger.debug(
                             f"Multimodal detection not enabled, skipping image: {full_path}"
                         )
                 return outcome(FileStatus.UNSUPPORTED)
@@ -682,7 +672,7 @@ class TextProcessor:
                 # Iterator-based processor (PDF, SQLite, MBOX, ZIP)
                 for text_chunk in result:
                     if deadline and time.monotonic() > deadline:
-                        self.config.logger.warning(
+                        self._runtime.logger.warning(
                             f"Per-file timeout ({file_timeout}s) reached during text extraction: {diagnostic_path}"
                         )
                         report_error(_TIMEOUT_ERROR, full_path)
@@ -697,8 +687,8 @@ class TextProcessor:
                             _diagnostic_path=diagnostic_path if is_msg else None,
                         )
 
-            if self.config.verbose and not reported:
-                self.config.logger.debug(f"Successfully processed: {diagnostic_path}")
+            if self._runtime.verbose and not reported:
+                self._runtime.logger.debug(f"Successfully processed: {diagnostic_path}")
 
             if reported:
                 return outcome(FileStatus.PARTIAL)
@@ -708,27 +698,27 @@ class TextProcessor:
 
         except docx.opc.exceptions.PackageNotFoundError:
             error_msg = "DOCX Empty Or Protected"
-            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
+            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except UnicodeDecodeError:
             error_msg = "Unicode Decode Error"
-            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
+            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except PermissionError:
             error_msg = "Permission denied"
-            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
+            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except FileNotFoundError:
             error_msg = "File not found"
-            self.config.logger.warning(f"{error_msg}: {diagnostic_path}")
+            self._runtime.logger.warning(f"{error_msg}: {diagnostic_path}")
             return fail(error_msg)
         except Exception as excpt:
             error_msg = f"Unexpected error: {type(excpt).__name__}"
             if not is_msg and not local_image:
                 error_msg += f": {excpt}"
-            self.config.logger.error(
+            self._runtime.logger.error(
                 f"{error_msg}: {diagnostic_path}",
-                exc_info=self.config.verbose and not is_msg and not local_image,
+                exc_info=self._runtime.verbose and not is_msg and not local_image,
             )
             return fail(error_msg)
 
@@ -741,7 +731,7 @@ class TextProcessor:
     ) -> None:
         if not any(engine.name in _LOCAL_TEXT_ENGINES for engine in self.engines):
             skip_counters.record_skip("image_no_local_text_engine")
-        signals = image_privacy.signals(Path(path), ext, self.config, deadline)
+        signals = image_privacy.signals(Path(path), ext, self._scan, deadline)
         for index, signal in enumerate(signals):
             if index >= 1024:
                 skip_counters.record_skip("image_signal_limit")
@@ -802,7 +792,7 @@ class TextProcessor:
                 try:
                     engine.finalize()
                 except Exception as exc:
-                    self.config.logger.warning(
+                    self._runtime.logger.warning(
                         f"Engine '{engine.name}' finalize error: {exc}"
                     )
 

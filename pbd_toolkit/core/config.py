@@ -1,24 +1,8 @@
-"""Configuration management for the pbD Toolkit.
+"""Build immutable, component-specific settings from the legacy Config facade.
 
-Design rationale – sub-config grouping
----------------------------------------
-``Config`` is the single dependency-injection object passed through the entire call
-stack (CLI → scanner → processor → engines → writers).  To keep it manageable it
-groups related fields into three typed sub-configs:
-
-  ``scan``   – file discovery and safety limits (paths, timeouts, size caps)
-  ``engine`` – detection engine selection and tuning (API URLs, models, thresholds)
-  ``output`` – result formatting and streaming (output path, deduplication, chunking)
-
-All fields remain accessible at the top level for backward compatibility; ``__post_init__``
-syncs them into the sub-config objects via ``_sync_sub_configs``.  This means callers
-that were written before the sub-config refactor continue to work unchanged.
-
-Configuration precedence (highest → lowest):
-  1. CLI flags  – explicit user intent; never overridden
-  2. Config file (--config) – operator defaults for recurring scans
-  3. Environment variables (PBD_TOOLKIT_*, PBD_LOG_LEVEL, PBD_OUTPUT_DIR)
-  4. Hardcoded defaults below – safe for first-run without any configuration
+ScanOptions resolves CLI, profile, configuration file and API inputs. Config
+owns the flat, writable compatibility fields while models and runtime resources
+are prepared. Consumers take a scoped snapshot at their setup boundary.
 """
 
 from __future__ import annotations
@@ -28,9 +12,10 @@ import json
 import logging
 import os
 import re
-from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, fields
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from gliner import GLiNER
@@ -55,7 +40,7 @@ class NerStats:
     errors: int = 0
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class ScanConfig:
     """File discovery and safety-limit parameters for a scan run."""
 
@@ -81,7 +66,11 @@ class ScanConfig:
     # that the scanner does not exhaust OS file descriptors on deep directory trees.
     max_pending_futures: int = 512
     # Glob patterns for files/directories to skip during scanning.
-    exclude_patterns: list[str] = field(default_factory=list)
+    exclude_patterns: tuple[str, ...] = ()
+    max_whitelist_regex_len: int = field(default=500, metadata={"export": False})
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "exclude_patterns", tuple(self.exclude_patterns))
 
     def validate_path(
         self, translate: Callable[[str], str] | None = None
@@ -144,7 +133,7 @@ class ScanConfig:
             return False, f"Path validation error: {str(e)}"
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class EngineConfig:
     """Configuration related to detection engines."""
 
@@ -167,7 +156,7 @@ class EngineConfig:
 
     # OpenAI-compatible
     openai_api_base: str = "https://api.openai.com/v1"
-    openai_api_key: str | None = None
+    openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str = "gpt-4o-mini"
     openai_timeout: int = 30  # seconds; network API; 30 s is P99 for most providers
 
@@ -175,14 +164,14 @@ class EngineConfig:
     # base64-encoded data URLs, which are substantially larger than text prompts
     # and cause higher network and server processing latency.
     multimodal_api_base: str | None = None
-    multimodal_api_key: str | None = None
+    multimodal_api_key: str | None = field(default=None, repr=False)
     multimodal_model: str = "gpt-4-vision-preview"
     multimodal_timeout: int = 60
 
     # PydanticAI unified engine
     pydantic_ai_provider: str = "openai"
     pydantic_ai_model: str | None = None
-    pydantic_ai_api_key: str | None = None
+    pydantic_ai_api_key: str | None = field(default=None, repr=False)
     pydantic_ai_base_url: str | None = None
 
     # LLM retry
@@ -200,10 +189,43 @@ class EngineConfig:
     vector_index_store_text: bool = True
 
     # Concurrency
-    engine_concurrency_limits: dict[str, int] = field(default_factory=dict)
+    engine_concurrency_limits: Mapping[str, int] = field(default_factory=dict)
+
+    # Detection inputs and diagnostics are deliberately excluded from export.
+    regex_pattern: re.Pattern | None = field(
+        default=None, repr=False, metadata={"export": False}
+    )
+    ner_model: GLiNER | None = field(
+        default=None, repr=False, metadata={"export": False}
+    )
+    ner_labels: tuple[str, ...] = field(default=(), metadata={"export": False})
+    ner_threshold: float = field(
+        default=constants.NER_THRESHOLD, metadata={"export": False}
+    )
+    ner_label_thresholds: Mapping[str, float] = field(
+        default_factory=dict, metadata={"export": False}
+    )
+    ollama_labels: tuple[Mapping[str, str], ...] = field(
+        default=(), metadata={"export": False}
+    )
+    logger: logging.Logger | None = field(
+        default=None, repr=False, metadata={"export": False}
+    )
+    verbose: bool = field(default=False, metadata={"export": False})
+
+    def __post_init__(self) -> None:
+        # Own the backing dictionaries. A proxy alone would track changes to the caller's dict.
+        object.__setattr__(self, "ner_labels", tuple(self.ner_labels))
+        object.__setattr__(
+            self,
+            "ollama_labels",
+            tuple(MappingProxyType(dict(label)) for label in self.ollama_labels),
+        )
+        for name in ("engine_concurrency_limits", "ner_label_thresholds"):
+            object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class OutputConfig:
     """Configuration related to output and processing behaviour."""
 
@@ -215,9 +237,12 @@ class OutputConfig:
     context_chars: int = 0
     analytics_enabled: bool = False
     analytics_db_path: str = ".pbd_analytics.db"
+    min_severity: str | None = field(default=None, metadata={"export": False})
+    fail_on_severity: str | None = field(default=None, metadata={"export": False})
+    dedup_max_entries: int = field(default=500_000, metadata={"export": False})
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class RuntimeConfig:
     """Runtime services shared across components: logging, verbosity, CSV sink.
 
@@ -231,69 +256,19 @@ class RuntimeConfig:
     csv_writer: CsvRowWriter | None = field(default=None)
     csv_file_handle: object | None = field(default=None)
 
-
-def _build_sub_config_fields() -> dict[str, tuple[str, ...]]:
-    """Derive sub-config field mappings from dataclass introspection.
-
-    Adding a new field to a sub-config only requires adding it to the
-    sub-config dataclass and the top-level Config —
-    ``_sync_sub_configs()`` needs no manual update.
-    """
-    import dataclasses as _dc
-
-    return {
-        "scan": tuple(f.name for f in _dc.fields(ScanConfig)),
-        "engine": tuple(f.name for f in _dc.fields(EngineConfig)),
-        "output": tuple(f.name for f in _dc.fields(OutputConfig)),
-        "runtime": tuple(f.name for f in _dc.fields(RuntimeConfig)),
-    }
-
-
-def _build_field_to_sub_config() -> dict[str, str]:
-    """Reverse index: top-level field name -> owning sub-config attribute name.
-
-    Used by ``Config.__setattr__`` to keep the sub-configs live-synced whenever
-    a mirrored top-level field is assigned, including after construction
-    (e.g. ``config.verbose = True`` or config-file/CLI post-processing).
-    """
-    mapping: dict[str, str] = {}
-    for sub_attr, field_names in _build_sub_config_fields().items():
-        for name in field_names:
-            mapping[name] = sub_attr
-    return mapping
-
-
-_SUB_CONFIG_FIELDS = _build_sub_config_fields()
-_FIELD_TO_SUBCONFIG = _build_field_to_sub_config()
-_SUB_CONFIG_ATTRS = frozenset(_SUB_CONFIG_FIELDS.keys())
+    ner_stats: NerStats = field(default_factory=NerStats)
+    _: Callable[[str], str] = field(default=lambda x: x, repr=False)
 
 
 @dataclass
 class Config:
-    """Configuration object for pbD Toolkit.
+    """Compatibility facade and construction boundary for scan settings.
 
-    This class centralizes all configuration and dependencies,
-    enabling dependency injection and better testability.
-
-    Sub-configs ``scan``, ``engine``, ``output``, and ``runtime`` group related
-    fields. For backward compatibility, all mirrored fields are also exposed
-    as top-level attributes; ``__setattr__`` keeps the sub-config in sync
-    *live*, on every assignment (not just at construction time), so
-    ``config.verbose = True`` after the fact is reflected in
-    ``config.runtime.verbose`` too. This only flows top-level -> sub-config:
-    mutating a sub-config object directly (``config.scan.path = ...``) does
-    not update the top-level mirror, so prefer setting the top-level
-    attribute when both need to stay consistent.
+    Legacy callers can still assign flat attributes. Each group is built on
+    demand from these fields, so no second copy needs synchronisation. A group
+    already passed to a component stays stable when the facade changes.
+    Runtime services such as loggers, models and counters retain their identity.
     """
-
-    # Grouped configuration. Must be declared before any field they mirror,
-    # since the dataclass-generated __init__ assigns fields in declaration
-    # order and __setattr__ needs the target sub-config object to already
-    # exist when a mirrored field (e.g. ``path``, ``verbose``) is set.
-    scan: ScanConfig = field(default_factory=ScanConfig)
-    engine: EngineConfig = field(default_factory=EngineConfig)
-    output: OutputConfig = field(default_factory=OutputConfig)
-    runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
 
     # CLI Arguments (top-level for convenience)
     path: str = ""
@@ -347,20 +322,20 @@ class Config:
     ollama_model: str = "llama3.2"
     ollama_timeout: int = 30
     openai_api_base: str = "https://api.openai.com/v1"
-    openai_api_key: str | None = None
+    openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str = "gpt-4o-mini"
     openai_timeout: int = 30
 
     # Multimodal engine configuration
     multimodal_api_base: str | None = None
-    multimodal_api_key: str | None = None
+    multimodal_api_key: str | None = field(default=None, repr=False)
     multimodal_model: str = "gpt-4-vision-preview"
     multimodal_timeout: int = 60
 
     # PydanticAI unified engine configuration
     pydantic_ai_provider: str = "openai"  # ollama, openai, anthropic
     pydantic_ai_model: str | None = None  # Auto-determined from provider if None
-    pydantic_ai_api_key: str | None = None
+    pydantic_ai_api_key: str | None = field(default=None, repr=False)
     pydantic_ai_base_url: str | None = None
 
     # Exponential backoff for transient LLM errors (rate limits, 503s).
@@ -435,41 +410,26 @@ class Config:
             # Fallback if translation not set
             self._ = lambda x: x
 
-    def __setattr__(self, name: str, value) -> None:
-        """Set a field and, if it mirrors a sub-config field, sync it live.
+    def _values_for(
+        self, scope: type[ScanConfig | EngineConfig | OutputConfig | RuntimeConfig]
+    ) -> dict[str, Any]:
+        return {f.name: getattr(self, f.name) for f in fields(scope)}
 
-        This is what makes ``config.scan``/``config.engine``/``config.output``/
-        ``config.runtime`` a reliable single source of truth for scoped
-        components (e.g. ``FileScanner`` reading only ``config.scan``): any
-        assignment to a mirrored top-level attribute — at construction time
-        *or* later, such as a config-file/CLI post-processing step — is
-        reflected in the owning sub-config immediately, not just once in
-        ``__post_init__``.
-        """
-        super().__setattr__(name, value)
-        if name in _SUB_CONFIG_ATTRS:
-            return  # assigning a sub-config container itself; nothing to mirror
-        sub_attr = _FIELD_TO_SUBCONFIG.get(name)
-        if sub_attr is None:
-            return
-        sub = self.__dict__.get(sub_attr)
-        if sub is not None:
-            setattr(sub, name, value)
+    @property
+    def scan(self) -> ScanConfig:
+        return ScanConfig(**self._values_for(ScanConfig))
 
-    def _sync_sub_configs(self) -> None:
-        """Force a full top-level -> sub-config resync.
+    @property
+    def engine(self) -> EngineConfig:
+        return EngineConfig(**self._values_for(EngineConfig))
 
-        Kept as a public no-op-in-practice safety net for backward
-        compatibility: ``__setattr__`` already keeps sub-configs live-synced
-        on every assignment, so this is only needed if a sub-config object
-        was replaced wholesale (``config.scan = ScanConfig(...)``) and needs
-        to be repopulated from the current top-level values.
-        """
-        for attr, field_names in _SUB_CONFIG_FIELDS.items():
-            sub = getattr(self, attr)
-            for name in field_names:
-                if hasattr(self, name):
-                    setattr(sub, name, getattr(self, name))
+    @property
+    def output(self) -> OutputConfig:
+        return OutputConfig(**self._values_for(OutputConfig))
+
+    @property
+    def runtime(self) -> RuntimeConfig:
+        return RuntimeConfig(**self._values_for(RuntimeConfig))
 
     def validate_path(self) -> tuple[bool, str | None]:
         """Validate the search path.
@@ -594,7 +554,7 @@ class Config:
 
         # Fail before anything is scanned if images have no chosen destination.
         if config.use_multimodal:
-            config.multimodal_api_base = require_multimodal_base_url(config)
+            config.multimodal_api_base = require_multimodal_base_url(config.engine)
 
         if config.use_regex:
             config._load_regex_pattern()

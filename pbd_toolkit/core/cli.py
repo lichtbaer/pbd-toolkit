@@ -10,7 +10,7 @@ import typer
 # Import existing setup and processing logic
 from pbd_toolkit.core import cli_setup as setup
 from pbd_toolkit.core import constants, i18n
-from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.config import Config, EngineConfig
 from pbd_toolkit.core.config_loader import ConfigLoader
 from pbd_toolkit.core.doctor import run_doctor
 from pbd_toolkit.core.scan_options import ScanOptions
@@ -631,7 +631,8 @@ def scan(
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     # Validate that GLiNER model is loaded if GLiNER is enabled
-    if config_obj.use_ner and config_obj.ner_model is None:
+    engine_config = config_obj.engine
+    if engine_config.use_ner and engine_config.ner_model is None:
         typer.echo(
             translate_func(
                 "GLiNER NER is enabled but model could not be loaded. Please check the error messages above."
@@ -654,8 +655,9 @@ def scan(
         config_obj.csv_file_handle = csv_file_handle = output_writer.file_handle
 
     # Analytics database (optional)
-    _analytics_enabled = args.analytics
-    _analytics_db_path = args.analytics_db
+    output_config = config_obj.output
+    _analytics_enabled = output_config.analytics_enabled
+    _analytics_db_path = output_config.analytics_db_path
     analytics_store = None
     analytics_session_id = None
     if _analytics_enabled:
@@ -664,7 +666,7 @@ def scan(
 
             analytics_store = AnalyticsStore(db_path=_analytics_db_path, logger=logger)
             analytics_session_id = analytics_store.create_session(
-                scan_path=config_obj.path,
+                scan_path=config_obj.scan.path,
                 config_summary=args.summary(),
                 source="cli",
             )
@@ -789,7 +791,7 @@ def scan(
     _webhook_url = args.webhook_url
     if _webhook_url:
         _webhook_result = WebhookHandler(
-            url=_webhook_url, scan_path=str(config_obj.path)
+            url=_webhook_url, scan_path=str(config_obj.scan.path)
         ).handle(run_result, logger=context.logger)
         if not _quiet:
             if _webhook_result.delivered:
@@ -811,7 +813,7 @@ def scan(
     # Console summary
     if not _quiet:
         scan_reporting.print_console_summary(
-            context,
+            context.for_reporting(),
             errors,
             file_risk_scores,
             matches_by_file,
@@ -822,7 +824,7 @@ def scan(
 
     # CI/CD severity gate: exit with code 5 if threshold is exceeded. The runner
     # already computed the decision; the CLI owns the message + exit semantics.
-    _fail_sev = config_obj.fail_on_severity
+    _fail_sev = output_config.fail_on_severity
     if _fail_sev and run_result.findings_above_threshold:
         if not _quiet:
             typer.echo(
@@ -1864,7 +1866,7 @@ def test_pattern(
     if regex_config is not None:
         from pbd_toolkit.core.engines.regex_engine import RegexEngine
 
-        engine = RegexEngine(regex_config)
+        engine = RegexEngine(regex_config.engine)
         if engine.is_available():
             try:
                 results = engine.detect(text)
@@ -1877,10 +1879,7 @@ def test_pattern(
         try:
             from pbd_toolkit.core.engines.gliner_engine import GLiNEREngine
 
-            cfg_obj = type(
-                "C", (), {"ner_threshold": 0.3, "ner_labels": [], "verbose": False}
-            )()
-            engine_ner = GLiNEREngine(cfg_obj)
+            engine_ner = GLiNEREngine(EngineConfig(ner_threshold=0.3))
             if engine_ner.is_available():
                 try:
                     results_ner = engine_ner.detect(text)
@@ -1979,23 +1978,17 @@ def export_config(
     """
     import dataclasses
     import json as _json
+    from collections.abc import Mapping
 
-    from pbd_toolkit.core.config import Config
+    from pbd_toolkit.core.config import OutputConfig, ScanConfig
 
     translate_func = i18n.get_translator()
 
-    # Build a default Config (optionally merged from file)
-    cfg = Config()
+    # Apply flat overrides only to fields in the public export schema.
+    overrides: dict = {}
     if config is not None:
         try:
-            from pbd_toolkit.core.config_loader import ConfigLoader
-
-            file_data = ConfigLoader.load_config(config)
-            for key, value in file_data.items():
-                if hasattr(cfg, key):
-                    # Config.__setattr__ keeps cfg.scan/engine/output/runtime
-                    # live-synced, so no manual resync is needed here.
-                    setattr(cfg, key, value)
+            overrides.update(ConfigLoader.load_config(config))
         except Exception as exc:
             typer.echo(
                 translate_func("Warning: could not load config file: {}").format(exc),
@@ -2012,19 +2005,25 @@ def export_config(
     def _to_dict(dc_instance) -> dict:
         result = {}
         for f in dataclasses.fields(dc_instance):
+            if not f.metadata.get("export", True):
+                continue
+            val = overrides.get(f.name, getattr(dc_instance, f.name))
             if _is_secret_field(f.name):
-                if getattr(dc_instance, f.name):
+                if val:
                     dropped_secrets.append(f.name)
                 continue
-            val = getattr(dc_instance, f.name)
+            if isinstance(val, Mapping):
+                val = dict(val)
+            elif isinstance(val, tuple):
+                val = list(val)
             if isinstance(val, (str, int, float, bool, list, dict, type(None))):
                 result[f.name] = val
         return result
 
     export_data = {
-        "scan": _to_dict(cfg.scan),
-        "engine": _to_dict(cfg.engine),
-        "output": _to_dict(cfg.output),
+        "scan": _to_dict(ScanConfig()),
+        "engine": _to_dict(EngineConfig()),
+        "output": _to_dict(OutputConfig()),
     }
     if dropped_secrets:
         typer.echo(

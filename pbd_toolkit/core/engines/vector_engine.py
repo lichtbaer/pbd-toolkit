@@ -34,8 +34,12 @@ from __future__ import annotations
 
 import threading
 
-from pbd_toolkit.core.config import Config
-from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.config import EngineConfig
+from pbd_toolkit.core.engines.base import (
+    DetectionResult,
+    EngineContext,
+    engine_settings,
+)
 from pbd_toolkit.core.exceptions import EngineError
 from pbd_toolkit.core.indexer.document_indexer import DocumentIndexer, faiss_available
 
@@ -65,7 +69,8 @@ class VectorEngine:
     name = "vector-search"
     thread_safe = True
 
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: EngineConfig | EngineContext) -> None:
+        config = engine_settings(config)
         self.config = config
         self.enabled: bool = bool(getattr(config, "use_vector_search", False))
         self.triage_mode: bool = bool(getattr(config, "use_vector_triage", False))

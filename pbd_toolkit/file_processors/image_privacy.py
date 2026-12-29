@@ -26,7 +26,7 @@ from pbd_toolkit.file_processors.image_processor import ImageProcessor
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
 
-    from pbd_toolkit.core.config import Config
+    from pbd_toolkit.core.config import ScanConfig
 
 _DICOM = {".dcm", ".dicom"}
 _HEIF = {".heic", ".heif"}
@@ -49,7 +49,7 @@ _SVG_URL = re.compile(r"\burl\s*\(", re.IGNORECASE)
 MAX_TEXT = 65536
 
 
-def enabled(config: Config, ext: str) -> bool:
+def enabled(config: ScanConfig, ext: str) -> bool:
     return ext.lower() in _EXTENSIONS and any(
         getattr(config, key, False) is True
         for key in ("image_privacy", "image_ocr", "image_faces")
@@ -276,7 +276,7 @@ def _overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool
 
 def _pixels(
     image: Image.Image,
-    config: Config,
+    config: ScanConfig,
     deadline: float | None,
     page: int,
     prefix: str = "",
@@ -318,7 +318,7 @@ def _pixels(
             record_skip("image_faces_failed")
 
 
-def _dicom(path: Path, config: Config, deadline: float | None) -> Iterator[Signal]:
+def _dicom(path: Path, config: ScanConfig, deadline: float | None) -> Iterator[Signal]:
     """Part 10 single-frame uncompressed monochrome images. Preserve tags on pixel errors."""
     import pydicom
     from pydicom.filereader import read_file_meta_info
@@ -381,7 +381,7 @@ def _dicom(path: Path, config: Config, deadline: float | None) -> Iterator[Signa
 
 
 def _raster(
-    image: ImageFile.ImageFile, config: Config, deadline: float | None
+    image: ImageFile.ImageFile, config: ScanConfig, deadline: float | None
 ) -> Iterator[Signal]:
     for index in range(_MAX_FRAMES + 1):
         if deadline is not None and time.monotonic() >= deadline:
@@ -401,7 +401,7 @@ def _raster(
 
 def _page(
     image: ImageFile.ImageFile,
-    config: Config,
+    config: ScanConfig,
     deadline: float | None,
     page: int,
     prefix: str = "",
@@ -444,7 +444,7 @@ def _svg_text(node: Element, deadline: float | None) -> Iterator[str]:
     yield "".join(parts).strip()
 
 
-def _svg(data: bytes, config: Config, deadline: float | None) -> Iterator[Signal]:
+def _svg(data: bytes, config: ScanConfig, deadline: float | None) -> Iterator[Signal]:
     """Read XML text and inline raster payloads, never resolve links or execute SVG."""
     root = fromstring(data, forbid_dtd=True)
     if root.tag.rsplit("}", 1)[-1] != "svg":
@@ -501,7 +501,7 @@ def _svg(data: bytes, config: Config, deadline: float | None) -> Iterator[Signal
 
 
 def _extra(
-    data: bytes, ext: str, config: Config, deadline: float | None
+    data: bytes, ext: str, config: ScanConfig, deadline: float | None
 ) -> Iterator[Signal]:
     parts: Iterator[image_containers.Field | Image.Image]
     if ext == ".raw":
@@ -522,7 +522,7 @@ def _extra(
 
 
 def signals(
-    path: Path, ext: str, config: Config, deadline: float | None
+    path: Path, ext: str, config: ScanConfig, deadline: float | None
 ) -> Iterator[Signal]:
     """Read only within the scan root. Isolate parser failures from other files."""
     yield Signal("filename", path.stem)

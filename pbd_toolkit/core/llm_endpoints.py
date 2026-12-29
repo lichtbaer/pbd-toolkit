@@ -9,20 +9,23 @@ endpoint for images, and enabling image detection never redirects text.
 from __future__ import annotations
 
 import ipaddress
-from typing import Any
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from pbd_toolkit.core.exceptions import ConfigurationError
+
+if TYPE_CHECKING:
+    from pbd_toolkit.core.config import EngineConfig
 
 DEFAULT_OPENAI_API_BASE = "https://api.openai.com/v1"
 _DEFAULT_ANTHROPIC_API_BASE = "https://api.anthropic.com"
 
 
-def _flag(config: Any, name: str) -> bool:
+def _flag(config: EngineConfig, name: str) -> bool:
     return bool(getattr(config, name, False))
 
 
-def text_llm_selected(config: Any) -> bool:
+def text_llm_selected(config: EngineConfig) -> bool:
     """Return True if an LLM engine was selected for text, not just for images."""
     return (
         _flag(config, "use_ollama")
@@ -31,7 +34,7 @@ def text_llm_selected(config: Any) -> bool:
     )
 
 
-def text_provider(config: Any) -> str:
+def text_provider(config: EngineConfig) -> str:
     """Return the provider used for text (``ollama``, ``openai``, ``anthropic``)."""
     if _flag(config, "use_ollama"):
         return "ollama"
@@ -40,7 +43,7 @@ def text_provider(config: Any) -> str:
     return "openai"
 
 
-def text_base_url(config: Any) -> str | None:
+def text_base_url(config: EngineConfig) -> str | None:
     """Return the base URL for text, or None if the provider default applies.
 
     With ``--multimodal`` as the only LLM option, text uses the image endpoint;
@@ -65,7 +68,7 @@ def text_base_url(config: Any) -> str | None:
     return getattr(config, "pydantic_ai_base_url", None)
 
 
-def multimodal_base_url(config: Any) -> str | None:
+def multimodal_base_url(config: EngineConfig) -> str | None:
     """Return the endpoint for images, or None if the user did not choose one.
 
     Order: ``--multimodal-api-base``, a non-default ``--openai-api-base``, then the
@@ -85,7 +88,7 @@ def multimodal_base_url(config: Any) -> str | None:
     return None
 
 
-def require_multimodal_base_url(config: Any) -> str:
+def require_multimodal_base_url(config: EngineConfig) -> str:
     """Return the endpoint for images.
 
     Raises:
@@ -112,7 +115,7 @@ def _remote_host(url: str) -> str | None:
         return host
 
 
-def remote_destinations(config: Any) -> list[tuple[str, str]]:
+def remote_destinations(config: EngineConfig) -> list[tuple[str, str]]:
     """List ``(content, host)`` for every other machine that receives scanned data."""
     targets: list[tuple[str, str | None]] = []
     if text_llm_selected(config) or _flag(config, "use_multimodal"):

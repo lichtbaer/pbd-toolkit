@@ -91,11 +91,13 @@ def run_benchmark(
         cfg = _lct()
         regex_entries = cfg.get("regex", [])
         if regex_entries:
-            from pbd_toolkit.core.config import Config
+            from pbd_toolkit.core.config import EngineConfig
             from pbd_toolkit.core.engines.regex_engine import RegexEngine
 
             engine = RegexEngine(
-                Config(use_regex=True, regex_pattern=compile_regex_rules(regex_entries))
+                EngineConfig(
+                    use_regex=True, regex_pattern=compile_regex_rules(regex_entries)
+                )
             )
             t0 = time.perf_counter()
             matches = engine.detect(text)

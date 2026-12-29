@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, TextIO
 
-from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.config import Config, OutputConfig
 from pbd_toolkit.core.coverage import ScanCoverage
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.statistics import Statistics
@@ -16,6 +17,22 @@ from pbd_toolkit.core.writers import OutputWriter
 
 if TYPE_CHECKING:
     from pbd_toolkit.core.protocols import CsvRowWriter
+
+
+@dataclass(frozen=True, slots=True)
+class ReportingContext:
+    """Output settings, public scan metadata and the services used by reports."""
+
+    output: OutputConfig
+    scan_path: str
+    methods: Mapping[str, bool]
+    logger: logging.Logger
+    statistics: Statistics
+    coverage: ScanCoverage
+    match_container: PiiMatchContainer
+    output_writer: OutputWriter | None
+    output_file_path: str | None
+    _: Callable[[str], str]
 
 
 @dataclass
@@ -125,6 +142,32 @@ class ApplicationContext:
             csv_file_handle=csv_file_handle,
             output_format=output_format,
             output_file_path=output_file_path,
+        )
+
+    def for_reporting(self) -> ReportingContext:
+        """Snapshot the report's method flags without exposing models or credentials."""
+        engine = self.config.engine
+        return ReportingContext(
+            output=self.config.output,
+            scan_path=self.config.scan.path,
+            methods=MappingProxyType(
+                {
+                    "regex": engine.use_regex,
+                    "ner": engine.use_ner,
+                    "spacy_ner": engine.use_spacy_ner,
+                    "ollama": engine.use_ollama,
+                    "openai_compatible": engine.use_openai_compatible,
+                    "multimodal": engine.use_multimodal,
+                    "pydantic_ai": engine.use_pydantic_ai,
+                }
+            ),
+            logger=self.logger,
+            statistics=self.statistics,
+            coverage=self.coverage,
+            match_container=self.match_container,
+            output_writer=self.output_writer,
+            output_file_path=self.output_file_path,
+            _=self.translate_func,
         )
 
     def _(self, text: str) -> str:

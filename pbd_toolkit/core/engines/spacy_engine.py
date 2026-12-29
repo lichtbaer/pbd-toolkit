@@ -2,8 +2,12 @@
 
 import logging
 
-from pbd_toolkit.core.config import Config
-from pbd_toolkit.core.engines.base import DetectionResult
+from pbd_toolkit.core.config import EngineConfig
+from pbd_toolkit.core.engines.base import (
+    DetectionResult,
+    EngineContext,
+    engine_settings,
+)
 from pbd_toolkit.core.exceptions import EngineError
 
 
@@ -20,12 +24,13 @@ class SpacyNEREngine:
     # spaCy models are not reliably thread-safe; prefer serialized access (or nlp.pipe with n_process).
     thread_safe = False
 
-    def __init__(self, config: Config):
+    def __init__(self, config: EngineConfig | EngineContext):
         """Initialize spaCy NER engine.
 
         Args:
             config: Configuration object with spaCy settings
         """
+        config = engine_settings(config)
         self.config = config
         self.logger = getattr(config, "logger", None) or logging.getLogger(__name__)
         self.enabled = getattr(config, "use_spacy_ner", False)

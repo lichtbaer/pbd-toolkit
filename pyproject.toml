@@ -227,7 +227,6 @@ disallow_untyped_defs = false
 [[tool.mypy.overrides]]
 module = [
   "pbd_toolkit.core.config",
-  "pbd_toolkit.core.scanner",
   "pbd_toolkit.core.processor",
   "pbd_toolkit.core.engines.pydantic_ai_engine",
   "pbd_toolkit.core.engines.vector_engine",

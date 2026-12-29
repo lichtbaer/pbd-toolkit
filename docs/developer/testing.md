@@ -41,12 +41,12 @@ The `dev` extra installs, besides pytest and pytest-cov:
 
 ### Config in tests
 
-Prefer the `make_config(**overrides)` / `real_config` fixtures from
-`tests/conftest.py`, which build a **real** `Config` with a recording logger
-(`config.logger.handlers[0].messages(logging.WARNING)`), over the legacy
-`mock_config` fixture. The Mock has to be kept in sync with `Config` by hand
-and silently drifts; the real object also exercises the `__setattr__`
-mirroring into `config.scan` / `config.runtime`.
+Use the `make_config(**overrides)` or `real_config` fixture from
+`tests/conftest.py` for a real `Config` with a recording logger
+(`config.logger.handlers[0].messages(logging.WARNING)`). Set overrides
+before taking a snapshot such as `config.scan` or `config.engine`.
+For a unit test that needs only one group, construct that group directly.
+Use `dataclasses.replace` to vary an immutable setting between cases.
 
 ## Running Tests
 

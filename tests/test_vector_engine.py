@@ -211,7 +211,7 @@ class TestConstruction:
         )
         engine = VectorEngine(cfg)
 
-        assert engine.config is cfg
+        assert engine.config == cfg.engine
         assert engine.enabled is True
         assert engine.triage_mode is True
         assert isinstance(engine._indexer, DocumentIndexer)

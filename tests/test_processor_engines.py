@@ -13,7 +13,7 @@ class TestTextProcessorWithEngines:
 
     def test_processor_initializes_engines(self):
         """Test that processor initializes engines from registry."""
-        mock_config = Mock(spec=Config)
+        mock_config = Config()
         mock_config.use_regex = True
         mock_config.use_ner = False
         mock_config.regex_pattern = compile_regex_rules(
@@ -35,7 +35,7 @@ class TestTextProcessorWithEngines:
 
     def test_processor_processes_with_multiple_engines(self):
         """Test processor with multiple engines."""
-        mock_config = Mock(spec=Config)
+        mock_config = Config()
         mock_config.use_regex = True
         mock_config.use_ner = True
         mock_config.regex_pattern = compile_regex_rules(
@@ -65,7 +65,7 @@ class TestTextProcessorWithEngines:
 
     def test_processor_handles_engine_errors(self):
         """Test processor error handling for engines."""
-        mock_config = Mock(spec=Config)
+        mock_config = Config()
         mock_config.use_ner = True
         mock_config.use_regex = False
         mock_config.ner_model = Mock()

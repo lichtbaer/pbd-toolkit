@@ -50,35 +50,40 @@ The [API cache](../user-guide/api-server.md#incremental-scans) is local to
 the service. Both entry points use the same file eligibility checks and
 scan fingerprint in `core/scan_cache.py`. Only the CLI accepts a cache path.
 
-**Scoped sub-configs.** `Config` groups related fields into four typed,
-immutable-in-spirit sub-configs so individual components can depend on only
-the settings they actually need instead of the entire object:
+### Scoped configuration
 
-- `config.scan` (`ScanConfig`) — file discovery and safety limits (path,
-  excludes, size/time caps, magic detection). Owns `validate_path()` /
-  `validate_file_path()`.
-- `config.engine` (`EngineConfig`) — detection engine selection and tuning
-  (models, API URLs, thresholds).
-- `config.output` (`OutputConfig`) — result formatting and streaming
-  (output path, deduplication, chunking, analytics).
-- `config.runtime` (`RuntimeConfig`) — cross-cutting runtime services:
-  logger, verbosity, CSV sink.
+`Config` keeps the writable fields used by existing Python callers during
+setup. Each of its four properties returns a frozen snapshot. Read the
+property once when constructing a component. Later changes to the facade
+affect future snapshots only.
 
-Every sub-config field also exists as a top-level `Config` attribute for
-backward compatibility (e.g. `config.verbose` and `config.runtime.verbose`
-are the same value). `Config.__setattr__` keeps the sub-config **live**
-in sync with the top-level mirror on every assignment — at construction
-time and afterwards (e.g. CLI/config-file post-processing that does
-`setattr(cfg, key, value)` in a loop). This only flows top-level ->
-sub-config; mutating a sub-config object directly does not update the
-top-level mirror.
+- `config.scan` (`ScanConfig`) controls discovery, validation, exclusions,
+  resource limits and image processing. `FileScanner` takes these settings
+  and uses the logger and verbosity from the optional runtime argument.
+- `config.engine` (`EngineConfig`) holds the enabled engines, models,
+  thresholds, labels, endpoint settings and diagnostics. Registered engine
+  factories receive this type, including factories in registry snapshots.
+- `config.output` (`OutputConfig`) controls filtering, deduplication,
+  chunking, result formatting and analytics. `ApplicationContext.for_reporting()`
+  combines these settings with the scan path, enabled method flags and
+  reporting services. This keeps model objects and API keys out of reports.
+- `config.runtime` (`RuntimeConfig`) carries the logger, verbosity, CSV
+  handles, translation function and NER counters.
 
-`FileScanner` (`pbd_toolkit/core/scanner.py`) is the first component migrated to depend
-only on `config.scan` and `config.runtime` rather than the full `Config` —
-new low-level components should follow the same pattern rather than reading
-arbitrary top-level `Config` attributes. Engine and output/writer code still
-receive the full `Config` object; narrowing those is tracked as follow-up
-work (see issue #77).
+Collections of settings use tuples and read-only copies of mappings.
+Models, loggers, streams and counters keep their identity so components
+can share the same resources during a scan.
+
+```python
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.scanner import FileScanner
+
+config = Config(path="data", exclude_patterns=["*.bak"])
+scanner = FileScanner(config.scan, runtime=config.runtime)
+config.exclude_patterns.append("*.tmp")
+assert scanner.scan_config.exclude_patterns == ("*.bak",)
+assert config.scan.exclude_patterns == ("*.bak", "*.tmp")
+```
 
 ### File Processing
 
