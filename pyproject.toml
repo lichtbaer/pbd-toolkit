@@ -49,6 +49,7 @@ pbd-toolkit = "pbd_toolkit.core.cli:cli"
 
 [project.optional-dependencies]
 image-privacy = [
+  "tifffile>=2025.1.10,<2026",
   "pydicom>=3.0.1,<4",
   "zxing-cpp>=3.0,<4",
   "pillow-heif>=1.1,<2",

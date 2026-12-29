@@ -391,6 +391,14 @@ class TextProcessor:
                     for r in chunk_results:
                         if getattr(r, "offset", None) is not None:
                             r.offset += base_offset
+                if _image_metadata and engine.name in {"gliner", "spacy-ner"}:
+                    chunk_results = [
+                        r
+                        for r in chunk_results
+                        if image_privacy.plausible_ner(
+                            _image_metadata["image_source"], r.text, r.entity_type
+                        )
+                    ]
                 results.extend(chunk_results)
                 if timed_out:
                     break

@@ -219,7 +219,12 @@ def scan(
     image_faces: bool = typer.Option(
         ScanOptions.image_faces,
         "--image-faces",
-        help="Locate frontal faces locally with OpenCV (includes --image-privacy)",
+        help="Locate frontal and profile faces locally with OpenCV (includes --image-privacy)",
+    ),
+    image_raw_size: str | None = typer.Option(
+        ScanOptions.image_raw_size,
+        "--image-raw-size",
+        help="Dimensions WIDTHxHEIGHT of headerless 16-bit little-endian RGGB files (includes --image-privacy)",
     ),
     # File type detection
     use_magic_detection: bool = typer.Option(

@@ -3065,6 +3065,7 @@ all = [
     { name = "sentence-transformers" },
     { name = "spacy" },
     { name = "striprtf" },
+    { name = "tifffile" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "xlrd" },
     { name = "zxing-cpp" },
@@ -3096,12 +3097,14 @@ image-faces = [
     { name = "opencv-python-headless" },
     { name = "pillow-heif" },
     { name = "pydicom" },
+    { name = "tifffile" },
     { name = "zxing-cpp" },
 ]
 image-privacy = [
     { name = "numpy" },
     { name = "pillow-heif" },
     { name = "pydicom" },
+    { name = "tifffile" },
     { name = "zxing-cpp" },
 ]
 images = [
@@ -3229,6 +3232,7 @@ requires-dist = [
     { name = "striprtf", specifier = "~=0.0.29" },
     { name = "striprtf", marker = "extra == 'all'", specifier = "~=0.0.29" },
     { name = "striprtf", marker = "extra == 'office'", specifier = "~=0.0.29" },
+    { name = "tifffile", marker = "extra == 'image-privacy'", specifier = ">=2025.1.10,<2026" },
     { name = "tqdm", specifier = ">=4.67.3,<4.71.0" },
     { name = "typer", specifier = ">=0.9.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'all'", specifier = ">=0.24.0" },

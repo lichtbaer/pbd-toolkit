@@ -65,6 +65,7 @@ class ScanConfig:
     image_privacy: bool = False
     image_ocr: bool = False
     image_faces: bool = False
+    image_raw_size: str | None = None
     magic_detection_fallback: bool = True
     use_incremental: bool = False
     cache_path: str | None = None
@@ -316,6 +317,7 @@ class Config:
     image_privacy: bool = False
     image_ocr: bool = False
     image_faces: bool = False
+    image_raw_size: str | None = None
     magic_detection_fallback: bool = True
 
     # Dependencies
@@ -536,6 +538,7 @@ class Config:
             use_pydantic_ai=options.pydantic_ai,
             image_privacy=options.image_privacy,
             image_ocr=options.image_ocr,
+            image_raw_size=options.image_raw_size,
             image_faces=options.image_faces,
             use_magic_detection=options.use_magic_detection,
             magic_detection_fallback=options.magic_fallback,
