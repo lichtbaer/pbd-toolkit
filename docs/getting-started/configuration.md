@@ -12,7 +12,10 @@ When the same setting is specified in multiple places, the following precedence 
 4. **Environment variables** (e.g. `OPENAI_API_KEY`, `LANGUAGE`)
 5. **Built-in defaults** — fallback values
 
-In verbose mode (`-v`), the resolved configuration is logged so you can verify which values are active.
+Explicit CLI values take effect even when they equal the built-in default.
+For example, `--text-chunk-size 0` disables chunking even when a profile or
+configuration file sets a positive chunk size. For the REST request fields
+and server-managed cache, see [API scan options](../user-guide/api-server.md#scan-options-and-profiles).
 
 ## Command-Line Configuration
 

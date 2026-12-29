@@ -47,6 +47,7 @@ from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.engines.registry import EngineRegistryLike
 from pbd_toolkit.core.exceptions import EngineError
 from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.scan_options import EngineName
 from pbd_toolkit.core.scanner import FileInfo
 from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.file_processors import FileProcessorRegistry
@@ -177,27 +178,14 @@ class TextProcessor:
         Returns:
             List of engine names to use
         """
-        engines = []
-        if self.config.use_regex:
-            engines.append("regex")
-        if self.config.use_ner:
-            engines.append("gliner")
-        if self.config.use_spacy_ner:
-            engines.append("spacy-ner")
-        if self.config.use_vector_search:
-            engines.append("vector-search")
-        # PydanticAI is the unified LLM backend: it wraps Ollama, OpenAI-compatible APIs,
-        # and multimodal detection behind a single engine interface.  All three legacy CLI
-        # flags funnel into the same engine so that only one LLM connection is opened per
-        # scan and engine-registry complexity stays low.
-        if (
-            self.config.use_pydantic_ai
-            or self.config.use_ollama
-            or self.config.use_openai_compatible
-            or self.config.use_multimodal
-        ):
-            engines.append("pydantic-ai")
-        return engines
+        # Aliases (Ollama, OpenAI and multimodal) share one PydanticAI instance.
+        return list(
+            dict.fromkeys(
+                engine.registry_name
+                for engine in EngineName
+                if getattr(self.config, f"use_{engine.option}")
+            )
+        )
 
     @staticmethod
     def _update_ner_stats(stats, processing_time: float, results: list) -> None:

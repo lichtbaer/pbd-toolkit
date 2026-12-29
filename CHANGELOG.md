@@ -8,6 +8,11 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Changed
 
+- CLI and REST scans share typed options. Explicit values, including false
+  and zero, override profile settings. A supplied REST engine list takes
+  precedence over engines in a profile. CLI-only scan options in a REST
+  request return HTTP 422.
+
 - CSV reports prefix formula-like text with an apostrophe, including phone
   numbers with a leading plus. For unchanged fields in automated imports,
   switch to `--format csv-raw`. Keep raw CSV away from spreadsheets.
@@ -16,6 +21,10 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
   spans consecutive rows with the same key. See the [migration notes](docs/user-guide/output-formats.md).
 
 ### Fixed
+
+- REST scans honor `incremental: true`. The service reuses a private cache
+  until shutdown and reports skipped files in `coverage.files.unchanged`.
+  See [API cache requirements](docs/user-guide/api-server.md#incremental-scans).
 
 - Regex and whitelist timeouts now stop the running search. Scans retain
   completed findings and mark the file as partly scanned. An interrupted

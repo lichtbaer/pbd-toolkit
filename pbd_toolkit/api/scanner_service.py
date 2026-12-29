@@ -17,11 +17,17 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from pbd_toolkit.analytics.store import AnalyticsStore
+from pbd_toolkit.api.scan_options import resolve_api_options
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.scan_options import ScanOptions
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +58,7 @@ class ScannerService:
         )
         self._active: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
+        self._cache_dir: tempfile.TemporaryDirectory[str] | None = None
         # Resolve allowed scan roots to canonical absolute paths.
         if allowed_scan_roots:
             self._allowed_roots = [os.path.realpath(r) for r in allowed_scan_roots]
@@ -90,51 +97,54 @@ class ScannerService:
         )
         raise ValueError(f"Path '{path}' is outside the allowed scan roots.")
 
+    def _cache_path(self) -> str:
+        """A private directory shared only by scans in this service's lifetime."""
+        with self._lock:
+            if self._cache_dir is None:
+                parent = Path(tempfile.gettempdir()).resolve()
+                if any(parent.is_relative_to(root) for root in self._allowed_roots):
+                    raise ValueError(
+                        "Incremental scans require server temporary storage outside the allowed scan roots."
+                    )
+                self._cache_dir = tempfile.TemporaryDirectory(
+                    prefix="pbd-api-", dir=parent
+                )
+            return os.path.join(self._cache_dir.name, "scan.db")
+
     def start_scan(
         self,
         path: str,
         engines: list[str] | None = None,
         profile: str | None = None,
-        deduplicate: bool = False,
-        incremental: bool = False,
-        text_chunk_size: int = 0,
-        min_confidence: float = 0.0,
-        context_chars: int = 0,
+        deduplicate: bool | None = None,
+        incremental: bool | None = None,
+        text_chunk_size: int | None = None,
+        min_confidence: float | None = None,
+        context_chars: int | None = None,
     ) -> str:
-        """Submit a scan job and return the session ID immediately."""
-        # Validate the path and continue with the *resolved* path: validating
-        # one string and scanning another would let a symlink be re-pointed
-        # outside the allowed roots between the check and the scan.
+        """Validate and resolve the request before recording or submitting it."""
         path = self._validate_scan_path(path)
-
-        config_summary = {
-            "engines": engines or ["regex"],
-            "profile": profile,
-            "deduplicate": deduplicate,
-            "incremental": incremental,
-        }
-        session_id = self._store.create_session(
-            scan_path=path,
-            config_summary=config_summary,
-            source="api",
-        )
-
-        with self._lock:
-            self._active[session_id] = {"status": "running"}
-
-        self._executor.submit(
-            self._run_scan,
-            session_id=session_id,
-            path=path,
-            engines=engines or ["regex"],
-            profile=profile,
+        options = resolve_api_options(
+            path,
+            engines,
+            profile,
             deduplicate=deduplicate,
             incremental=incremental,
             text_chunk_size=text_chunk_size,
             min_confidence=min_confidence,
             context_chars=context_chars,
         )
+        if options.incremental:
+            options = replace(options, cache_path=self._cache_path())
 
+        session_id = self._store.create_session(
+            scan_path=path,
+            config_summary=options.summary(),
+            source="api",
+        )
+        with self._lock:
+            self._active[session_id] = {"status": "running"}
+        self._executor.submit(self._run_scan, session_id, options)
         return session_id
 
     def get_active_scans(self) -> dict[str, dict[str, Any]]:
@@ -145,140 +155,36 @@ class ScannerService:
     def shutdown(self) -> None:
         """Wait for running scans to finish."""
         self._executor.shutdown(wait=True)
+        if self._cache_dir is not None:
+            self._cache_dir.cleanup()
+            self._cache_dir = None
 
-    # ------------------------------------------------------------------
-    # Internal
-    # ------------------------------------------------------------------
-
-    def _run_scan(
-        self,
-        session_id: str,
-        path: str,
-        engines: list[str],
-        profile: str | None,
-        deduplicate: bool,
-        incremental: bool,
-        text_chunk_size: int,
-        min_confidence: float,
-        context_chars: int,
-    ) -> None:
-        """Execute the scan pipeline in a worker thread."""
+    def _run_scan(self, session_id: str, options: ScanOptions) -> None:
+        """Execute a resolved scan in a worker using the pinned registries."""
         try:
-            # Validate path
-            if not os.path.isdir(path):
-                self._store.fail_session(session_id, f"Path is not a directory: {path}")
-                return
-
-            # Build CLI-compatible args namespace
-            import argparse
-
-            args = argparse.Namespace(
-                path=path,
-                regex="regex" in engines,
-                ner="gliner" in engines,
-                spacy_ner="spacy" in engines,
-                ollama="ollama" in engines,
-                openai_compatible="openai" in engines,
-                pydantic_ai="pydantic-ai" in engines,
-                vector_search="vector" in engines,
-                multimodal=False,
-                verbose=False,
-                outname=None,
-                whitelist=None,
-                stop_count=None,
-                deduplicate=deduplicate,
-                incremental=incremental,
-                text_chunk_size=text_chunk_size,
-                text_chunk_overlap=200,
-                context_chars=context_chars,
-                min_confidence=min_confidence,
-                format="json",
-                no_header=False,
-                use_magic_detection=False,
-                magic_fallback=True,
-                # Defaults for engine-specific settings
-                spacy_model="de_core_news_lg",
-                ollama_url="http://localhost:11434",
-                ollama_model="llama3.2",
-                openai_api_base="https://api.openai.com/v1",
-                openai_api_key=os.environ.get("OPENAI_API_KEY"),
-                openai_model="gpt-4o-mini",
-                pydantic_ai_provider="openai",
-                pydantic_ai_model=None,
-                pydantic_ai_api_key=None,
-                pydantic_ai_base_url=None,
-                vector_model="sentence-transformers/all-MiniLM-L6-v2",
-                vector_threshold=0.75,
-                vector_save_index=None,
-                vector_load_index=None,
-                vector_custom_exemplars=None,
-                cache_path=None,
-            )
-
-            # Apply the scan profile with the same semantics as the CLI: a
-            # profile value only fills in request values that are still at
-            # their default, explicit request values win.  Profile keys that
-            # have no meaning for an API scan (output format, summary format,
-            # quiet, statistics_mode, mode) are merged but not acted upon.
-            if profile:
-                from pbd_toolkit.core.config_loader import ConfigLoader
-                from pbd_toolkit.core.profiles import get_profile
-
-                args = ConfigLoader.merge_with_args(get_profile(profile), args)
-                deduplicate = bool(getattr(args, "deduplicate", deduplicate))
-                text_chunk_size = int(getattr(args, "text_chunk_size", text_chunk_size))
-                context_chars = int(getattr(args, "context_chars", context_chars))
-                min_confidence = float(getattr(args, "min_confidence", min_confidence))
-
-            scan_logger = logging.getLogger(f"scan.{session_id[:8]}")
-
-            from pbd_toolkit.core.config import Config
             from pbd_toolkit.core.scan_runner import ScanRequest, ScanRunner
 
-            # Create config (this also loads regex patterns, NER models, etc.)
-            config_obj = Config.from_args(
-                args=args,
-                logger=scan_logger,
-                csv_writer=None,
-                csv_file_handle=None,
-                translate_func=lambda x: x,
-            )
-            config_obj.enable_deduplication = deduplicate
-            config_obj.text_chunk_size = text_chunk_size
-            config_obj.text_chunk_overlap = int(
-                getattr(args, "text_chunk_overlap", 200)
-            )
-            config_obj.context_chars = context_chars
-            config_obj.min_confidence = min_confidence
-            min_severity = getattr(args, "min_severity", None)
-            if min_severity:
-                config_obj.min_severity = str(min_severity).upper()
-            fail_on_severity = getattr(args, "fail_on_severity", None)
-            if fail_on_severity:
-                fail_on_severity = str(fail_on_severity).upper()
-                config_obj.fail_on_severity = fail_on_severity
+            if not options.path or not os.path.isdir(options.path):
+                self._store.fail_session(
+                    session_id, f"Path is not a directory: {options.path}"
+                )
+                return
 
-            # Delegate to the shared ScanRunner so the API and the CLI exercise
-            # one orchestration path (issue #76). The API runs each scan inside
-            # its own ThreadPoolExecutor, so the runner stays single-threaded
-            # (worker_count=1). The runner stores the result in the shared store.
+            scan_logger = logging.getLogger(f"scan.{session_id[:8]}")
+            config = Config.from_options(options, logger=scan_logger)
             ScanRunner().run(
-                ScanRequest(
-                    config=config_obj,
+                ScanRequest.from_options(
+                    options,
+                    config=config,
                     logger=scan_logger,
-                    output_writer=None,
-                    output_format="json",
-                    enable_deduplication=deduplicate,
-                    min_confidence=min_confidence,
-                    fail_on_severity=fail_on_severity,
                     worker_count=1,
+                    require_cache=options.incremental,
                     analytics_store=self._store,
                     analytics_session_id=session_id,
                     file_processor_registry=self._file_processor_registry,
                     engine_registry=self._engine_registry,
                 )
             )
-
         except Exception as exc:
             logger.error("Scan %s failed: %s", session_id[:8], exc, exc_info=True)
             try:

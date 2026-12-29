@@ -1,6 +1,5 @@
 """CLI interface using Typer for modern command-line argument parsing."""
 
-import argparse
 import contextlib
 import os
 import re
@@ -14,6 +13,7 @@ from pbd_toolkit.core import constants, i18n
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.config_loader import ConfigLoader
 from pbd_toolkit.core.doctor import run_doctor
+from pbd_toolkit.core.scan_options import ScanOptions
 
 # Create Typer app
 app = typer.Typer(
@@ -45,25 +45,13 @@ def _main(
     """Global CLI options."""
 
 
-def _create_argparse_namespace_from_typer_args(**kwargs) -> argparse.Namespace:
-    """Create an argparse Namespace from Typer arguments.
-
-    This adapter allows us to use existing setup functions that expect argparse.Namespace.
-
-    Args:
-        **kwargs: All Typer command arguments
-
-    Returns:
-        Namespace with attributes matching the Typer arguments
-    """
-    return argparse.Namespace(**kwargs)
-
-
 @app.command()
 def scan(
+    ctx: typer.Context,
     # Optional path (positional or flag). If neither is provided, it can come from --config.
     path: str | None = typer.Argument(
-        None, help="Root directory under which to recursively search for PII"
+        ScanOptions.path,
+        help="Root directory under which to recursively search for PII",
     ),
     path_opt: str | None = typer.Option(
         None,
@@ -72,302 +60,317 @@ def scan(
     ),
     # Analysis methods (at least one required, validated later)
     regex: bool = typer.Option(
-        False, "--regex", help="Use regular expressions for analysis"
+        ScanOptions.regex, "--regex", help="Use regular expressions for analysis"
     ),
     ner: bool = typer.Option(
-        False,
+        ScanOptions.ner,
         "--ner",
         help="Use AI-based Named Entity Recognition for analysis (GLiNER)",
     ),
     # Additional NER engines
     spacy_ner: bool = typer.Option(
-        False, "--spacy-ner", help="Use spaCy NER models for detection"
+        ScanOptions.spacy_ner, "--spacy-ner", help="Use spaCy NER models for detection"
     ),
     spacy_model: str = typer.Option(
-        "de_core_news_lg",
+        ScanOptions.spacy_model,
         "--spacy-model",
         help="spaCy model to use (default: de_core_news_lg)",
         case_sensitive=False,
     ),
     # LLM engines
-    ollama: bool = typer.Option(False, "--ollama", help="Use Ollama LLM for detection"),
+    ollama: bool = typer.Option(
+        ScanOptions.ollama, "--ollama", help="Use Ollama LLM for detection"
+    ),
     ollama_url: str = typer.Option(
-        "http://localhost:11434",
+        ScanOptions.ollama_url,
         "--ollama-url",
         help="Ollama API base URL (default: http://localhost:11434)",
     ),
     ollama_model: str = typer.Option(
-        "llama3.2", "--ollama-model", help="Ollama model to use (default: llama3.2)"
+        ScanOptions.ollama_model,
+        "--ollama-model",
+        help="Ollama model to use (default: llama3.2)",
     ),
     openai_compatible: bool = typer.Option(
-        False, "--openai-compatible", help="Use OpenAI-compatible API for detection"
+        ScanOptions.openai_compatible,
+        "--openai-compatible",
+        help="Use OpenAI-compatible API for detection",
     ),
     openai_api_base: str = typer.Option(
-        "https://api.openai.com/v1",
+        ScanOptions.openai_api_base,
         "--openai-api-base",
         help="OpenAI-compatible API base URL",
     ),
     openai_api_key: str | None = typer.Option(
-        None, "--openai-api-key", help="OpenAI API key (or set OPENAI_API_KEY env var)"
+        ScanOptions.openai_api_key,
+        "--openai-api-key",
+        help="OpenAI API key (or set OPENAI_API_KEY env var)",
     ),
     openai_model: str = typer.Option(
-        "gpt-4o-mini",
+        ScanOptions.openai_model,
         "--openai-model",
         help="OpenAI model to use (default: gpt-4o-mini)",
     ),
     # Multimodal image detection
     multimodal: bool = typer.Option(
-        False, "--multimodal", help="Use multimodal models for image PII detection"
+        ScanOptions.multimodal,
+        "--multimodal",
+        help="Use multimodal models for image PII detection",
     ),
     multimodal_api_base: str | None = typer.Option(
-        None,
+        ScanOptions.multimodal_api_base,
         "--multimodal-api-base",
         help="Endpoint that receives the images; required unless text already uses an OpenAI-compatible endpoint",
     ),
     multimodal_api_key: str | None = typer.Option(
-        None,
+        ScanOptions.multimodal_api_key,
         "--multimodal-api-key",
         help="Multimodal API key (defaults to --openai-api-key or OPENAI_API_KEY)",
     ),
     multimodal_model: str = typer.Option(
-        "gpt-4-vision-preview",
+        ScanOptions.multimodal_model,
         "--multimodal-model",
         help="Multimodal model to use (default: gpt-4-vision-preview)",
     ),
     multimodal_timeout: int = typer.Option(
-        60,
+        ScanOptions.multimodal_timeout,
         "--multimodal-timeout",
         help="Multimodal API timeout in seconds (default: 60)",
     ),
     # PydanticAI unified engine
     pydantic_ai: bool = typer.Option(
-        False,
+        ScanOptions.pydantic_ai,
         "--pydantic-ai",
         help="Use PydanticAI unified LLM engine (recommended, replaces --ollama, --openai-compatible, --multimodal)",
     ),
     pydantic_ai_provider: str = typer.Option(
-        "openai",
+        ScanOptions.pydantic_ai_provider,
         "--pydantic-ai-provider",
         help="LLM provider for PydanticAI (default: openai)",
         case_sensitive=False,
     ),
     pydantic_ai_model: str | None = typer.Option(
-        None,
+        ScanOptions.pydantic_ai_model,
         "--pydantic-ai-model",
         help="Model name for PydanticAI (auto-determined from provider if not specified)",
     ),
     pydantic_ai_api_key: str | None = typer.Option(
-        None,
+        ScanOptions.pydantic_ai_api_key,
         "--pydantic-ai-api-key",
         help="API key for PydanticAI (or use provider-specific env vars)",
     ),
     pydantic_ai_base_url: str | None = typer.Option(
-        None,
+        ScanOptions.pydantic_ai_base_url,
         "--pydantic-ai-base-url",
         help="Base URL for PydanticAI (for custom endpoints)",
     ),
     # Vector search engine
     vector_search: bool = typer.Option(
-        False,
+        ScanOptions.vector_search,
         "--vector-search",
         help="Use vector-based semantic similarity for PII detection (requires: pip install sentence-transformers)",
     ),
     vector_triage: bool = typer.Option(
-        False,
+        ScanOptions.vector_triage,
         "--vector-triage",
         help="Use vector search as a pre-filter: only chunks with a PII signal are forwarded to other engines (saves LLM API calls)",
     ),
     vector_model: str = typer.Option(
-        "sentence-transformers/all-MiniLM-L6-v2",
+        ScanOptions.vector_model,
         "--vector-model",
         help="Sentence-transformers model for vector search (default: all-MiniLM-L6-v2)",
     ),
     vector_threshold: float = typer.Option(
-        0.75,
+        ScanOptions.vector_threshold,
         "--vector-threshold",
         help="Cosine similarity threshold for vector PII detection (default: 0.75)",
     ),
     vector_save_index: str | None = typer.Option(
-        None,
+        ScanOptions.vector_save_index,
         "--vector-save-index",
         help="Path prefix to save the FAISS document index after scanning (enables cross-document analysis)",
     ),
     vector_load_index: str | None = typer.Option(
-        None,
+        ScanOptions.vector_load_index,
         "--vector-load-index",
         help="Path prefix of a previously saved FAISS index to load before scanning",
     ),
     vector_index_no_text: bool = typer.Option(
-        False,
+        ScanOptions.vector_index_no_text,
         "--vector-index-no-text",
         help="Do not store chunk text in the saved index metadata (.meta). Query previews become unavailable, but the index no longer duplicates scanned PII.",
     ),
     vector_custom_exemplars: str | None = typer.Option(
-        None,
+        ScanOptions.vector_custom_exemplars,
         "--vector-custom-exemplars",
         help="Path to a YAML or JSON file with additional PII exemplar categories for vector search. "
         "Existing built-in categories are extended; new names add new detection categories.",
     ),
     # File type detection
     use_magic_detection: bool = typer.Option(
-        False,
+        ScanOptions.use_magic_detection,
         "--use-magic-detection",
         help="Enable file type detection using magic numbers (file headers)",
     ),
     magic_fallback: bool = typer.Option(
-        True,
+        ScanOptions.magic_fallback,
         "--magic-fallback/--no-magic-fallback",
         help="Use magic detection as fallback when extension doesn't match (default: True)",
     ),
     # Optional arguments
     outname: str | None = typer.Option(
-        None,
+        ScanOptions.outname,
         "--outname",
         help="Optional parameter; string which to include in the file name of all output files",
     ),
     whitelist: str | None = typer.Option(
-        None,
+        ScanOptions.whitelist,
         "--whitelist",
         help="Optional parameter; relative path to a text file containing one string per line. These strings will be matched against potential findings to exclude them from the output.",
     ),
     stop_count: int | None = typer.Option(
-        None, "--stop-count", help="Optional parameter; stop analysis after N files"
+        ScanOptions.stop_count,
+        "--stop-count",
+        help="Optional parameter; stop analysis after N files",
     ),
     output_dir: str = typer.Option(
-        "./output/",
+        ScanOptions.output_dir,
         "--output-dir",
         help="Directory for output files (default: ./output/)",
     ),
     format: str | None = typer.Option(
-        None,
+        ScanOptions.format,
         "--format",
         help="Findings format (default csv). Use csv-raw only for machine imports, never for spreadsheets.",
         case_sensitive=False,
     ),
     summary_format: str = typer.Option(
-        "human",
+        ScanOptions.summary_format,
         "--summary-format",
         help="Format for summary output (default: human). Use 'json' for machine-readable output.",
         case_sensitive=False,
     ),
     mode: str = typer.Option(
-        "balanced",
+        ScanOptions.mode,
         "--mode",
         help="Execution mode: safe (low resource), balanced (default), fast (max throughput)",
         case_sensitive=False,
     ),
     jobs: int | None = typer.Option(
-        None,
+        ScanOptions.jobs,
         "--jobs",
         help="Number of parallel file workers (overrides --mode).",
     ),
     no_header: bool = typer.Option(
-        False,
+        ScanOptions.no_header,
         "--no-header",
         help="Omit the findings header in CSV, raw CSV and XLSX reports.",
     ),
     deduplicate: bool = typer.Option(
-        False,
+        ScanOptions.deduplicate,
         "--deduplicate",
         help="Remove duplicate findings with identical text, file, and type across all engines",
     ),
     confidence_fusion: bool = typer.Option(
-        False,
+        ScanOptions.confidence_fusion,
         "--confidence-fusion",
         help="When multiple engines detect the same PII, merge their confidence scores (max + corroboration bonus). Implies deduplication.",
     ),
     structured_validation: bool = typer.Option(
-        True,
+        ScanOptions.structured_validation,
         "--structured-validation/--no-structured-validation",
         help="Checksum-validate structured findings (IBAN, credit card, tax ID, BIC) from all engines, not just regex, discarding invalid ones (default: on).",
     ),
     text_chunk_size: int = typer.Option(
-        0,
+        ScanOptions.text_chunk_size,
         "--text-chunk-size",
         help="Split large texts into overlapping chunks of this size for NER engines (0 = disabled). Recommended: 2000",
     ),
     text_chunk_overlap: int = typer.Option(
-        200,
+        ScanOptions.text_chunk_overlap,
         "--text-chunk-overlap",
         help="Number of characters shared between adjacent text chunks (default: 200)",
     ),
     statistics_mode: bool = typer.Option(
-        False,
+        ScanOptions.statistics_mode,
         "--statistics-mode",
         help="Generate privacy-focused statistics output (aggregated by dimension and module, no PII data)",
     ),
     statistics_strict: bool = typer.Option(
-        False,
+        ScanOptions.statistics_strict,
         "--statistics-strict",
         help="Strict privacy statistics mode: do not keep file paths in memory (some file-unique metrics become null).",
     ),
     statistics_output: str | None = typer.Option(
-        None,
+        ScanOptions.statistics_output,
         "--statistics-output",
         help="Path for statistics JSON output file (default: auto-generated in output directory)",
     ),
     # Confidence filtering
     min_confidence: float = typer.Option(
-        0.0,
+        ScanOptions.min_confidence,
         "--min-confidence",
         help="Minimum confidence score (0.0-1.0) to include a finding. Regex matches without validation default to 0.8, validated matches to 1.0.",
     ),
     # Context extraction
     context_chars: int = typer.Option(
-        0,
+        ScanOptions.context_chars,
         "--context-chars",
         help="Number of surrounding characters to capture around each finding for context (0 = disabled, recommended: 50-100)",
     ),
     # Redaction
     redact: bool = typer.Option(
-        False,
+        ScanOptions.redact,
         "--redact",
         help="Create redacted copies of files with PII replaced by [REDACTED:TYPE] placeholders",
     ),
     redact_dir: str | None = typer.Option(
-        None,
+        ScanOptions.redact_dir,
         "--redact-dir",
         help="Directory for redacted output files (default: output_dir/redacted/)",
     ),
     # Pseudo-anonymization
     pseudonymize: bool = typer.Option(
-        False,
+        ScanOptions.pseudonymize,
         "--pseudonymize",
         help="Create pseudo-anonymized copies with realistic fake values instead of [REDACTED:TYPE]",
     ),
     pseudonymize_dir: str | None = typer.Option(
-        None,
+        ScanOptions.pseudonymize_dir,
         "--pseudonymize-dir",
         help="Directory for pseudo-anonymized output files (default: output_dir/pseudonymized/)",
     ),
     pseudonymize_key_file: str | None = typer.Option(
-        None,
+        ScanOptions.pseudonymize_key_file,
         "--pseudonymize-key-file",
         help="Hex key file that keeps pseudonyms stable across scans (created with mode 0600 if missing). Without it each run uses a fresh random key. Keep it out of the output directory.",
     ),
     # Webhook notification
     webhook_url: str | None = typer.Option(
-        None,
+        ScanOptions.webhook_url,
         "--webhook-url",
         help="POST scan summary as JSON to this URL when the scan completes",
     ),
     # Incremental scanning
     incremental: bool = typer.Option(
-        False,
+        ScanOptions.incremental,
         "--incremental",
         help="Skip files that had no findings in the last complete scan and have not changed since. Changed scan options trigger a full scan.",
     ),
     cache_path: str | None = typer.Option(
-        None,
+        ScanOptions.cache_path,
         "--cache-path",
         help="Path to the incremental scan cache database (default: .pbd_scan_cache.db in the output directory).",
     ),
     # Output options
     verbose: bool = typer.Option(
-        False, "-v", "--verbose", help="Enable verbose output with detailed logging"
+        ScanOptions.verbose,
+        "-v",
+        "--verbose",
+        help="Enable verbose output with detailed logging",
     ),
     quiet: bool = typer.Option(
-        False, "-q", "--quiet", help="Suppress all output except errors"
+        ScanOptions.quiet, "-q", "--quiet", help="Suppress all output except errors"
     ),
     # Config file
     config: Path | None = typer.Option(
@@ -377,30 +380,30 @@ def scan(
     ),
     # Analytics
     analytics: bool = typer.Option(
-        False,
+        ScanOptions.analytics,
         "--analytics",
         help="Persist scan results to an analytics database for dashboards and trend analysis (no PII text stored)",
     ),
     analytics_db: str = typer.Option(
-        ".pbd_analytics.db",
+        ScanOptions.analytics_db,
         "--analytics-db",
         help="Path to the analytics database file (default: .pbd_analytics.db)",
     ),
     # Severity filtering and CI/CD gate
     min_severity: str | None = typer.Option(
-        None,
+        ScanOptions.min_severity,
         "--min-severity",
         help="Only include findings at or above this severity in output: LOW, MEDIUM, HIGH, CRITICAL",
         case_sensitive=False,
     ),
     fail_on_severity: str | None = typer.Option(
-        None,
+        ScanOptions.fail_on_severity,
         "--fail-on-severity",
         help="Exit with code 5 if any finding at or above this severity is found (for CI/CD pipelines): LOW, MEDIUM, HIGH, CRITICAL",
         case_sensitive=False,
     ),
     fail_on_incomplete: bool = typer.Option(
-        False,
+        ScanOptions.fail_on_incomplete,
         "--fail-on-incomplete",
         help="Exit with code 6 if any content was not read: unsupported, failed or partly read files, files without text. Use --exclude for files that do not matter.",
     ),
@@ -412,7 +415,7 @@ def scan(
     ),
     # Scan profile
     profile: str | None = typer.Option(
-        None,
+        ScanOptions.profile,
         "--profile",
         help="Load a built-in scan profile (quick, standard, deep, gdpr-audit, ci, medical, credentials). CLI arguments override profile values.",
         case_sensitive=False,
@@ -430,8 +433,6 @@ def scan(
     env_overrides = ConfigLoader.load_env_overrides()
     if config is None and "config" in env_overrides:
         config = Path(env_overrides["config"])
-    if output_dir == "./output/" and "output_dir" in env_overrides:
-        output_dir = env_overrides["output_dir"]
 
     # Setup language handling
     translate_func = i18n.get_translator()
@@ -446,83 +447,16 @@ def scan(
             err=True,
         )
 
-    # Create argparse-like namespace for compatibility with existing code
-    # Prefer --path over positional PATH (if both are provided).
-    resolved_path = path_opt or path
-
-    typer_args = {
-        "path": resolved_path,
-        "regex": regex,
-        "ner": ner,
-        "spacy_ner": spacy_ner,
-        "spacy_model": spacy_model,
-        "ollama": ollama,
-        "ollama_url": ollama_url,
-        "ollama_model": ollama_model,
-        "openai_compatible": openai_compatible,
-        "openai_api_base": openai_api_base,
-        "openai_api_key": openai_api_key or os.environ.get("OPENAI_API_KEY"),
-        "openai_model": openai_model,
-        "multimodal": multimodal,
-        "multimodal_api_base": multimodal_api_base,
-        "multimodal_api_key": multimodal_api_key,
-        "multimodal_model": multimodal_model,
-        "multimodal_timeout": multimodal_timeout,
-        "pydantic_ai": pydantic_ai,
-        "pydantic_ai_provider": pydantic_ai_provider,
-        "pydantic_ai_model": pydantic_ai_model,
-        "pydantic_ai_api_key": pydantic_ai_api_key,
-        "pydantic_ai_base_url": pydantic_ai_base_url,
-        "vector_search": vector_search,
-        "vector_triage": vector_triage,
-        "vector_model": vector_model,
-        "vector_threshold": vector_threshold,
-        "vector_save_index": vector_save_index,
-        "vector_load_index": vector_load_index,
-        "vector_index_no_text": vector_index_no_text,
-        "vector_custom_exemplars": vector_custom_exemplars,
-        "use_magic_detection": use_magic_detection,
-        "magic_fallback": magic_fallback,
-        "outname": outname,
-        "whitelist": whitelist,
-        "stop_count": stop_count,
-        "output_dir": output_dir,
-        "format": format,
-        "summary_format": summary_format,
-        "mode": mode,
-        "jobs": jobs,
-        "no_header": no_header,
-        "deduplicate": deduplicate,
-        "confidence_fusion": confidence_fusion,
-        "structured_validation": structured_validation,
-        "text_chunk_size": text_chunk_size,
-        "text_chunk_overlap": text_chunk_overlap,
-        "statistics_mode": statistics_mode,
-        "statistics_strict": statistics_strict,
-        "statistics_output": statistics_output,
-        "verbose": verbose,
-        "quiet": quiet,
-        "config": config,
-        "incremental": incremental,
-        "cache_path": cache_path,
-        "redact": redact,
-        "redact_dir": redact_dir,
-        "pseudonymize": pseudonymize,
-        "pseudonymize_dir": pseudonymize_dir,
-        "pseudonymize_key_file": pseudonymize_key_file,
-        "webhook_url": webhook_url,
-        "context_chars": context_chars,
-        "min_confidence": min_confidence,
-        "analytics": analytics,
-        "analytics_db": analytics_db,
-        "min_severity": min_severity.upper() if min_severity else None,
-        "fail_on_severity": fail_on_severity.upper() if fail_on_severity else None,
-        "fail_on_incomplete": fail_on_incomplete,
-        "exclude": list(exclude),
-        "profile": profile,
+    # Typer knows whether a value was supplied, including False and zero.
+    explicit = {
+        name: value
+        for name, value in ctx.params.items()
+        if name not in {"path_opt", "config"}
+        and (source := ctx.get_parameter_source(name)) is not None
+        and source.name == "COMMANDLINE"
     }
-
-    args = _create_argparse_namespace_from_typer_args(**typer_args)
+    if path_opt is not None:
+        explicit["path"] = path_opt
 
     # Deprecation warnings for legacy engine flags.
     if ollama:
@@ -540,30 +474,31 @@ def scan(
             err=True,
         )
 
-    # Load scan profile if provided (applied before config file so config can override)
+    profile_data = {}
     if profile:
         from pbd_toolkit.core.profiles import get_profile
 
         try:
             profile_data = get_profile(profile)
-            args = ConfigLoader.merge_with_args(profile_data, args)
         except ValueError as e:
             typer.echo(translate_func("Profile error: {}").format(e), err=True)
             raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
 
-    # Load config file if provided
-    if config:
-        try:
-            config_data = ConfigLoader.load_config(config)
-            args = ConfigLoader.merge_with_args(config_data, args)
-        except (ValueError, FileNotFoundError, PermissionError) as e:
-            typer.echo(
-                translate_func("Configuration file error: {}").format(e), err=True
-            )
-            raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
+    try:
+        config_data = ConfigLoader.load_config(config) if config else {}
+        env_overrides["openai_api_key"] = os.environ.get("OPENAI_API_KEY")
+        args = ScanOptions.resolve(
+            ConfigLoader.scan_values(env_overrides),
+            ConfigLoader.scan_values(profile_data),
+            ConfigLoader.scan_values(config_data),
+            explicit,
+        )
+    except (ValueError, FileNotFoundError, PermissionError) as e:
+        typer.echo(translate_func("Configuration file error: {}").format(e), err=True)
+        raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
 
     # Ensure a scan path exists (positional PATH, --path, or config file).
-    if not getattr(args, "path", None):
+    if not args.path:
         typer.echo(
             translate_func(
                 "Missing scan path. Provide PATH as positional argument, via --path, or in the config file as 'path'."
@@ -573,7 +508,7 @@ def scan(
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     # --- Early path validation ---
-    scan_path = getattr(args, "path")
+    scan_path = args.path
     if not os.path.exists(scan_path):
         typer.echo(
             translate_func("Scan path does not exist: {}").format(scan_path),
@@ -593,7 +528,7 @@ def scan(
         )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
-    whitelist_arg = getattr(args, "whitelist", None)
+    whitelist_arg = args.whitelist
     if whitelist_arg and not os.path.isfile(whitelist_arg):
         typer.echo(
             translate_func("Whitelist file not found: {}").format(whitelist_arg),
@@ -612,12 +547,7 @@ def scan(
         safe_outname = _re.sub(r"[/\\<>:\"|?*\x00-\x1f]", "_", args.outname)
         outslug += " " + safe_outname
 
-    # Get output directory from args or use default
-    output_dir = (
-        args.output_dir
-        if hasattr(args, "output_dir") and args.output_dir
-        else constants.OUTPUT_DIR
-    )
+    output_dir = args.output_dir or constants.OUTPUT_DIR
     # Ensure output directory ends with separator
     if not output_dir.endswith(os.sep):
         output_dir += os.sep
@@ -625,9 +555,7 @@ def scan(
     # Ensure output directory exists
     os.makedirs(output_dir, exist_ok=True)
 
-    # Get output format from args
-    # Apply the default after merging so explicit --format csv overrides csv-raw.
-    output_format = args.format or "csv"
+    output_format = args.output_format
 
     # Determine file extension and create output file path
     extension_map = {
@@ -643,7 +571,7 @@ def scan(
     output_file_path = output_dir + outslug + "_findings" + extension
 
     # Create output writer
-    include_header = not (hasattr(args, "no_header") and args.no_header)
+    include_header = not args.no_header
     from pbd_toolkit.core.writers import create_output_writer
 
     output_writer = create_output_writer(
@@ -665,8 +593,8 @@ def scan(
 
     # Create configuration
     try:
-        config_obj: Config = setup.create_config(
-            args=args,
+        config_obj = Config.from_options(
+            args,
             logger=logger,
             csv_writer=csv_writer,
             csv_file_handle=csv_file_handle,
@@ -686,33 +614,6 @@ def scan(
         logger.debug("Configuration error details", exc_info=True)
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
 
-    # Apply extra CLI flags to config object
-    _use_fusion = bool(getattr(args, "confidence_fusion", False))
-    config_obj.enable_deduplication = (
-        bool(getattr(args, "deduplicate", False)) or _use_fusion
-    )
-    _chunk_size = getattr(args, "text_chunk_size", 0)
-    if isinstance(_chunk_size, int) and _chunk_size >= 0:
-        config_obj.text_chunk_size = _chunk_size
-    _chunk_overlap = getattr(args, "text_chunk_overlap", 200)
-    if isinstance(_chunk_overlap, int) and _chunk_overlap >= 0:
-        config_obj.text_chunk_overlap = _chunk_overlap
-    _context_chars = getattr(args, "context_chars", 0)
-    if isinstance(_context_chars, int) and _context_chars >= 0:
-        config_obj.context_chars = _context_chars
-    _min_conf = getattr(args, "min_confidence", 0.0)
-    if isinstance(_min_conf, (int, float)):
-        config_obj.min_confidence = float(_min_conf)
-    _min_sev = getattr(args, "min_severity", None)
-    if _min_sev:
-        config_obj.min_severity = _min_sev.upper()
-    _fail_sev = getattr(args, "fail_on_severity", None)
-    if _fail_sev:
-        config_obj.fail_on_severity = _fail_sev.upper()
-    _exclude = getattr(args, "exclude", [])
-    if _exclude:
-        config_obj.exclude_patterns = list(_exclude)
-
     # Validate configuration
     is_valid, error_msg = config_obj.validate_path()
     if not is_valid:
@@ -720,17 +621,7 @@ def scan(
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     # Check if at least one detection method is enabled
-    enabled_methods = [
-        config_obj.use_regex,
-        config_obj.use_ner,
-        config_obj.use_spacy_ner,
-        config_obj.use_ollama,
-        config_obj.use_openai_compatible,
-        getattr(config_obj, "use_multimodal", False),
-        getattr(config_obj, "use_pydantic_ai", False),
-        getattr(config_obj, "use_vector_search", False),
-    ]
-    if not any(enabled_methods):
+    if not args.engines:
         typer.echo(
             translate_func(
                 "At least one detection method must be enabled (--regex, --ner, --spacy-ner, --ollama, --openai-compatible, --multimodal, or --pydantic-ai)."
@@ -749,20 +640,9 @@ def scan(
         )
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
 
-    # Detection-flag interpretation. The shared :class:`~pbd_toolkit.core.scan_runner.ScanRunner`
-    # builds the actual PiiMatchContainer / Statistics / ApplicationContext from
-    # these (and from the config + output wiring assembled above), so the CLI and
-    # the REST API share one orchestration path (issue #76).
-    _dedup_enabled = bool(getattr(args, "deduplicate", False))
-    _fusion_enabled = bool(getattr(args, "confidence_fusion", False))
-    _min_conf_val = config_obj.min_confidence
-    _structured_validation = bool(getattr(args, "structured_validation", True))
-    _statistics_mode = bool(getattr(args, "statistics_mode", False))
-    _statistics_strict = bool(getattr(args, "statistics_strict", False))
-
     # Analytics database (optional)
-    _analytics_enabled = getattr(args, "analytics", False)
-    _analytics_db_path = getattr(args, "analytics_db", ".pbd_analytics.db")
+    _analytics_enabled = args.analytics
+    _analytics_db_path = args.analytics_db
     analytics_store = None
     analytics_session_id = None
     if _analytics_enabled:
@@ -770,27 +650,9 @@ def scan(
             from pbd_toolkit.analytics.store import AnalyticsStore
 
             analytics_store = AnalyticsStore(db_path=_analytics_db_path, logger=logger)
-            config_summary = {
-                "engines": [
-                    name
-                    for name, flag in [
-                        ("regex", config_obj.use_regex),
-                        ("gliner", config_obj.use_ner),
-                        ("spacy", config_obj.use_spacy_ner),
-                        ("ollama", config_obj.use_ollama),
-                        ("openai", config_obj.use_openai_compatible),
-                        ("pydantic-ai", config_obj.use_pydantic_ai),
-                        ("vector", config_obj.use_vector_search),
-                    ]
-                    if flag
-                ],
-                "profile": getattr(args, "profile", None),
-                "deduplicate": config_obj.enable_deduplication,
-                "incremental": config_obj.use_incremental,
-            }
             analytics_session_id = analytics_store.create_session(
                 scan_path=config_obj.path,
-                config_summary=config_summary,
+                config_summary=args.summary(),
                 source="cli",
             )
             logger.info(
@@ -801,9 +663,9 @@ def scan(
 
     # Worker count: CLI mode/jobs flags decide concurrency; the runner owns the
     # executor lifecycle (issue #79).
-    mode_lower = (getattr(args, "mode", "balanced") or "balanced").lower()
+    mode_lower = (args.mode or "balanced").lower()
     cpu_count = os.cpu_count() or 4
-    if getattr(args, "jobs", None):
+    if args.jobs:
         worker_count = max(1, int(args.jobs))
     elif mode_lower == "safe":
         worker_count = 1
@@ -819,31 +681,20 @@ def scan(
 
     try:
         run_result = ScanRunner().run(
-            ScanRequest(
+            ScanRequest.from_options(
+                args,
                 config=config_obj,
                 logger=logger,
                 translate_func=translate_func,
                 output_writer=output_writer,
-                output_format=output_format,
                 output_file_path=output_file_path,
                 output_dir=output_dir,
                 outslug=outslug,
                 csv_writer=csv_writer,
                 csv_file_handle=csv_file_handle,
-                enable_deduplication=_dedup_enabled,
-                enable_confidence_fusion=_fusion_enabled,
-                validate_structured_findings=_structured_validation,
-                min_confidence=_min_conf_val,
                 worker_count=worker_count,
-                incremental=bool(getattr(args, "incremental", False)),
-                cache_path=getattr(args, "cache_path", None),
-                statistics_mode=_statistics_mode,
-                statistics_strict=_statistics_strict,
-                statistics_output=getattr(args, "statistics_output", None),
                 analytics_store=analytics_store,
                 analytics_session_id=analytics_session_id,
-                fail_on_severity=getattr(args, "fail_on_severity", None),
-                fail_on_incomplete=bool(getattr(args, "fail_on_incomplete", False)),
             )
         )
     except ModelError as exc:
@@ -891,13 +742,11 @@ def scan(
         build_redaction_handler,
     )
 
-    _quiet = bool(hasattr(args, "quiet") and args.quiet)
+    _quiet = args.quiet
 
     # Redaction: create redacted copies if requested
-    if getattr(args, "redact", False) and matches_by_file:
-        _redaction_handler = build_redaction_handler(
-            getattr(args, "redact_dir", None), output_dir
-        )
+    if args.redact and matches_by_file:
+        _redaction_handler = build_redaction_handler(args.redact_dir, output_dir)
         redacted_paths = _redaction_handler.handle(run_result, logger=context.logger)
         if redacted_paths and not _quiet:
             typer.echo(
@@ -908,11 +757,11 @@ def scan(
             )
 
     # Pseudo-anonymization: create files with realistic fake replacements
-    if getattr(args, "pseudonymize", False) and matches_by_file:
+    if args.pseudonymize and matches_by_file:
         _pseudo_handler = build_pseudonymization_handler(
-            getattr(args, "pseudonymize_dir", None),
+            args.pseudonymize_dir,
             output_dir,
-            key_file=getattr(args, "pseudonymize_key_file", None),
+            key_file=args.pseudonymize_key_file,
         )
         pseudo_paths = _pseudo_handler.handle(run_result, logger=context.logger)
         if pseudo_paths and not _quiet:
@@ -924,7 +773,7 @@ def scan(
             )
 
     # Webhook: POST scan summary to configured URL
-    _webhook_url = getattr(args, "webhook_url", None)
+    _webhook_url = args.webhook_url
     if _webhook_url:
         _webhook_result = WebhookHandler(
             url=_webhook_url, scan_path=str(config_obj.path)
@@ -947,12 +796,7 @@ def scan(
                 )
 
     # Console summary
-    if not (hasattr(args, "quiet") and args.quiet):
-        summary_fmt = (
-            getattr(args, "summary_format", "human")
-            if hasattr(args, "summary_format")
-            else "human"
-        )
+    if not _quiet:
         scan_reporting.print_console_summary(
             context,
             errors,
@@ -960,14 +804,14 @@ def scan(
             matches_by_file,
             output_file_path,
             output_dir,
-            summary_format=summary_fmt,
+            summary_format=args.summary_format,
         )
 
     # CI/CD severity gate: exit with code 5 if threshold is exceeded. The runner
     # already computed the decision; the CLI owns the message + exit semantics.
-    _fail_sev = getattr(args, "fail_on_severity", None)
+    _fail_sev = config_obj.fail_on_severity
     if _fail_sev and run_result.findings_above_threshold:
-        if not (hasattr(args, "quiet") and args.quiet):
+        if not _quiet:
             typer.echo(
                 "\n"
                 + translate_func(

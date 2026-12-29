@@ -35,22 +35,7 @@ def create_scan(body: ScanRequest, request: Request) -> ScanResponse:
     service = request.app.state.scanner_service
 
     try:
-        engines = body.validated_engines
-        profile = body.validated_profile
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-    try:
-        session_id = service.start_scan(
-            path=body.path,
-            engines=engines,
-            profile=profile,
-            deduplicate=body.deduplicate,
-            incremental=body.incremental,
-            text_chunk_size=body.text_chunk_size,
-            min_confidence=body.min_confidence,
-            context_chars=body.context_chars,
-        )
+        session_id = service.start_scan(**body.service_arguments())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception:

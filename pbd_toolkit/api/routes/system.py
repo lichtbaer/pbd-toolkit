@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from pbd_toolkit.api.models import EngineInfo, HealthResponse
 from pbd_toolkit.core import constants
+from pbd_toolkit.core.scan_options import EngineName
 
 router = APIRouter(prefix="/api/v1", tags=["system"])
 
@@ -24,7 +25,9 @@ def available_engines() -> list[EngineInfo]:
     # Regex is always available (built-in)
     engines.append(
         EngineInfo(
-            name="regex", available=True, description="Regular expression patterns"
+            name=EngineName.REGEX.value,
+            available=True,
+            description="Regular expression patterns",
         )
     )
 
@@ -33,12 +36,16 @@ def available_engines() -> list[EngineInfo]:
         import gliner  # noqa: F401
 
         engines.append(
-            EngineInfo(name="gliner", available=True, description="GLiNER NER model")
+            EngineInfo(
+                name=EngineName.GLINER.value,
+                available=True,
+                description="GLiNER NER model",
+            )
         )
     except ImportError:
         engines.append(
             EngineInfo(
-                name="gliner",
+                name=EngineName.GLINER.value,
                 available=False,
                 description="GLiNER NER model (pip install gliner)",
             )
@@ -49,12 +56,16 @@ def available_engines() -> list[EngineInfo]:
         import spacy  # noqa: F401
 
         engines.append(
-            EngineInfo(name="spacy", available=True, description="spaCy NER models")
+            EngineInfo(
+                name=EngineName.SPACY.value,
+                available=True,
+                description="spaCy NER models",
+            )
         )
     except ImportError:
         engines.append(
             EngineInfo(
-                name="spacy",
+                name=EngineName.SPACY.value,
                 available=False,
                 description="spaCy NER models (pip install spacy)",
             )
@@ -66,7 +77,7 @@ def available_engines() -> list[EngineInfo]:
 
         engines.append(
             EngineInfo(
-                name="pydantic-ai",
+                name=EngineName.PYDANTIC_AI.value,
                 available=True,
                 description="PydanticAI unified LLM engine",
             )
@@ -74,7 +85,7 @@ def available_engines() -> list[EngineInfo]:
     except ImportError:
         engines.append(
             EngineInfo(
-                name="pydantic-ai",
+                name=EngineName.PYDANTIC_AI.value,
                 available=False,
                 description="PydanticAI LLM engine (pip install pydantic-ai)",
             )
@@ -86,7 +97,7 @@ def available_engines() -> list[EngineInfo]:
 
         engines.append(
             EngineInfo(
-                name="vector",
+                name=EngineName.VECTOR.value,
                 available=True,
                 description="Semantic similarity via sentence-transformers",
             )
@@ -94,7 +105,7 @@ def available_engines() -> list[EngineInfo]:
     except ImportError:
         engines.append(
             EngineInfo(
-                name="vector",
+                name=EngineName.VECTOR.value,
                 available=False,
                 description="Vector search (pip install sentence-transformers)",
             )

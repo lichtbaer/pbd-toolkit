@@ -10,6 +10,7 @@ from pbd_toolkit.core import constants
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.config_loader import ConfigLoader
 from pbd_toolkit.core.private_files import PrivateFileHandler
+from pbd_toolkit.core.scan_options import ScanOptions
 from pbd_toolkit.core.writers import OutputWriter, create_output_writer
 
 """ Setup language handling by referring to the environment variable LANGUAGE and loading the corresponding
@@ -85,7 +86,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--spacy-model",
-        default="de_core_news_lg",
+        default=ScanOptions.spacy_model,
         choices=["de_core_news_sm", "de_core_news_md", "de_core_news_lg"],
         help=translate_func("spaCy model to use (default: de_core_news_lg)"),
     )
@@ -98,12 +99,12 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--ollama-url",
-        default="http://localhost:11434",
+        default=ScanOptions.ollama_url,
         help=translate_func("Ollama API base URL (default: http://localhost:11434)"),
     )
     parser.add_argument(
         "--ollama-model",
-        default="llama3.2",
+        default=ScanOptions.ollama_model,
         help=translate_func("Ollama model to use (default: llama3.2)"),
     )
 
@@ -114,7 +115,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--openai-api-base",
-        default="https://api.openai.com/v1",
+        default=ScanOptions.openai_api_base,
         help=translate_func("OpenAI-compatible API base URL"),
     )
     parser.add_argument(
@@ -123,7 +124,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--openai-model",
-        default="gpt-4o-mini",
+        default=ScanOptions.openai_model,
         help=translate_func("OpenAI model to use (default: gpt-4o-mini)"),
     )
 
@@ -145,13 +146,13 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--multimodal-model",
-        default="gpt-4-vision-preview",
+        default=ScanOptions.multimodal_model,
         help=translate_func("Multimodal model to use (default: gpt-4-vision-preview)"),
     )
     parser.add_argument(
         "--multimodal-timeout",
         type=int,
-        default=60,
+        default=ScanOptions.multimodal_timeout,
         help=translate_func("Multimodal API timeout in seconds (default: 60)"),
     )
 
@@ -166,7 +167,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     parser.add_argument(
         "--pydantic-ai-provider",
         choices=["ollama", "openai", "anthropic"],
-        default="openai",
+        default=ScanOptions.pydantic_ai_provider,
         help=translate_func("LLM provider for PydanticAI (default: openai)"),
     )
     parser.add_argument(
@@ -205,7 +206,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--vector-model",
-        default="sentence-transformers/all-MiniLM-L6-v2",
+        default=ScanOptions.vector_model,
         help=translate_func(
             "Sentence-transformers model for vector search "
             "(default: all-MiniLM-L6-v2). "
@@ -215,7 +216,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     parser.add_argument(
         "--vector-threshold",
         type=float,
-        default=0.75,
+        default=ScanOptions.vector_threshold,
         help=translate_func(
             "Cosine similarity threshold for vector PII detection (default: 0.75). "
             "Lower values increase recall at the cost of more false positives."
@@ -246,7 +247,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     parser.add_argument(
         "--magic-fallback",
         action="store_true",
-        default=True,
+        default=ScanOptions.magic_fallback,
         help=translate_func(
             "Use magic detection as fallback when extension doesn't match (default: True)"
         ),
@@ -276,13 +277,13 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     parser.add_argument(
         "--output-dir",
         action="store",
-        default="./output/",
+        default=ScanOptions.output_dir,
         help=translate_func("Directory for output files (default: ./output/)"),
     )
     parser.add_argument(
         "--format",
         choices=["csv", "csv-raw", "json", "xlsx"],
-        default=None,
+        default=ScanOptions.format,
         help=translate_func(
             "Findings format (default csv). Use csv-raw only for machine imports, never for spreadsheets."
         ),
@@ -290,7 +291,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
     parser.add_argument(
         "--summary-format",
         choices=["human", "json"],
-        default="human",
+        default=ScanOptions.summary_format,
         help=translate_func(
             "Format for summary output (default: human). Use 'json' for machine-readable output."
         ),
@@ -346,7 +347,7 @@ def __setup_args(translate_func: Callable[[str], str]) -> argparse.Namespace:
 
 
 def __setup_logger(
-    args: argparse.Namespace | None,
+    args: argparse.Namespace | ScanOptions | None,
     outslug: str = "",
     output_dir: str | None = None,
 ) -> logging.Logger:

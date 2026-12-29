@@ -30,18 +30,25 @@ The pbD Toolkit is a modular, extensible system for detecting personally identif
 
 ### Configuration System
 
-**Files**: `config.py`, `pbd_toolkit/core/config_loader.py`
+The CLI and REST service both resolve inputs to `ScanOptions` in
+`core/scan_options.py`. Typer provides parameter sources and the API uses
+Pydantic's supplied fields. Explicit zero and false values survive the
+merge. `Config.from_options` applies engine settings, loads runtime settings
+and initializes models. `ScanRequest.from_options` passes the corresponding
+controls to the runner. Callers supply their own output writers, worker
+counts and registry snapshots. `Config.from_args` remains a compatibility
+adapter for existing argparse callers.
 
-The `Config` class manages:
-- Configuration from CLI arguments and config files (YAML/JSON)
-- NER model loading (GLiNER, spaCy, Ollama, OpenAI)
-- Regex pattern compilation
-- Engine-specific settings
-- Resource limits and timeouts
+For a new option, define its type and default on `ScanOptions` and expose
+the matching Typer parameter. Decide whether REST clients should control
+it. Update the API model, service and allowlist for a public field, or
+record the exclusion in `tests/test_scan_options.py`. That test compares
+the three surfaces, including aliases defined by `EngineName`. Built-in
+registrations use those aliases. Plugin registrations keep their string keys.
 
-The `ConfigLoader` handles:
-- Loading configuration from YAML or JSON files
-- Merging config file values with CLI arguments (CLI takes precedence)
+The [API cache](../user-guide/api-server.md#incremental-scans) is local to
+the service. Both entry points use the same file eligibility checks and
+scan fingerprint in `core/scan_cache.py`. Only the CLI accepts a cache path.
 
 **Scoped sub-configs.** `Config` groups related fields into four typed,
 immutable-in-spirit sub-configs so individual components can depend on only

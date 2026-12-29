@@ -16,6 +16,7 @@ import pytest
 from pbd_toolkit.analytics.queries import AnalyticsQueries
 from pbd_toolkit.analytics.store import AnalyticsStore
 from pbd_toolkit.api.scanner_service import ScannerService
+from pbd_toolkit.core.scan_options import ScanOptions
 from pbd_toolkit.core.scanner import ScanResult
 from pbd_toolkit.core.statistics import Statistics
 
@@ -58,17 +59,7 @@ def test_run_scan_invalid_path_marks_session_failed(tmp_path):
     service = ScannerService(store, allowed_scan_roots=[str(tmp_path)])
     try:
         session_id = store.create_session(scan_path=str(missing), source="api")
-        service._run_scan(
-            session_id=session_id,
-            path=str(missing),
-            engines=["regex"],
-            profile=None,
-            deduplicate=False,
-            incremental=False,
-            text_chunk_size=0,
-            min_confidence=0.0,
-            context_chars=0,
-        )
+        service._run_scan(session_id, ScanOptions(path=str(missing), regex=True))
         service.shutdown()
         session = AnalyticsQueries(store._db).get_session_detail(session_id)
     finally:

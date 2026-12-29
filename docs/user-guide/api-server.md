@@ -64,6 +64,49 @@ A shared external rate-limit backend (e.g. Redis) is intentionally not a
 default dependency; consider it if you need an exact global limit across
 many processes.
 
+## Scan options and profiles
+
+`POST /api/v1/scans` accepts `path`, `engines`, `profile`, `deduplicate`,
+`incremental`, `text_chunk_size`, `min_confidence` and `context_chars`.
+Omitted settings inherit profile values and then the shared defaults.
+Explicit `false` and `0` override a profile. With no profile or engine list,
+the service runs regex detection. An explicit engine list selects exactly
+those engines, including when a profile would enable additional engines.
+An empty list retains the historical regex fallback.
+
+Supported names are `regex`, `gliner`, `spacy`, `vector`, `pydantic-ai`,
+`ollama` and `openai`. The last three share the PydanticAI backend.
+CLI-only scan settings such as cache paths, credentials and output destinations
+return HTTP 422. The API continues to ignore unrelated client metadata.
+
+### Incremental scans
+
+Send this JSON body twice to the same running service, waiting for each scan
+to complete. Use a directory within an allowed scan root.
+
+```json
+{"path": "/data/inbox", "engines": ["regex"], "incremental": true}
+```
+
+Check `coverage.files.unchanged` in `GET /api/v1/scans/{session_id}`.
+For one unchanged file fully scanned without findings, the first scan
+reports `scanned_completely: 1` and the second reports `unchanged: 1`.
+Files with findings, incomplete scans and changed files are read again.
+Changes affecting detection, such as a new confidence threshold, invalidate
+previous results. By default scans neither read nor populate this cache.
+
+Each service instance creates a private directory on first use in the
+server's system temporary directory. On POSIX, the directory mode is
+`0700` and the SQLite file mode is `0600`. The cache holds file paths,
+content hashes, file attributes, scan fingerprints and timestamps. All
+background jobs in that service share it. A normal shutdown removes it
+after the jobs finish. Separate processes and restarted services start cold.
+
+Keep the temporary directory outside every allowed scan root. If necessary,
+set `TMPDIR` on the server before startup. An overlapping location causes
+HTTP 400 for incremental requests. If SQLite cannot open the cache, the job
+fails so clients can decide whether to retry with `incremental: false`.
+
 ## Scan concurrency
 
 Background scans run in a `ThreadPoolExecutor` owned by `ScannerService`.
