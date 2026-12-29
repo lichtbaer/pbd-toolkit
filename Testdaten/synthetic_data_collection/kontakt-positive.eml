@@ -1,0 +1,19 @@
+Subject: Servicekontakt
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="pbd-synthetic-boundary"
+
+--pbd-synthetic-boundary
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Siehe Anhang.
+
+--pbd-synthetic-boundary
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="kontakt.txt"
+MIME-Version: 1.0
+
+ZmFsbC1lbWxAZXhhbXBsZS50ZXN0
+
+--pbd-synthetic-boundary--
