@@ -40,6 +40,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, NamedTuple
 
+# Two new connections can race while enabling WAL on the first scan.
+_OPEN_LOCK = threading.Lock()
 _DEFAULT_CACHE_FILENAME = ".pbd_scan_cache.db"
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS file_cache (
@@ -166,7 +168,13 @@ class ScanCache:
         self._logger = logger or logging.getLogger(__name__)
         self._lock = threading.Lock()
         self._conn: sqlite3.Connection | None = None
-        self._open()
+        with _OPEN_LOCK:
+            self._open()
+
+    @property
+    def available(self) -> bool:
+        """Whether the requested cache could be opened."""
+        return self._conn is not None
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -174,6 +182,7 @@ class ScanCache:
 
     def _open(self) -> None:
         """Open (or create) the SQLite database and ensure the schema exists."""
+        conn = None
         try:
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
             # File names can be sensitive. SQLite's side files inherit this mode.
@@ -189,6 +198,8 @@ class ScanCache:
             conn.commit()
             self._conn = conn
         except Exception as exc:
+            if conn is not None:
+                conn.close()
             self._logger.warning(
                 f"ScanCache: failed to open cache at '{self._path}': {exc}"
             )

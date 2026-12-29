@@ -1,14 +1,4 @@
-"""Guard against silent drift between the ``scan`` CLI options and ConfigLoader.
-
-``ConfigLoader.merge_with_args`` only applies config-file / profile keys that are
-listed in ``ConfigLoader.CONFIG_MAPPING`` and only overrides a CLI value when it
-equals the Typer default recorded in ``ConfigLoader._TYPER_DEFAULTS``.  Both
-tables are hand-maintained; every ``scan`` option added without updating them is
-silently ignored in config files and profiles (this happened for ~20 keys,
-including ``fail_on_severity`` and ``deduplicate`` used by built-in profiles).
-
-These tests introspect the real Typer signature so the tables cannot drift again.
-"""
+"""Keep the CLI, shared scan options and legacy config loader in sync."""
 
 from __future__ import annotations
 
@@ -23,6 +13,7 @@ from pbd_toolkit.core.profiles import PROFILES, get_profile
 
 # Options that intentionally have no config-file equivalent.
 _NOT_CONFIGURABLE = {
+    "ctx",  # Typer parameter sources
     "path",  # required positional argument
     "path_opt",  # deprecated alias of the positional argument
     "config",  # the config file itself
@@ -63,9 +54,6 @@ class TestConfigMappingSync:
         # the default" from "user passed nothing", so config can never override.
         options = _configurable_options()
         missing = sorted(set(options) - set(ConfigLoader._TYPER_DEFAULTS))
-        # openai_api_key is special-cased: the CLI resolves it from the
-        # environment before merging, so a None default is deliberately absent.
-        missing = [m for m in missing if m != "openai_api_key"]
         assert not missing, f"scan options without a _TYPER_DEFAULTS entry: {missing}"
 
     def test_typer_default_shadow_matches_real_defaults(self):

@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from pbd_toolkit.api.scan_options import API_ENGINES, DEFAULT_API_ENGINE
 from pbd_toolkit.core.profiles import PROFILES
+from pbd_toolkit.core.scan_options import ScanOptions
 
 # ------------------------------------------------------------------
 # Scan request / response
 # ------------------------------------------------------------------
 
 
-_VALID_ENGINES = frozenset(
-    {"regex", "gliner", "spacy", "pydantic-ai", "vector", "ollama", "openai"}
-)
+_VALID_ENGINES = frozenset(engine.value for engine in API_ENGINES)
 # Single source of truth: whatever core.profiles ships is what the API accepts.
 _VALID_PROFILES = frozenset(PROFILES)
 
@@ -23,30 +23,51 @@ _VALID_PROFILES = frozenset(PROFILES)
 class ScanRequest(BaseModel):
     """Request body for ``POST /api/v1/scans``."""
 
+    # CLI settings (in particular server paths and keys) are not REST inputs.
+    model_config = ConfigDict(extra="forbid")
+
     path: str = Field(..., min_length=1, description="Root directory to scan")
     engines: list[str] = Field(
-        default=["regex"],
-        description="Detection engines to use (regex, gliner, spacy, pydantic-ai, vector)",
+        default=[DEFAULT_API_ENGINE.value],
+        description=f"Detection engines to use ({', '.join(sorted(_VALID_ENGINES))})",
     )
     profile: str | None = Field(
-        None,
+        ScanOptions.profile,
         description=(
             "Built-in scan profile applied before the explicit request values "
             f"({', '.join(sorted(_VALID_PROFILES))})"
         ),
     )
-    deduplicate: bool = Field(False, description="Remove duplicate findings")
+    deduplicate: bool = Field(
+        ScanOptions.deduplicate, description="Remove duplicate findings"
+    )
     incremental: bool = Field(
-        False,
+        ScanOptions.incremental,
         description="Skip files without findings in the last scan that have not changed",
     )
     text_chunk_size: int = Field(
-        0, ge=0, description="Text chunk size for NER (0 = disabled)"
+        ScanOptions.text_chunk_size,
+        ge=0,
+        description="Text chunk size for NER (0 = disabled)",
     )
     min_confidence: float = Field(
-        0.0, ge=0.0, le=1.0, description="Minimum confidence threshold (0.0–1.0)"
+        ScanOptions.min_confidence,
+        ge=0.0,
+        le=1.0,
+        description="Minimum confidence threshold (0.0–1.0)",
     )
-    context_chars: int = Field(0, ge=0, description="Context chars around findings")
+    context_chars: int = Field(
+        ScanOptions.context_chars, ge=0, description="Context chars around findings"
+    )
+
+    def service_arguments(self) -> dict[str, Any]:
+        """Pass only supplied fields so explicit False and zero beat profile values."""
+        supplied = self.model_dump(exclude_unset=True)
+        if "engines" in supplied:
+            supplied["engines"] = self.validated_engines
+        if "profile" in supplied:
+            supplied["profile"] = self.validated_profile
+        return supplied
 
     @property
     def validated_engines(self) -> list[str]:

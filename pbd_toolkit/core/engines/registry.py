@@ -48,6 +48,12 @@ from contextlib import contextmanager
 from typing import Any, Protocol
 
 from pbd_toolkit.core.engines.base import DetectionEngine
+from pbd_toolkit.core.scan_options import EngineName
+
+
+def _registry_key(name: str) -> str:
+    """Resolve built-in aliases without changing third-party string keys."""
+    return name.registry_name if isinstance(name, EngineName) else name
 
 
 def _instantiate_engine(
@@ -59,6 +65,7 @@ def _instantiate_engine(
     so both operate on identical lookup/error-handling logic, differing only in
     which engine table they read from.
     """
+    name = _registry_key(name)
     logger = getattr(config, "logger", None)
     verbose = bool(getattr(config, "verbose", False))
 
@@ -125,7 +132,7 @@ class EngineRegistrySnapshot:
 
     def is_registered(self, name: str) -> bool:
         """Check whether *name* was registered at snapshot time."""
-        return name in self._engines
+        return _registry_key(name) in self._engines
 
 
 class EngineRegistry:
@@ -145,7 +152,7 @@ class EngineRegistry:
             name: Unique name identifier for the engine
             engine_class: Engine class implementing DetectionEngine protocol
         """
-        cls._engines[name] = engine_class
+        cls._engines[_registry_key(name)] = engine_class
 
     @classmethod
     def get_engine(cls, name: str, config: Any) -> DetectionEngine | None:
@@ -179,7 +186,7 @@ class EngineRegistry:
         Returns:
             True if engine is registered, False otherwise
         """
-        return name in cls._engines
+        return _registry_key(name) in cls._engines
 
     @classmethod
     def snapshot(cls) -> EngineRegistrySnapshot:

@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 from pbd_toolkit.core import constants
 from pbd_toolkit.core.llm_endpoints import require_multimodal_base_url
 from pbd_toolkit.core.resources import load_config_types
+from pbd_toolkit.core.scan_options import OPTION_NAMES, ScanOptions
 
 
 @dataclass
@@ -495,94 +496,88 @@ class Config:
         csv_file_handle: object | None,
         translate_func: Callable[[str], str],
     ) -> Config:
-        """Create Config from command line arguments.
-
-        Args:
-            args: Parsed command line arguments
-            logger: Logger instance
-            csv_writer: CSV writer instance
-            csv_file_handle: CSV file handle
-            translate_func: Translation function
-
-        Returns:
-            Config instance
-        """
-        config = cls(
-            path=args.path or "",
-            use_regex=args.regex or False,
-            use_ner=args.ner or False,
-            verbose=args.verbose or False,
-            outname=args.outname,
-            whitelist_path=args.whitelist,
-            stop_count=args.stop_count,
-            use_spacy_ner=getattr(args, "spacy_ner", False),
-            use_ollama=getattr(args, "ollama", False),
-            use_openai_compatible=getattr(args, "openai_compatible", False),
-            use_multimodal=getattr(args, "multimodal", False),
-            use_pydantic_ai=getattr(args, "pydantic_ai", False),
-            use_magic_detection=getattr(args, "use_magic_detection", False),
-            magic_detection_fallback=getattr(args, "magic_fallback", True),
-            use_vector_search=getattr(args, "vector_search", False),
-            use_vector_triage=getattr(args, "vector_triage", False),
-            logger=logger,
-            csv_writer=csv_writer,
-            csv_file_handle=csv_file_handle,
-            _=translate_func,
+        """Compatibility adapter for existing argparse callers."""
+        values = {k: v for k, v in vars(args).items() if k in OPTION_NAMES}
+        if values.get("multimodal") and "multimodal_api_key" not in values:
+            # Only legacy callers without a separate key had this fallback.
+            values["multimodal_api_key"] = values.get("openai_api_key")
+        return cls.from_options(
+            ScanOptions.resolve(values),
+            logger,
+            csv_writer,
+            csv_file_handle,
+            translate_func,
         )
 
-        # Load runtime settings from config_types.json (best-effort).
+    @classmethod
+    def from_options(
+        cls,
+        options: ScanOptions,
+        logger: logging.Logger | None = None,
+        csv_writer: CsvRowWriter | None = None,
+        csv_file_handle: object | None = None,
+        translate_func: Callable[[str], str] | None = None,
+    ) -> Config:
+        """Build the same runtime configuration for CLI and API scans."""
+        config = cls(
+            path=options.path or "",
+            use_regex=options.regex,
+            use_ner=options.ner,
+            use_spacy_ner=options.spacy_ner,
+            use_ollama=options.ollama,
+            use_openai_compatible=options.openai_compatible,
+            use_multimodal=options.multimodal,
+            use_pydantic_ai=options.pydantic_ai,
+            use_magic_detection=options.use_magic_detection,
+            magic_detection_fallback=options.magic_fallback,
+            use_vector_search=options.vector_search,
+            use_vector_triage=options.vector_triage,
+            verbose=options.verbose,
+            outname=options.outname,
+            whitelist_path=options.whitelist,
+            stop_count=options.stop_count,
+            spacy_model_name=options.spacy_model,
+            ollama_base_url=options.ollama_url,
+            ollama_model=options.ollama_model,
+            openai_api_base=options.openai_api_base,
+            openai_api_key=options.openai_api_key,
+            openai_model=options.openai_model,
+            multimodal_api_base=options.multimodal_api_base,
+            multimodal_api_key=options.multimodal_api_key,
+            multimodal_model=options.multimodal_model,
+            multimodal_timeout=options.multimodal_timeout,
+            vector_model=options.vector_model,
+            vector_threshold=options.vector_threshold,
+            vector_save_index=options.vector_save_index or None,
+            vector_load_index=options.vector_load_index or None,
+            vector_custom_exemplars=options.vector_custom_exemplars or None,
+            vector_index_store_text=not options.vector_index_no_text,
+            pydantic_ai_provider=options.pydantic_ai_provider,
+            pydantic_ai_model=options.pydantic_ai_model,
+            pydantic_ai_api_key=options.pydantic_ai_api_key,
+            pydantic_ai_base_url=options.pydantic_ai_base_url,
+            use_incremental=options.incremental_enabled,
+            cache_path=options.cache_path,
+            enable_deduplication=options.deduplicate or options.confidence_fusion,
+            text_chunk_size=max(0, options.text_chunk_size),
+            text_chunk_overlap=options.text_chunk_overlap
+            if options.text_chunk_overlap >= 0
+            else ScanOptions.text_chunk_overlap,
+            context_chars=max(0, options.context_chars),
+            min_confidence=options.min_confidence,
+            min_severity=options.min_severity.upper() if options.min_severity else None,
+            fail_on_severity=options.fail_on_severity.upper()
+            if options.fail_on_severity
+            else None,
+            exclude_patterns=list(options.exclude),
+            analytics_enabled=options.analytics,
+            analytics_db_path=options.analytics_db,
+            logger=logger or logging.getLogger(__name__),
+            csv_writer=csv_writer,
+            csv_file_handle=csv_file_handle,
+            _=translate_func or (lambda text: text),
+        )
         config._load_runtime_settings()
-
-        # Set engine-specific configuration from args
-        if hasattr(args, "spacy_model"):
-            config.spacy_model_name = args.spacy_model
-        if hasattr(args, "ollama_url"):
-            config.ollama_base_url = args.ollama_url
-        if hasattr(args, "ollama_model"):
-            config.ollama_model = args.ollama_model
-        if hasattr(args, "openai_api_base"):
-            config.openai_api_base = args.openai_api_base
-        if hasattr(args, "openai_api_key"):
-            config.openai_api_key = args.openai_api_key
-        if hasattr(args, "openai_model"):
-            config.openai_model = args.openai_model
-
-        # Multimodal configuration
-        if hasattr(args, "multimodal_api_base"):
-            config.multimodal_api_base = args.multimodal_api_base
-        if hasattr(args, "multimodal_api_key"):
-            config.multimodal_api_key = args.multimodal_api_key
-        elif config.use_multimodal:
-            # Default to openai_api_key if not specified
-            config.multimodal_api_key = config.openai_api_key
-        if hasattr(args, "multimodal_model"):
-            config.multimodal_model = args.multimodal_model
-        if hasattr(args, "multimodal_timeout"):
-            config.multimodal_timeout = args.multimodal_timeout
-
-        # Vector search configuration
-        if hasattr(args, "vector_model"):
-            config.vector_model = args.vector_model
-        if hasattr(args, "vector_threshold"):
-            config.vector_threshold = args.vector_threshold
-        if hasattr(args, "vector_save_index") and args.vector_save_index:
-            config.vector_save_index = args.vector_save_index
-        if hasattr(args, "vector_load_index") and args.vector_load_index:
-            config.vector_load_index = args.vector_load_index
-        if hasattr(args, "vector_custom_exemplars") and args.vector_custom_exemplars:
-            config.vector_custom_exemplars = args.vector_custom_exemplars
-        if getattr(args, "vector_index_no_text", False):
-            config.vector_index_store_text = False
-
-        # PydanticAI configuration
-        if hasattr(args, "pydantic_ai_provider"):
-            config.pydantic_ai_provider = args.pydantic_ai_provider
-        if hasattr(args, "pydantic_ai_model"):
-            config.pydantic_ai_model = args.pydantic_ai_model
-        if hasattr(args, "pydantic_ai_api_key"):
-            config.pydantic_ai_api_key = args.pydantic_ai_api_key
-        if hasattr(args, "pydantic_ai_base_url"):
-            config.pydantic_ai_base_url = args.pydantic_ai_base_url
 
         # Fail before anything is scanned if images have no chosen destination.
         if config.use_multimodal:

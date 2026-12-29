@@ -22,7 +22,7 @@ import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 import typer
 
@@ -35,6 +35,7 @@ from pbd_toolkit.core.llm_endpoints import remote_destinations
 from pbd_toolkit.core.matches import PiiMatch, PiiMatchContainer
 from pbd_toolkit.core.processor import TextProcessor
 from pbd_toolkit.core.regex_runtime import regex_session
+from pbd_toolkit.core.scan_options import ScanOptions
 from pbd_toolkit.core.scanner import FileInfo, FileScanner
 from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.core.statistics_aggregator import StatisticsAggregator
@@ -53,9 +54,8 @@ _SEVERITY_LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 class ScanRequest:
     """Explicit, typed input to :meth:`ScanRunner.run`.
 
-    The ``config`` is treated as authoritative — callers are expected to have
-    already applied flag patching (dedup/chunk/severity/exclude) to it, exactly
-    as ``pbd_toolkit/core/cli.py`` does after ``create_config``.
+    Both front ends use ``from_options`` to keep runtime controls in sync with
+    the resolved settings passed to ``Config.from_options``.
     """
 
     # Core, already-built objects.
@@ -72,7 +72,7 @@ class ScanRequest:
     csv_writer: CsvRowWriter | None = None
     csv_file_handle: TextIO | None = None
 
-    # PiiMatchContainer construction flags (CLI passes real values; API simplified).
+    # PiiMatchContainer construction flags.
     enable_deduplication: bool = False
     enable_confidence_fusion: bool = False
     validate_structured_findings: bool = True
@@ -84,6 +84,7 @@ class ScanRequest:
     # Incremental cache.
     incremental: bool = False
     cache_path: str | None = None
+    require_cache: bool = False  # API jobs must not silently run in a different mode.
 
     # Statistics aggregator.
     statistics_mode: bool = False
@@ -106,6 +107,34 @@ class ScanRequest:
     # the API passes snapshots taken when its ``ScannerService`` was constructed.
     file_processor_registry: FileProcessorRegistryLike | None = None
     engine_registry: EngineRegistryLike | None = None
+
+    @classmethod
+    def from_options(
+        cls,
+        options: ScanOptions,
+        *,
+        config: Config,
+        logger: logging.Logger,
+        **services: Any,
+    ) -> ScanRequest:
+        """Wire shared scan controls once. Each caller supplies its own I/O and workers."""
+        return cls(
+            config=config,
+            logger=logger,
+            output_format=options.output_format,
+            enable_deduplication=options.deduplicate,
+            enable_confidence_fusion=options.confidence_fusion,
+            validate_structured_findings=options.structured_validation,
+            min_confidence=config.min_confidence,
+            incremental=options.incremental,
+            cache_path=config.cache_path,
+            statistics_mode=options.statistics_mode,
+            statistics_strict=options.statistics_strict,
+            statistics_output=options.statistics_output,
+            fail_on_severity=config.fail_on_severity,
+            fail_on_incomplete=options.fail_on_incomplete,
+            **services,
+        )
 
 
 @dataclass
@@ -290,6 +319,8 @@ class ScanRunner:
                     validate_structured_findings=request.validate_structured_findings,
                 ),
             )
+            if request.require_cache and not scan_cache.available:
+                raise RuntimeError("Incremental scan cache unavailable")
             _cache_stats = scan_cache.stats()
             logger.info(
                 "Incremental scanning enabled. Cache: %s (%s entries)",
@@ -472,15 +503,9 @@ class ScanRunner:
         # --- Statistics output -------------------------------------------------
         statistics_output_path: str | None = None
         if statistics_aggregator is not None:
-            import argparse
-
-            _stats_args = argparse.Namespace(
-                statistics_output=request.statistics_output,
-                statistics_strict=request.statistics_strict,
-            )
             scan_reporting.write_statistics_output(
                 context,
-                _stats_args,
+                request,
                 statistics_aggregator,
                 request.output_dir or "",
                 request.outslug or "",
