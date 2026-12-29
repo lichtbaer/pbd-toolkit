@@ -1786,22 +1786,28 @@ def test_pattern(
         )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
+    # Validate before importing the engine registry and its NER label table.
+    regex_config = None
+    if regex:
+        import logging
+
+        regex_config = Config(
+            use_regex=True, verbose=False, logger=logging.getLogger(__name__)
+        )
+        try:
+            regex_config._load_regex_pattern()
+        except ValueError as exc:
+            typer.echo(translate_func("Configuration error: {}").format(exc), err=True)
+            raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR) from exc
+
     from pbd_toolkit.core.exceptions import EngineError
     from pbd_toolkit.core.matches import PiiMatchContainer
 
     container = PiiMatchContainer()
-
-    if regex:
-        import logging
-
-        from pbd_toolkit.core.config import Config
+    if regex_config is not None:
         from pbd_toolkit.core.engines.regex_engine import RegexEngine
 
-        cfg_obj = Config(
-            use_regex=True, verbose=False, logger=logging.getLogger(__name__)
-        )
-        cfg_obj._load_regex_pattern()
-        engine = RegexEngine(cfg_obj)
+        engine = RegexEngine(regex_config)
         if engine.is_available():
             try:
                 results = engine.detect(text)

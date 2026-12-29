@@ -23,7 +23,8 @@ import pbd_toolkit.core.engines.regex_engine as engine_mod
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.engines.regex_engine import RegexEngine
 from pbd_toolkit.core.exceptions import EngineError
-from pbd_toolkit.core.matches import PiiMatchContainer, config_regex_sorted
+from pbd_toolkit.core.matches import PiiMatchContainer
+from pbd_toolkit.core.regex_rules import compile_regex_rules, rule_for_group
 from pbd_toolkit.core.resources import load_config_types
 
 # ---------------------------------------------------------------------------
@@ -62,8 +63,6 @@ class TestConstruction:
         assert eng.enabled is True
         assert isinstance(eng.pattern, re.Pattern)
         assert eng.pattern.flags & re.IGNORECASE
-        # One capture group per configured pattern: group index == regex_compiled_pos.
-        assert eng.pattern.groups == len(load_config_types()["regex"])
         assert eng.is_available() is True
 
     def test_disabled_config(self, regex_config):
@@ -84,10 +83,16 @@ class TestConstruction:
         assert eng.detect("max@example.com") == []
         assert eng._run_finditer("max@example.com", 0) == []
 
-    def test_group_positions_match_config_order(self):
+    def test_bundled_rules_round_trip(self, engine):
         entries = load_config_types()["regex"]
-        assert [e["regex_compiled_pos"] for e in entries] == list(range(len(entries)))
-        assert set(config_regex_sorted) == set(range(len(entries)))
+        assert [
+            rule_for_group(name)
+            for name in engine.pattern.groupindex
+            if rule_for_group(name)
+        ] == [
+            {k: entry[k] for k in ("label", "validation") if k in entry}
+            for entry in entries
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -248,8 +253,10 @@ class TestUnvalidatedTypes:
             assert text[r.offset : r.offset + len(r.text)] == r.text
         assert [r.offset for r in results] == sorted(r.offset for r in results)
 
-    def test_unknown_group_position_yields_generic_label(self, engine, monkeypatch):
-        monkeypatch.setattr(engine_mod, "config_regex_sorted", {})
+    def test_standalone_pattern_yields_generic_label(self):
+        engine = RegexEngine(
+            Config(use_regex=True, regex_pattern=re.compile(r"(max@example\.com)"))
+        )
 
         results = engine.detect("max@example.com")
 
@@ -497,7 +504,7 @@ class TestLoadCustomPatterns:
         with pytest.raises(re.error):
             re.compile(entries[0]["expression"])
 
-    def test_loaded_patterns_can_drive_detection(self, tmp_path, monkeypatch):
+    def test_loaded_patterns_can_drive_detection(self, tmp_path):
         """End-to-end: compile loaded entries the same way Config does and detect."""
         p = tmp_path / "c.json"
         p.write_text(
@@ -514,13 +521,9 @@ class TestLoadCustomPatterns:
             encoding="utf-8",
         )
         entries = RegexEngine.load_custom_patterns(str(p))
-        combined = "(" + ")|(".join(e["expression"] for e in entries) + ")"
-        monkeypatch.setattr(engine_mod, "config_regex_sorted", dict(enumerate(entries)))
-
-        cfg = Config()
-        cfg.use_regex = True
-        cfg.regex_pattern = re.compile(combined, flags=re.IGNORECASE)
-        eng = RegexEngine(cfg)
+        eng = RegexEngine(
+            Config(use_regex=True, regex_pattern=compile_regex_rules(entries))
+        )
 
         results = eng.detect(
             "id CUST-12345678 card 4111111111111111 bad 4111111111111112"

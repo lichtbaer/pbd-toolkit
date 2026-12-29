@@ -17,18 +17,17 @@ produces an unacceptably high false-positive rate for financial identifiers – 
 16-digit number would look like a credit card without a Luhn check.
 
 Patterns are loaded from ``config_types.json`` by default. Additional patterns can be
-loaded at runtime from an external YAML or JSON file via
-``RegexEngine.load_custom_patterns(path)``.
+loaded with ``RegexEngine.load_custom_patterns(path)`` and compiled with
+``pbd_toolkit.core.regex_rules.compile_regex_rules(entries)``.
 """
 
 import logging
+import re
 
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.engines.base import DetectionResult
 from pbd_toolkit.core.exceptions import EngineError
-
-# Exposed for test patching and runtime type mapping
-from pbd_toolkit.core.matches import config_regex_sorted
+from pbd_toolkit.core.regex_rules import rule_for_group
 from pbd_toolkit.core.regex_runtime import (
     RegexWorkerError,
     evaluate_regex,
@@ -97,6 +96,22 @@ class RegexEngine:
         self.enabled = config.use_regex
         self.pattern = config.regex_pattern
 
+    @property
+    def pattern(self) -> re.Pattern[str] | None:
+        return self._compiled[0]
+
+    @pattern.setter
+    def pattern(self, pattern: re.Pattern[str] | None) -> None:
+        # The worker transmits lastindex. Resolve it through this pattern's
+        # named wrappers only, never through an ordinal in the JSON file.
+        rules: dict[int, dict[str, str]] = {}
+        if isinstance(pattern, re.Pattern):
+            for name, group in pattern.groupindex.items():
+                if rule := rule_for_group(name):
+                    rules[group] = rule
+        # Publish both together so an in-flight worker keeps its own mapping.
+        self._compiled = pattern, rules
+
     @regex_session()
     def detect(
         self,
@@ -155,13 +170,14 @@ class RegexEngine:
         self, text: str, base_offset: int, deadline: float | None = None
     ) -> list[DetectionResult]:
         """Validate completed spans even if the worker failed later in the chunk."""
-        if self.pattern is None:
+        pattern, rules = self._compiled
+        if pattern is None:
             return []
         hits: list[tuple[int, ...]] = []
         failure: TimeoutError | RegexWorkerError | None = None
         try:
             evaluate_regex(
-                self.pattern,
+                pattern,
                 text,
                 hits,
                 search=False,
@@ -174,14 +190,8 @@ class RegexEngine:
         results = []
         for start, end, *groups in hits:
             value = text[start:end]
-            config_entry = next(
-                (config_regex_sorted[i] for i in groups if i in config_regex_sorted),
-                None,
-            )
-            entity_type = config_entry["label"] if config_entry else None
-            # If this isn't the "combined" pattern with groups, fall back to a generic label
-            if not entity_type:
-                entity_type = "REGEX_MATCH"
+            config_entry = rules.get(groups[0]) if groups else None
+            entity_type = config_entry["label"] if config_entry else "REGEX_MATCH"
 
             # Validate if required
             if config_entry and not self._validate_match(value, config_entry):

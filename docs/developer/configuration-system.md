@@ -159,15 +159,20 @@ Ollama uses a dedicated configuration with descriptions to guide the LLM:
 
 ### Regex Compilation
 
-Regex patterns are compiled into a single pattern:
+When regex is enabled, `Config` calls `compile_regex_rules` from
+`pbd_toolkit.core.regex_rules`. Each alternative has a generated outer name
+encoding the UTF-8 label, optional validator and occurrence number for that
+combination. This lets a `re.Match` carry its own rule identity. The compiled
+pattern also contributes these settings to the incremental scan fingerprint.
 
-```python
-patterns = [r"pattern1", r"pattern2", ...]
-combined_pattern = "|".join(f"({p})" for p in patterns)
-compiled_regex = re.compile(combined_pattern, re.IGNORECASE)
-```
+The outer group closes last. Direct callers resolve `match.lastgroup`. The
+isolated worker sends the corresponding `lastindex` with the full match span.
+Each engine maps that index through its own pattern's `groupindex`. Captures
+inside a rule never select another rule. Legacy `regex_compiled_pos` values
+are optional and ignored during matching.
 
-Matches are identified by their group number (corresponding to `regex_compiled_pos`).
+See [authoring regex rules](config-reference.md#authoring-regex-rules) for
+YAML and JSON loading, inline flags, validation and overlap handling.
 
 ### NER Model Loading
 

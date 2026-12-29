@@ -1,24 +1,81 @@
-Supported match types are controlled by the file config_types.json.
-This file contains a json object with two keys: "regex" for all match types based on regular expressions and "ai-ner" for all
-match types supported by AI-based Named Entity Recognition.
+# Detection rules
 
-The file also contains a `"settings"` object for global behavior (thresholds, limits, performance tuning).
+The package reads `pbd_toolkit/core/config_types.json`. Its `regex` array contains ordered rules.
+The file also contains global `settings` and labels for engines such as `ai-ner`.
 
-The key "regex" holds a list of objects with the following keys supported:
-* "label": an internal descriptor for the type of finding
-* "value": a descriptive value for the type of finding, e. g. rendered in the csv output
-* "regex_compiled_pos": an integer that is incremented from 0 and used for enumeration the regex based match types
-* "expression": the regular expression used for matching
+## Authoring regex rules
 
-Example:
-```json
-{
-    "label": "REGEX_RVNR",
-    "value": "Regex: Pension Insurance Fond ID",
-    "regex_compiled_pos": 0,
-    "expression": "\\b[0-8][0-9][0-3][0-9][0-1][0-9]{3}[A-Z][0-9]{3}\\b"            
-}
+Each rule requires a nonempty `label` and `expression`. The label is the entity ID in the
+raw result. Multiple rules can use the same label. The optional `validation` field selects
+a checksum or structure check (`luhn`, `iban`, `tax_id` or `bic`) for that rule alone.
+Optional descriptions and existing `value` fields can stay in the file.
+
+Existing JSON and YAML entries keep their field names. Older configurations may contain
+`regex_compiled_pos`. The compiler ignores this field. `doctor` warns about inconsistent
+values in the bundled list. If a configuration previously relied on a different rule's
+position, put the intended label and validator on the expression itself.
+
+### Using a separate rule file from Python
+
+The Python loader accepts a list or an object containing `patterns` or `regex`.
+If both are present, `patterns` takes precedence. The CLI's `scan --config` option
+reads scan settings. Its `regex` key is an engine switch.
+
+Save this example as `rules.yaml`. Single-quoted YAML strings preserve regex backslashes.
+In JSON, double each backslash.
+
+```yaml
+patterns:
+  - label: REGEX_CUSTOM_ID
+    expression: '(?-i:CUST)-(\d{4})'
+  - label: REGEX_CUSTOM_ID
+    expression: 'ref-(?P<part>[A-Z]{2})-(?P=part)'
 ```
+
+```python
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.engines.regex_engine import RegexEngine
+from pbd_toolkit.core.regex_rules import compile_regex_rules
+
+rules = RegexEngine.load_custom_patterns("rules.yaml")
+pattern = compile_regex_rules(rules)
+engine = RegexEngine(Config(use_regex=True, regex_pattern=pattern))
+hits = engine.detect("CUST-1234 ref-AA-AA")
+assert [(hit.text, hit.offset) for hit in hits] == [("CUST-1234", 0), ("ref-AA-AA", 10)]
+```
+
+The example scans with only these two rules. To extend the bundled set, import
+`load_config_types` from `pbd_toolkit.core.resources` and compile a new list with
+`compile_regex_rules([*rules, *load_config_types()["regex"]])`. This gives the
+custom rules priority for ties. Keep the cached resource unchanged and create a
+new engine for each distinct rule set.
+
+### Matching and migration
+
+- A single `finditer` pass yields non-overlapping matches within each chunk.
+  The earliest start wins. At the same start the first matching rule wins, even
+  if another rule would match a longer string. Validation and whitelist checks
+  apply afterwards. A rejected match consumes its span. Empty matches produce no finding.
+- Plain capturing groups, non-capturing groups and nested named groups are
+  supported. Each inner name must be unique across the full list. The prefix
+  `_pbd_` is reserved for generated outer groups.
+- The default is case-insensitive. Use `(?-i:ID)` to require uppercase.
+  Leading flags such as `(?m)` apply only to that rule. Scoped flags also work.
+- Use named backreferences and conditions within a rule. Wrapping a rule
+  changes group numbers, so the compiler rejects numeric references. Replace
+  `(AB)\1` with `(?P<code>AB)(?P=code)` and `(x)?(?(1)y|z)` with
+  `(?P<flag>x)?(?(flag)y|z)`. In verbose mode the numeric reference check
+  also covers comments and character classes. Write octal literals with three digits.
+- The file loader logs unreadable files and skips entries missing required fields.
+  The compiler raises `ValueError` on an empty list, invalid expressions or
+  conflicting names. Run `pbd-toolkit doctor` and `pbd-toolkit test-pattern --text
+  "probe@example.test"` after changing the bundled rules. For separate files,
+  compile and test the loaded entries directly as above.
+- Callers supplying an ordinary `re.compile(...)` pattern without generated rule
+  names get `REGEX_MATCH`. To preserve typed findings and validation, replace
+  manually joined alternatives and positional lookup tables with `compile_regex_rules`.
+
+## Bundled rule examples
 
 The default regex match types supported are as follows:
 

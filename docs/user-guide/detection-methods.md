@@ -250,7 +250,11 @@ Regex patterns are defined in `config_types.json`. Each pattern includes:
 - `label`: Internal identifier
 - `value`: Display name in output
 - `expression`: Regular expression pattern
-- `regex_compiled_pos`: Position in compiled regex
+- `validation`: Optional validation for this rule
+- `regex_compiled_pos`: Optional legacy value ignored during detection
+
+The earliest match wins. At the same start position, the first matching
+expression in list order wins. See [authoring regex rules](../developer/config-reference.md#authoring-regex-rules).
 
 ### Advantages
 
