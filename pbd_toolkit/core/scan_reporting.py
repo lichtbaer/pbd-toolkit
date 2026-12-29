@@ -141,8 +141,10 @@ def log_scan_results(
     context: ApplicationContext,
     errors: dict[str, list[str]],
     scan_result: ScanResult | None = None,
+    diagnostic_paths: dict[str, str] | None = None,
 ) -> None:
     """Write scan results to the logger."""
+    paths = diagnostic_paths or {}
     context.logger.info(context._("Statistics"))
     context.logger.info("----------\n")
     context.logger.info(context._("The following file extensions have been found:"))
@@ -171,7 +173,7 @@ def log_scan_results(
         for reason, file_list in scan_result.skipped_files.items():
             context.logger.info(f"\t{reason}: {len(file_list)} file(s)")
             for f in file_list:
-                context.logger.info(f"\t\t{f}")
+                context.logger.info(f"\t\t{paths.get(f, f)}")
         context.logger.info("")
 
     context.logger.info(context._("Coverage (files):"))
@@ -180,10 +182,10 @@ def log_scan_results(
     details = context.coverage.details()
     for entry in details["partly_scanned_files"]:
         context.logger.info(
-            f"\t{context._('Read partly:')} {entry['file']} ({', '.join(entry['reasons'])})"
+            f"\t{context._('Read partly:')} {paths.get(entry['file'], entry['file'])} ({', '.join(entry['reasons'])})"
         )
     for path in details["no_text_files"]:
-        context.logger.info(f"\t{context._('No text found:')} {path}")
+        context.logger.info(f"\t{context._('No text found:')} {paths.get(path, path)}")
     context.logger.info("")
 
     context.logger.info(context._("Errors"))
@@ -191,7 +193,7 @@ def log_scan_results(
     for err_type, file_errors in errors.items():
         context.logger.info(f"\t{err_type}")
         for f in file_errors:
-            context.logger.info(f"\t\t{f}")
+            context.logger.info(f"\t\t{paths.get(f, f)}")
 
     if context.statistics.skipped_content:
         context.logger.info("\n" + context._("Skipped Content"))

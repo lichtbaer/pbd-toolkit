@@ -38,6 +38,7 @@ from pbd_toolkit.core.scanner import FileInfo, FileScanner
 from pbd_toolkit.core.statistics import Statistics
 from pbd_toolkit.core.statistics_aggregator import StatisticsAggregator
 from pbd_toolkit.core.writers import OutputWriter
+from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 
 if TYPE_CHECKING:
     import _csv
@@ -319,12 +320,20 @@ class ScanRunner:
 
         worker_count = max(1, int(request.worker_count))
         _stats_lock = threading.Lock()
+        diagnostic_paths: dict[str, str] = {}
 
         def _process_file_impl(file_info: FileInfo) -> None:
+            selected = text_processor.file_processor_registry.get_processor(
+                file_info.extension, file_info.path, file_info.mime_type or ""
+            )
+            if isinstance(selected, MsgProcessor):
+                with _stats_lock:
+                    diagnostic_paths[file_info.path] = "<MSG>"
             if scan_cache is not None and scan_cache.is_unchanged(file_info.path):
                 if config.verbose:
                     logger.debug(
-                        "Incremental: skipping unchanged file %s", file_info.path
+                        "Incremental: skipping unchanged file %s",
+                        diagnostic_paths.get(file_info.path, file_info.path),
                     )
                 with _stats_lock:
                     statistics.files_unchanged += 1
@@ -441,7 +450,9 @@ class ScanRunner:
             request.analytics_store, request.analytics_session_id, context, logger
         )
 
-        scan_reporting.log_scan_results(context, errors, scan_result=scan_result)
+        scan_reporting.log_scan_results(
+            context, errors, scan_result=scan_result, diagnostic_paths=diagnostic_paths
+        )
 
         # --- Output writing ----------------------------------------------------
         write_error_code = 0

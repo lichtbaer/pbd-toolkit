@@ -221,6 +221,8 @@ class TextProcessor:
         error: Exception,
         level: str = "warning",
         error_callback: Callable[[str, str], None] | None = None,
+        *,
+        _diagnostic_path: str | None = None,
     ) -> None:
         """Record an engine processing error in stats, logs and the error list."""
         if engine_name in ("gliner", "spacy-ner", "pydantic-ai"):
@@ -231,9 +233,12 @@ class TextProcessor:
         if self.statistics:
             with self._process_lock:
                 self.statistics.add_engine_usage(engine_name, errors=1)
-        msg = f"Engine '{engine_name}' error for {file_path}: {type(error).__name__}: {error}"
+        path = _diagnostic_path if _diagnostic_path is not None else file_path
+        msg = f"Engine '{engine_name}' error for {path}: {type(error).__name__}"
+        if _diagnostic_path is None:
+            msg += f": {error}"
         log_fn = getattr(self.config.logger, level, self.config.logger.warning)
-        log_fn(msg, exc_info=self.config.verbose)
+        log_fn(msg, exc_info=self.config.verbose and _diagnostic_path is None)
         cause = error.__cause__ if isinstance(error, EngineError) else None
         kind = type(cause or error).__name__
         self._add_error(f"{engine_name} error: {kind}", file_path, error_callback)
@@ -295,6 +300,7 @@ class TextProcessor:
         *,
         _deadline: float | None = None,
         error_callback: Callable[[str, str], None] | None = None,
+        _diagnostic_path: str | None = None,
     ) -> None:
         """Process text content with all enabled detection engines.
 
@@ -303,6 +309,8 @@ class TextProcessor:
             file_path: Path to the file containing the text
             _deadline: Optional monotonic deadline (internal, set by process_file)
             error_callback: Optional callback for engine errors: (message, file_path)
+            _diagnostic_path: Safe diagnostic label supplied by the file processor.
+                When set, omit content, raw paths and exception details from logs.
         """
         if not text.strip():
             return
@@ -324,11 +332,15 @@ class TextProcessor:
             return
 
         if self.config.verbose:
-            # Log a snippet of the text to debug extraction quality
-            snippet = text[:100].replace("\n", "\\n")
-            self.config.logger.debug(
-                f"Processing text from {file_path} (len={len(text)}): '{snippet}...'"
-            )
+            if _diagnostic_path is not None:
+                self.config.logger.debug(
+                    "Processing text from %s (len=%d)", _diagnostic_path, len(text)
+                )
+            else:
+                snippet = text[:100].replace("\n", "\\n")
+                self.config.logger.debug(
+                    f"Processing text from {file_path} (len={len(text)}): '{snippet}...'"
+                )
 
         all_results = []
 
@@ -345,7 +357,8 @@ class TextProcessor:
             # Check per-file deadline before starting the next engine
             if _deadline is not None and time.monotonic() > _deadline:
                 self.config.logger.warning(
-                    f"Per-file timeout reached for {file_path}, skipping remaining engines"
+                    "Per-file timeout reached for %s, skipping remaining engines",
+                    _diagnostic_path if _diagnostic_path is not None else file_path,
                 )
                 self._add_error(_TIMEOUT_ERROR, file_path, error_callback)
                 break
@@ -367,6 +380,7 @@ class TextProcessor:
                         if isinstance(e, (EngineError, RuntimeError))
                         else "error",
                         error_callback,
+                        _diagnostic_path=_diagnostic_path,
                     )
                     if not isinstance(e, EngineError):
                         break  # e.g. out of memory: do not retry chunk by chunk
@@ -637,13 +651,14 @@ class TextProcessor:
                         full_path,
                         _deadline=deadline,
                         error_callback=report_error,
+                        _diagnostic_path=diagnostic_path if is_msg else None,
                     )
             else:
                 # Iterator-based processor (PDF, SQLite, MBOX, ZIP)
                 for text_chunk in result:
                     if deadline and time.monotonic() > deadline:
                         self.config.logger.warning(
-                            f"Per-file timeout ({file_timeout}s) reached during text extraction: {full_path}"
+                            f"Per-file timeout ({file_timeout}s) reached during text extraction: {diagnostic_path}"
                         )
                         report_error(_TIMEOUT_ERROR, full_path)
                         break
@@ -654,6 +669,7 @@ class TextProcessor:
                             full_path,
                             _deadline=deadline,
                             error_callback=report_error,
+                            _diagnostic_path=diagnostic_path if is_msg else None,
                         )
 
             if self.config.verbose and not reported:

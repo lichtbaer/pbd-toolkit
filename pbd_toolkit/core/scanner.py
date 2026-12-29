@@ -11,6 +11,7 @@ from tqdm import tqdm
 from pbd_toolkit.core.config import Config
 from pbd_toolkit.core.file_type_detector import FileTypeDetector
 from pbd_toolkit.file_processors import FileProcessorRegistry
+from pbd_toolkit.file_processors.msg_processor import MsgProcessor
 from pbd_toolkit.file_processors.registry import FileProcessorRegistryLike
 
 
@@ -288,10 +289,6 @@ class FileScanner:
                         )
                         if should_detect:
                             mime_type = self.file_type_detector.detect_type(full_path)
-                            if mime_type and self.runtime_config.verbose:
-                                self.runtime_config.logger.debug(
-                                    f"Detected MIME type for {full_path}: {mime_type}"
-                                )
                             # If file has no extension but we detected a type, update extension
                             if not ext and mime_type:
                                 detected_ext = (
@@ -319,15 +316,24 @@ class FileScanner:
                         )
                         continue
 
+                    # The selected processor, not the extension, determines the
+                    # diagnostic policy (also for MSG discovered through magic).
+                    diagnostic_path = (
+                        "<MSG>" if isinstance(processor, MsgProcessor) else full_path
+                    )
+                    if mime_type and self.runtime_config.verbose:
+                        self.runtime_config.logger.debug(
+                            "Detected MIME type for %s: %s", diagnostic_path, mime_type
+                        )
                     # Log file processing in verbose mode
                     if self.runtime_config.verbose:
                         if file_size_mb is not None:
                             self.runtime_config.logger.debug(
-                                f"Processing file {total_files_found}: {full_path} ({file_size_mb:.2f} MB)"
+                                f"Processing file {total_files_found}: {diagnostic_path} ({file_size_mb:.2f} MB)"
                             )
                         else:
                             self.runtime_config.logger.debug(
-                                f"Processing file {total_files_found}: {full_path} (size unknown)"
+                                f"Processing file {total_files_found}: {diagnostic_path} (size unknown)"
                             )
 
                     # Create FileInfo and call callback
