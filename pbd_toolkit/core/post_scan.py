@@ -1,13 +1,9 @@
 """Post-scan integration handlers extracted from CLI orchestration (issue #80).
 
-``pbd_toolkit/core/scan_runner.py`` deliberately performs no presentation or side effects
-beyond writing the primary scan output and finalizing analytics; everything
-else that happens *after* a scan completes — redacted/pseudonymized copies of
-scanned files, webhook notification of the scan summary — is optional,
-integration-shaped behavior that used to be inlined directly in the Typer CLI
-command (``pbd_toolkit/core/cli.py``). That made it impossible to unit test without
-invoking the CLI, and impossible for the REST API (or any future caller
-holding a :class:`~pbd_toolkit.core.scan_runner.ScanRunResult`) to reuse.
+``ScanRunner`` writes the primary output and finalizes analytics. After the run,
+``pbd_toolkit/core/cli/scan_results.py`` invokes the requested handlers for
+redaction, pseudonymization and webhook delivery. Any caller holding a
+:class:`~pbd_toolkit.core.scan_runner.ScanRunResult` can reuse these handlers.
 
 Each handler here wraps one such side effect behind a small, independently
 constructible class with a uniform ``handle(result, logger=None)`` entry

@@ -24,24 +24,29 @@ class MyFormatProcessor(BaseFileProcessor):
     
     def extract_text(self, file_path: str) -> str:
         """Extract text content from the file."""
-        # Your extraction logic here
         with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-            # Process content...
-            return extracted_text
+            return f.read()
 ```
 
 ### Step 2: Register the Processor
 
-In `pbd_toolkit/file_processors/__init__.py`, import and register your processor:
+In `pbd_toolkit/file_processors/__init__.py`, import `MyFormatProcessor`,
+add its name to `__all__` and add `MyFormatProcessor()` to
+`_registered_processors`. The existing loop registers each instance.
 
-```python
-from pbd_toolkit.file_processors.myformat_processor import MyFormatProcessor
-from pbd_toolkit.file_processors.registry import FileProcessorRegistry
+The `scan` command in `pbd_toolkit/core/cli/scan.py` uses the same
+`ScanRunner` as the REST API. Both find new file formats through the
+processor registry. A new input format needs no command registration.
 
-# Register the processor
-FileProcessorRegistry.register_class(MyFormatProcessor)
+To verify discovery, put `alice@example.com` in `./samples/test.myformat`
+and check for the email in the findings.
+
+```bash
+pbd-toolkit scan ./samples --regex --format json --output-dir ./results
 ```
+
+If a processor needs a new scan option, follow the
+[CLI option guide](configuration-system.md#adding-cli-options).
 
 ### Step 3: Handle Errors
 

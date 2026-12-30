@@ -13,27 +13,24 @@ The configuration system manages:
 
 ## Configuration Class
 
-**File**: `config.py`
-
-The `Config` class is the central configuration object:
+Both the CLI and the REST API pass resolved `ScanOptions` to
+`Config.from_options` in `pbd_toolkit/core/config.py`.
 
 ```python
-from config import Config
+from pbd_toolkit.core.config import Config
+from pbd_toolkit.core.scan_options import ScanOptions
 
-config = Config.from_args(
-    args=args,  # argparse-like namespace (created by Typer adapter)
-    logger=logger,
-    csv_writer=csv_writer,
-    csv_file_handle=csv_file_handle,
-    translate_func=translate_func,
-)
+options = ScanOptions(path="./samples", regex=True)
+config = Config.from_options(options)
 ```
 
 ## Configuration Sources
 
 ### 1. Command-Line Arguments
 
-Parsed by `pbd_toolkit/core/cli.py` using Typer (and adapted into an argparse-like namespace):
+Typer parses the `scan` command in `pbd_toolkit/core/cli/scan.py`.
+The parameter definitions live in `cli/engine_params.py` and
+`cli/scan_params.py`. Run `pbd-toolkit scan --help` for the full list.
 
 - `scan <path>`: Root directory to scan
 - `--regex`: Enable regex detection
@@ -148,14 +145,16 @@ Ollama uses a dedicated configuration with descriptions to guide the LLM:
 
 ### Initialization Flow
 
-1. **Setup Phase** (`setup.py`):
-   - (Legacy) This fork now uses `pbd_toolkit/core/cli.py` (Typer) + `cli_setup.py` helpers instead of `setup.py`
-
-2. **Config Creation** (`config.py`, invoked via `cli_setup.py`):
-   - Load `config_types.json`
-   - Compile regex patterns
-   - Load NER model (if enabled)
-   - Validate configuration
+1. `cli/common.py` calls `ScanOptions.resolve` with environment settings,
+   the selected profile, the YAML or JSON file supplied by `--config` and
+   explicit CLI values, in increasing order of precedence. Typer tracks
+   which arguments the user supplied, including zero and false values.
+2. The CLI validates the input paths, prepares the output directory and
+   sets up the logger through `core/bootstrap.py`.
+3. `Config.from_options` loads runtime settings from `config_types.json`,
+   compiles regex patterns and loads the NER model if enabled.
+4. The CLI validates the configuration before opening the findings writer
+   and passing a `ScanRequest` to `ScanRunner`.
 
 ### Regex Compilation
 
@@ -218,18 +217,17 @@ def validate_file_path(self, file_path: str) -> tuple[bool, Optional[str]]:
 ### In Main Code
 
 ```python
-from config import Config
+from pbd_toolkit.core.config import Config
 
-config = create_config(...)  # From cli_setup.py
-
-# Access configuration
-if config.use_regex:
+config = Config.from_options(options)
+engine = config.engine
+if engine.use_regex:
     # Use regex detection
     pass
 
-if config.use_ner:
+if engine.use_ner:
     # Use NER detection
-    entities = config.ner_model.predict_entities(...)
+    entities = engine.ner_model.predict_entities(...)
 ```
 
 ### In Processors
@@ -255,10 +253,13 @@ Translation files are in `pbd_toolkit/locales/` directory.
 
 ## Logging Configuration
 
-Logging is configured via helpers in `cli_setup.py`:
+Once the output directory exists, the CLI configures the scan log and
+console output through `pbd_toolkit/core/bootstrap.py`.
 
 ```python
-logger = __setup_logger(args, outslug=outslug)
+from pbd_toolkit.core.bootstrap import setup_logger
+
+logger = setup_logger(options, outslug=outslug, output_dir=output_dir)
 ```
 
 ## Extending Configuration
@@ -281,15 +282,21 @@ self.new_setting = settings.get("new_setting", default_value)
 
 ### Adding CLI Options
 
-1. Add to `pbd_toolkit/core/cli.py` (Typer):
-```python
-new_option: str = typer.Option("default", "--new-option", help="...")
-```
+For a new `scan` option, keep the Typer declaration and runtime defaults in sync.
 
-2. Access via `args`:
-```python
-config.new_option = args.new_option
-```
+1. Define the field and default in `ScanOptions` in `pbd_toolkit/core/scan_options.py`.
+2. Declare the Typer option in `core/cli/engine_params.py` for engine
+   settings or `core/cli/scan_params.py` for general options. Reference the
+   `ScanOptions` default and use a literal [help string](i18n.md#typer-help).
+3. Add the typed parameter to the `scan` signature in `core/cli/scan.py`.
+   Use the resolved value in `Config.from_options` or `ScanRequest.from_options`
+   as appropriate. For example, `regex: bool = engine_params.regex`
+   connects the `--regex` option to the `regex` field.
+4. Decide whether to [expose the option to REST clients](architecture.md#configuration-system).
+   Run `python -m pytest tests/test_scan_options.py tests/test_config_sync.py`.
+
+Options specific to another command belong in that command's module.
+For example, the `report` command declares its options in `core/cli/report.py`.
 
 ## Best Practices
 
@@ -305,7 +312,7 @@ Test configuration loading:
 
 ```python
 def test_config_loading():
-    config = Config.from_args(...)
+    config = Config.from_options(ScanOptions(path=".", regex=True))
     assert config.path is not None
     assert config.use_regex or config.use_ner
 ```

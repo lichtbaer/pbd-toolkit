@@ -117,6 +117,7 @@ class TestCheck:
             'typer.echo(f"Result: {count}")',
             'typer.echo(message="Hello {}".format(name))',
             'typer.confirm("Really?")',
+            'exit_with_error("Invalid scan path", 2)',
             'logger.warning("New warning: %s", reason)',
             'typer.secho("Warning" + detail)',
             'translate_func(f"Error: {error}")',

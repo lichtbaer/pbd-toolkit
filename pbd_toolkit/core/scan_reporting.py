@@ -1,7 +1,4 @@
-"""Post-scan reporting and output generation.
-
-Extracted from ``cli.py`` to reduce its size and improve maintainability.
-"""
+"""Post-scan reporting and output generation."""
 
 from __future__ import annotations
 
