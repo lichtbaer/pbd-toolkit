@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 
 _logger = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ def retry_with_backoff(
     verbose: bool = False,
     logger: logging.Logger | None = None,
     context_name: str = "LLM",
+    translate_func: Callable[[str], str] = str,
     **kwargs,
 ):
     """Call *func* with exponential backoff retry on transient errors.
@@ -91,8 +93,9 @@ def retry_with_backoff(
             delay = base_delay * (2**attempt)
             if verbose:
                 log.warning(
-                    f"[{context_name}] Transient error (attempt {attempt + 1}/{max_retries + 1}), "
-                    f"retrying in {delay:.1f}s: {exc}"
+                    translate_func(
+                        "[{}] Transient error (attempt {}/{}), retrying in {:.1f}s: {}"
+                    ).format(context_name, attempt + 1, max_retries + 1, delay, exc)
                 )
             time.sleep(delay)
     # Should never reach here, but satisfy the type checker

@@ -8,6 +8,10 @@ the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a mi
 
 ### Added
 
+- German CLI help, scan progress, diagnostics and summaries with
+  [`LANGUAGE=de`](docs/user-guide/cli.md#language). English remains the
+  default. Machine-readable output keeps the same fields and codes.
+
 - [Analytics retention](docs/user-guide/cli.md#prune-analytics-history) with
   `pbd-toolkit prune`. Preview counts for completed scans by database, age
   and source. Deletion requires `--execute` and is disabled by default.

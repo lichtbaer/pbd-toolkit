@@ -10,6 +10,7 @@ import typer
 # Import existing setup and processing logic
 from pbd_toolkit.core import cli_setup as setup
 from pbd_toolkit.core import constants, i18n
+from pbd_toolkit.core.cli_help import LocalizedGroup
 from pbd_toolkit.core.config import Config, EngineConfig
 from pbd_toolkit.core.config_loader import ConfigLoader
 from pbd_toolkit.core.doctor import run_doctor
@@ -17,6 +18,7 @@ from pbd_toolkit.core.scan_options import ScanOptions
 
 # Create Typer app
 app = typer.Typer(
+    cls=LocalizedGroup,
     name="pbd-toolkit",
     help="Scan directories for personally identifiable information",
     add_completion=False,
@@ -501,7 +503,12 @@ def scan(
         try:
             profile_data = get_profile(profile)
         except ValueError as e:
-            typer.echo(translate_func("Profile error: {}").format(e), err=True)
+            typer.echo(
+                translate_func("Profile error: {}").format(
+                    i18n.error_message(e, translate_func)
+                ),
+                err=True,
+            )
             raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
 
     try:
@@ -514,7 +521,12 @@ def scan(
             explicit,
         )
     except (ValueError, FileNotFoundError, PermissionError) as e:
-        typer.echo(translate_func("Configuration file error: {}").format(e), err=True)
+        typer.echo(
+            translate_func("Configuration file error: {}").format(
+                i18n.error_message(e, translate_func)
+            ),
+            err=True,
+        )
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
 
     # Ensure a scan path exists (positional PATH, --path, or config file).
@@ -674,7 +686,9 @@ def scan(
                 translate_func("Analytics database enabled: %s") % _analytics_db_path
             )
         except Exception as exc:
-            logger.warning("Failed to initialize analytics database: %s", exc)
+            logger.warning(
+                translate_func("Failed to initialize analytics database: %s"), exc
+            )
 
     # Worker count: CLI mode/jobs flags decide concurrency; the runner owns the
     # executor lifecycle (issue #79).
@@ -719,9 +733,10 @@ def scan(
             os.remove(output_file_path)
         if analytics_store is not None and analytics_session_id is not None:
             analytics_store.record_exception(analytics_session_id, exc)
-        logger.error("%s", exc)
+        message = i18n.scan_error_label(str(exc), translate_func)
+        logger.error("%s", message)
         typer.echo(
-            translate_func("{}. The scan was not started.").format(exc), err=True
+            translate_func("{}. The scan was not started.").format(message), err=True
         )
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR) from exc
     except BaseException as exc:  # Also Ctrl+C
@@ -831,7 +846,10 @@ def scan(
                 "\n"
                 + translate_func(
                     "[fail-on-severity] Findings at or above {} detected. Exiting with code {}."
-                ).format(_fail_sev.upper(), constants.EXIT_FINDINGS_ABOVE_THRESHOLD),
+                ).format(
+                    i18n.risk_label(_fail_sev.upper(), translate_func),
+                    constants.EXIT_FINDINGS_ABOVE_THRESHOLD,
+                ),
                 err=True,
             )
         raise typer.Exit(code=constants.EXIT_FINDINGS_ABOVE_THRESHOLD)
@@ -1071,13 +1089,21 @@ def evaluate(
         )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
     except ValueError as exc:
-        typer.echo(translate_func("Error: invalid dataset: {}").format(exc), err=True)
+        typer.echo(
+            translate_func("Error: invalid dataset: {}").format(
+                i18n.error_message(exc, translate_func)
+            ),
+            err=True,
+        )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     try:
-        result = run_evaluation(documents, engine_list)
+        result = run_evaluation(documents, engine_list, translate_func=translate_func)
     except ValueError as exc:
-        typer.echo(translate_func("Error: {}").format(exc), err=True)
+        typer.echo(
+            translate_func("Error: {}").format(i18n.error_message(exc, translate_func)),
+            err=True,
+        )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     report = result.as_dict()
@@ -1106,7 +1132,7 @@ def evaluate(
             )
         )
         typer.echo(translate_func("Engines:   {}\n").format(", ".join(engine_list)))
-        header = f"{'Type':<20}{'P':>8}{'R':>8}{'F1':>8}{'TP':>6}{'FP':>6}{'FN':>6}"
+        header = f"{translate_func('Type'):<20}{'P':>8}{'R':>8}{'F1':>8}{'TP':>6}{'FP':>6}{'FN':>6}"
         typer.echo(header)
         typer.echo("─" * len(header))
         for typ, m in report["per_type"].items():
@@ -1117,12 +1143,12 @@ def evaluate(
         typer.echo("─" * len(header))
         micro = report["micro"]
         typer.echo(
-            f"{'micro':<20}{micro['precision']:>8.3f}{micro['recall']:>8.3f}"
+            f"{translate_func('micro'):<20}{micro['precision']:>8.3f}{micro['recall']:>8.3f}"
             f"{micro['f1']:>8.3f}{micro['tp']:>6}{micro['fp']:>6}{micro['fn']:>6}"
         )
-        typer.echo(f"{'macro F1':<20}{report['macro_f1']:>8.3f}")
+        typer.echo(f"{translate_func('macro F1'):<20}{report['macro_f1']:>8.3f}")
         if fp_per_100 is not None:
-            typer.echo(f"{'FP / 100 docs':<20}{fp_per_100:>8.3f}\n")
+            typer.echo(f"{translate_func('FP / 100 docs'):<20}{fp_per_100:>8.3f}\n")
 
     if fail_under is not None and micro_f1 < fail_under:
         typer.echo(
@@ -1180,7 +1206,12 @@ def eval_extraction(
         )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
     except ValueError as exc:
-        typer.echo(translate_func("Error: invalid manifest: {}").format(exc), err=True)
+        typer.echo(
+            translate_func("Error: invalid manifest: {}").format(
+                i18n.error_message(exc, translate_func)
+            ),
+            err=True,
+        )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     report = result.as_dict()
@@ -1196,7 +1227,7 @@ def eval_extraction(
                 manifest, len(report["per_file"])
             )
         )
-        header = f"{'File':<32}{'Found':>8}{'Exp':>6}"
+        header = f"{translate_func('File'):<32}{translate_func('Found'):>8}{translate_func('Exp'):>6}"
         typer.echo(header)
         typer.echo("─" * len(header))
         for r in report["per_file"]:
@@ -1271,13 +1302,23 @@ def diff(
     try:
         old_findings = load_findings(old_file)
     except (FileNotFoundError, json.JSONDecodeError) as e:
-        typer.echo(translate_func("Error reading old file: {}").format(e), err=True)
+        typer.echo(
+            translate_func("Error reading old file: {}").format(
+                i18n.error_message(e, translate_func)
+            ),
+            err=True,
+        )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     try:
         new_findings = load_findings(new_file)
     except (FileNotFoundError, json.JSONDecodeError) as e:
-        typer.echo(translate_func("Error reading new file: {}").format(e), err=True)
+        typer.echo(
+            translate_func("Error reading new file: {}").format(
+                i18n.error_message(e, translate_func)
+            ),
+            err=True,
+        )
         raise typer.Exit(code=constants.EXIT_INVALID_ARGUMENTS)
 
     result = compute_diff(old_findings, new_findings)
@@ -1311,14 +1352,14 @@ def diff(
             for sev in ("CRITICAL", "HIGH", "MEDIUM", "LOW"):
                 count = result["added_by_severity"].get(sev, 0)
                 if count:
-                    typer.echo(f"    {sev}: +{count}")
+                    typer.echo(f"    {i18n.risk_label(sev, translate_func)}: +{count}")
 
         if result["removed_by_severity"]:
             typer.echo("\n  " + translate_func("Resolved findings by severity:"))
             for sev in ("CRITICAL", "HIGH", "MEDIUM", "LOW"):
                 count = result["removed_by_severity"].get(sev, 0)
                 if count:
-                    typer.echo(f"    {sev}: -{count}")
+                    typer.echo(f"    {i18n.risk_label(sev, translate_func)}: -{count}")
 
         # Show top new CRITICAL/HIGH findings
         critical_new = [
@@ -1330,7 +1371,7 @@ def diff(
             typer.echo("\n  " + translate_func("New CRITICAL/HIGH findings:"))
             for f in critical_new[:10]:
                 typer.echo(
-                    f"    [{f.get('severity')}] {f.get('file')} - {f.get('type')}: {f.get('text', '')[:60]}"
+                    f"    [{i18n.risk_label(f.get('severity'), translate_func)}] {f.get('file')} - {f.get('type')}: {f.get('text', '')[:60]}"
                 )
 
         typer.echo("=" * 50 + "\n")
@@ -1456,7 +1497,9 @@ def report(
             "  " + translate_func("Severity distribution (latest scan of each path):")
         )
         for row in severity_overall:
-            typer.echo(f"    {row['severity']:<10} {row['count']:>6}")
+            typer.echo(
+                f"    {i18n.risk_label(row['severity'], translate_func):<10} {row['count']:>6}"
+            )
 
     if top_types:
         typer.echo()
@@ -1524,7 +1567,7 @@ def doctor(
 ) -> None:
     """Validate configuration and optional dependencies."""
     translate_func = i18n.get_translator()
-    report = run_doctor()
+    report = run_doctor() if json_output else run_doctor(translate_func=translate_func)
     if json_output:
         import json
 
@@ -1543,8 +1586,15 @@ def doctor(
     else:
         status = translate_func("OK") if report.ok else translate_func("FAILED")
         typer.echo(translate_func("Doctor: {}").format(status))
+        levels = {
+            "error": translate_func("ERROR"),
+            "warning": translate_func("WARNING"),
+            "info": translate_func("INFO"),
+        }
         for issue in report.issues:
-            typer.echo(f"- {issue.level.upper()}: {issue.message}")
+            typer.echo(
+                f"- {levels.get(issue.level, issue.level.upper())}: {issue.message}"
+            )
 
     if not report.ok:
         raise typer.Exit(code=constants.EXIT_CONFIGURATION_ERROR)
@@ -1851,7 +1901,10 @@ def test_pattern(
         import logging
 
         regex_config = Config(
-            use_regex=True, verbose=False, logger=logging.getLogger(__name__)
+            use_regex=True,
+            verbose=False,
+            logger=logging.getLogger(__name__),
+            _=translate_func,
         )
         try:
             regex_config._load_regex_pattern()
@@ -1871,7 +1924,7 @@ def test_pattern(
             try:
                 results = engine.detect(text)
             except EngineError as exc:
-                typer.echo(str(exc), err=True)
+                typer.echo(translate_func("Error: {}").format(exc), err=True)
                 raise typer.Exit(code=constants.EXIT_GENERAL_ERROR) from exc
             container.add_detection_results(results, "<test-input>")
 
@@ -1879,12 +1932,12 @@ def test_pattern(
         try:
             from pbd_toolkit.core.engines.gliner_engine import GLiNEREngine
 
-            engine_ner = GLiNEREngine(EngineConfig(ner_threshold=0.3))
+            engine_ner = GLiNEREngine(EngineConfig(ner_threshold=0.3, _=translate_func))
             if engine_ner.is_available():
                 try:
                     results_ner = engine_ner.detect(text)
                 except EngineError as exc:
-                    typer.echo(str(exc), err=True)
+                    typer.echo(translate_func("Error: {}").format(exc), err=True)
                     raise typer.Exit(code=constants.EXIT_GENERAL_ERROR) from exc
                 container.add_detection_results(results_ner, "<test-input>")
         except ImportError:
@@ -1928,9 +1981,18 @@ def test_pattern(
             sep = "─" * 60
             typer.echo(sep)
             for m in matches:
-                score_str = f"  score={m.ner_score:.3f}" if m.ner_score else ""
+                score_str = (
+                    translate_func("  score={:.3f}").format(m.ner_score)
+                    if m.ner_score
+                    else ""
+                )
                 typer.echo(
-                    f"  [{m.severity or '?'}] {m.type}  (engine: {m.engine}{score_str})"
+                    translate_func("  [{}] {}  (engine: {}{})").format(
+                        i18n.risk_label(m.severity or "?", translate_func),
+                        m.type,
+                        m.engine,
+                        score_str,
+                    )
                 )
                 typer.echo(f"  → {m.text!r}")
                 typer.echo(sep)
@@ -1991,7 +2053,9 @@ def export_config(
             overrides.update(ConfigLoader.load_config(config))
         except Exception as exc:
             typer.echo(
-                translate_func("Warning: could not load config file: {}").format(exc),
+                translate_func("Warning: could not load config file: {}").format(
+                    i18n.error_message(exc, translate_func)
+                ),
                 err=True,
             )
 

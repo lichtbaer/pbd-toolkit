@@ -217,16 +217,11 @@ Example:
 
 ### LANGUAGE
 
-Set the interface language:
+English is the default. Set `LANGUAGE=de` to use German for CLI help and
+human-readable output. Other language codes fall back to English.
 
 ```bash
-export LANGUAGE=en  # English
-export LANGUAGE=de  # German (default)
-```
-
-Usage:
-
-```bash
+LANGUAGE=de pbd-toolkit scan --help
 LANGUAGE=en pbd-toolkit scan /data --regex
 ```
 

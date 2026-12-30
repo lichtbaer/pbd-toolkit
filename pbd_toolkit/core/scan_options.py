@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Any
 
 from pbd_toolkit.core.constants import IMAGE_MAX_PIXELS
+from pbd_toolkit.core.exceptions import InputError
 
 
 def raw_dimensions(size: str) -> tuple[int, int]:
@@ -16,10 +17,10 @@ def raw_dimensions(size: str) -> tuple[int, int]:
     if not isinstance(size, str) or not re.fullmatch(
         r"[1-9][0-9]{0,4}[xX][1-9][0-9]{0,4}", size
     ):
-        raise ValueError("Expected image_raw_size in WIDTHxHEIGHT format")
+        raise InputError("Expected image_raw_size in WIDTHxHEIGHT format")
     width, height = map(int, size.lower().split("x"))
     if width % 2 or height % 2 or width * height > IMAGE_MAX_PIXELS:
-        raise ValueError("RGGB requires even dimensions and at most 20 megapixels")
+        raise InputError("RGGB requires even dimensions and at most 20 megapixels")
     return width, height
 
 

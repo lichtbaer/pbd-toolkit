@@ -2,8 +2,7 @@
 
 The script's globals (ROOT, LOCALES, POT, SOURCES) are redirected to a tiny
 throw-away project under ``tmp_path`` so the tests do not depend on the
-repository's real catalog (whose extraction output differs between Python
-versions) and cannot modify it.
+repository's real catalog and cannot modify it.
 """
 
 from __future__ import annotations
@@ -43,7 +42,6 @@ def project(tmp_path, monkeypatch):
     """A minimal project with one source file and matching de/en catalogs."""
     root = tmp_path / "proj"
     (root / "app").mkdir(parents=True)
-    (root / "babel.cfg").write_text("[python: app/main.py]\n")
     source = root / "app" / "main.py"
     source.write_text('_("Hello")\ntranslate_func("Bye")\n')
 
@@ -60,6 +58,12 @@ def project(tmp_path, monkeypatch):
     monkeypatch.setattr(uc, "LOCALES", locales)
     monkeypatch.setattr(uc, "POT", locales / "base.pot")
     monkeypatch.setattr(uc, "SOURCES", ["app/main.py"])
+    from babel.messages.mofile import write_mo
+    from babel.messages.pofile import read_po
+
+    for po in locales.glob("*/LC_MESSAGES/base.po"):
+        with po.open("rb") as source, po.with_suffix(".mo").open("wb") as target:
+            write_mo(target, read_po(source))
     return root
 
 
@@ -105,6 +109,59 @@ class TestCheck:
         with pytest.raises(SystemExit):
             uc.check()
         assert "Untranslated/fuzzy" in capsys.readouterr().err
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            'typer.echo("New English text")',
+            'typer.echo(f"Result: {count}")',
+            'typer.echo(message="Hello {}".format(name))',
+            'typer.confirm("Really?")',
+            'logger.warning("New warning: %s", reason)',
+            'typer.secho("Warning" + detail)',
+            'translate_func(f"Error: {error}")',
+        ],
+    )
+    def test_rejects_output_bypassing_extraction(self, project, line):
+        (project / "app/main.py").write_text(line)
+        with pytest.raises(SystemExit, match="untranslated|after translation"):
+            uc.check()
+
+    def test_implicit_help_and_deferred_messages(self, project):
+        (project / "app/main.py").write_text(
+            '@app.command()\ndef scan(x=typer.Option(help="Description")):\n'
+            '    """Summary.\n\n    Example."""\n'
+            """    typer.echo(f"{context._('Label')} {x}")\n"""
+            '    return N_("Deferred")\n'
+        )
+        assert uc.source_ids() == {
+            "Summary.\n\nExample.",
+            "Label",
+            "Description",
+            "Deferred",
+        }
+
+    def test_checks_missing_po_entries(self, project):
+        _write_po(project / "locales/de/LC_MESSAGES/base.po", {"Bye": "Tschüss"})
+        with pytest.raises(SystemExit):
+            uc.check()
+
+    def test_checks_compiled_translations(self, project):
+        _write_po(
+            project / "locales/de/LC_MESSAGES/base.po",
+            {"Bye": "Tschüss", "Hello": "Servus"},
+        )
+        with pytest.raises(SystemExit, match="Outdated compiled catalog"):
+            uc.check()
+
+    def test_rejects_missing_format_placeholders(self, project):
+        (project / "app/main.py").write_text('_("Welcome {}")')
+        _write_po(project / "locales/base.pot", {"Welcome {}": ""})
+        _write_po(
+            project / "locales/de/LC_MESSAGES/base.po", {"Welcome {}": "Willkommen"}
+        )
+        with pytest.raises(SystemExit, match="Changed placeholders"):
+            uc.check()
 
 
 class TestFillAndCompile:

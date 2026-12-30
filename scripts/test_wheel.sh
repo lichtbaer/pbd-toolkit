@@ -21,6 +21,11 @@ packages=$("$bin/python" -m zipfile -l "$wheel" | awk 'NR > 1 {print $1}' |
 version=$(basename "$wheel" | cut -d- -f2)
 [ "$("$bin/pbd-toolkit" --version)" = "pbd-toolkit $version" ] || fail "--version"
 
+LANGUAGE=de "$bin/pbd-toolkit" scan --help > "$work/help.de"
+grep -qF "Reguläre Ausdrücke" "$work/help.de" || fail "German scan help"
+LANGUAGE=en "$bin/pbd-toolkit" scan --help > "$work/help.en"
+grep -qF "Use regular" "$work/help.en" || fail "English scan help"
+
 mkdir "$work/data"
 echo "IBAN DE89370400440532013000" > "$work/data/sample.txt"
 

@@ -302,11 +302,10 @@ All errors are logged and reported in the output.
 
 ## Internationalization
 
-The toolkit supports multiple languages:
-- German (default)
-- English
-
-Translation files are in `pbd_toolkit/locales/` directory using gettext.
+The CLI defaults to English. `LANGUAGE=de` selects German for help,
+diagnostics and summaries. `core/cli_help.py` resolves Typer help at
+invocation time. Gettext loads the compiled catalogs from
+`pbd_toolkit/locales/`. See the [translation workflow](i18n.md).
 
 ## Extension Points
 

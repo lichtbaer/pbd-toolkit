@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from pbd_toolkit.core.exceptions import InputError
 from pbd_toolkit.core.scan_options import OPTION_NAMES, ScanOptions
 
 try:
@@ -40,7 +41,7 @@ class ConfigLoader:
     def scan_values(values: dict[str, Any]) -> dict[str, Any]:
         """Select scan settings, excluding command and profile selectors."""
         if not isinstance(values, dict):
-            raise ValueError("Expected a mapping of scan options")
+            raise InputError("Expected a mapping of scan options")
         return {k: v for k, v in values.items() if k in ConfigLoader.CONFIG_MAPPING}
 
     @staticmethod
@@ -91,7 +92,7 @@ class ConfigLoader:
             ValueError: If file format is not supported or file cannot be read
         """
         if not config_path.exists():
-            raise ValueError(f"Configuration file not found: {config_path}")
+            raise InputError("Configuration file not found: {}", config_path)
 
         suffix = config_path.suffix.lower()
 
@@ -99,21 +100,24 @@ class ConfigLoader:
             with open(config_path, encoding="utf-8") as f:
                 if suffix in [".yaml", ".yml"]:
                     if yaml is None:
-                        raise ValueError(
+                        raise InputError(
                             "YAML support requires PyYAML. Install with: pip install pyyaml"
                         )
                     return yaml.safe_load(f) or {}
                 elif suffix == ".json":
                     return json.load(f)
                 else:
-                    raise ValueError(
-                        f"Unsupported configuration file format: {suffix}. "
-                        "Supported formats: .json, .yaml, .yml"
+                    raise InputError(
+                        "Unsupported configuration file format: {}. "
+                        "Supported formats: .json, .yaml, .yml",
+                        suffix,
                     )
         except (json.JSONDecodeError, yaml.YAMLError) as e:
-            raise ValueError(f"Failed to parse configuration file: {e}") from e
+            raise InputError("Failed to parse configuration file: {}", e) from e
+        except InputError:
+            raise
         except Exception as e:
-            raise ValueError(f"Failed to read configuration file: {e}") from e
+            raise InputError("Failed to read configuration file: {}", e) from e
 
     @staticmethod
     def merge_with_args(

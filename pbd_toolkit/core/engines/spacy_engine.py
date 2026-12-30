@@ -46,20 +46,29 @@ class SpacyNEREngine:
         try:
             import spacy
 
-            self.logger.info(f"Loading spaCy model: {self.model_name}")
+            self.logger.info(
+                self.config._("Loading spaCy model: {}").format(self.model_name)
+            )
             self.model = spacy.load(self.model_name)
-            self.logger.info(f"spaCy model '{self.model_name}' loaded successfully")
+            self.logger.info(
+                self.config._("spaCy model '{}' loaded successfully").format(
+                    self.model_name
+                )
+            )
         except OSError:
             self.logger.warning(
-                f"spaCy model '{self.model_name}' not found. "
-                f"Install with: python -m spacy download {self.model_name}"
+                self.config._(
+                    "spaCy model '{}' not found. Install with: python -m spacy download {}"
+                ).format(self.model_name, self.model_name)
             )
             self.model = None
         except ImportError:
-            self.logger.warning("spaCy not installed. Install with: pip install spacy")
+            self.logger.warning(
+                self.config._("spaCy not installed. Install with: pip install spacy")
+            )
             self.model = None
         except Exception as e:
-            self.logger.error(f"Failed to load spaCy model: {e}")
+            self.logger.error(self.config._("Failed to load spaCy model: {}").format(e))
             self.model = None
 
     def detect(

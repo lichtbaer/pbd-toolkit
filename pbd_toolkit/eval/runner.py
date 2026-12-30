@@ -12,9 +12,11 @@ downloads — this keeps the harness hermetic and CI-friendly.  Model-based engi
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from pbd_toolkit.core.config import Config, EngineConfig
 from pbd_toolkit.core.entity_types import canonical_for
+from pbd_toolkit.core.exceptions import InputError
 from pbd_toolkit.core.matches import PiiMatchContainer
 from pbd_toolkit.core.regex_runtime import regex_session
 from pbd_toolkit.eval.dataset import Document
@@ -34,13 +36,15 @@ _ENGINE_FLAGS: dict[str, str] = {
 }
 
 
-def build_config(engines: list[str]) -> Config:
+def build_config(
+    engines: list[str], *, translate_func: Callable[[str], str] = str
+) -> Config:
     """Build a Config with the requested engines enabled and regex compiled."""
-    config = Config()
+    config = Config(_=translate_func)
     for name in engines:
         flag = _ENGINE_FLAGS.get(name)
         if flag is None:
-            raise ValueError(f"Unknown engine: {name}")
+            raise InputError("Unknown engine: {}", name)
         setattr(config, flag, True)
     # Compile the combined regex alternation if regex is in play.
     if config.use_regex:
@@ -60,12 +64,12 @@ def _predictions_for_text(
     for name in engines:
         engine = EngineRegistry.get_engine(name, config)
         if engine is None or not engine.is_available():
-            _logger.warning("Engine '%s' is unavailable, skipping", name)
+            _logger.warning(config._("Engine '%s' is unavailable, skipping"), name)
             continue
         try:
             results = engine.detect(text)
         except Exception as exc:  # pragma: no cover - defensive
-            _logger.warning("Engine '%s' failed on a document: %s", name, exc)
+            _logger.warning(config._("Engine '%s' failed on a document: %s"), name, exc)
             continue
         container.add_detection_results(results, file_path="<eval>", source_text=text)
 
@@ -82,11 +86,14 @@ def _predictions_for_text(
 
 @regex_session()
 def run_evaluation(
-    documents: list[Document], engines: list[str] | None = None
+    documents: list[Document],
+    engines: list[str] | None = None,
+    *,
+    translate_func: Callable[[str], str] = str,
 ) -> EvaluationResult:
     """Evaluate the given engines over a dataset and return aggregated metrics."""
     engine_list = list(engines) if engines else list(DEFAULT_ENGINES)
-    config = build_config(engine_list).engine
+    config = build_config(engine_list, translate_func=translate_func).engine
 
     pairs: list[tuple[list[Annotation], list[Annotation]]] = []
     for doc in documents:

@@ -100,6 +100,30 @@ class TestFileScanner:
         assert result.total_files_found == 5
         assert result.files_processed == 5
 
+    def test_progress_and_errors_use_runtime_translator_only_for_display(
+        self, real_config, temp_dir
+    ):
+        (Path(temp_dir) / "readme.txt").write_text("test")
+        real_config.verbose = True
+        real_config._ = lambda msg: f"[de] {msg}"
+
+        def fail(_file):
+            raise OSError("Permission denied")
+
+        scanner = FileScanner(real_config.scan, runtime=real_config.runtime)
+        with patch("pbd_toolkit.core.scanner.tqdm") as progress:
+            result = scanner.scan(temp_dir, file_callback=fail)
+
+        assert progress.call_args.kwargs["desc"] == "[de] Processing files"
+        assert progress.call_args.kwargs["unit"] == "[de] file"
+        progress.return_value.set_postfix.assert_called_once_with(
+            {"[de] processed": 0, "[de] errors": 1}
+        )
+        message = "Callback error: OSError: Permission denied"
+        assert list(result.errors) == [message]
+        logged = real_config.logger.handlers[0].messages(logging.ERROR)
+        assert logged[0].startswith(f"[de] {message}: ")
+
     def test_scan_error_tracking(self, temp_dir):
         """A missing root must be reported even without a runtime logger."""
         missing = str(Path(temp_dir) / "missing")

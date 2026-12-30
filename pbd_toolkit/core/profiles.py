@@ -7,6 +7,8 @@ user always take precedence over profile values.
 
 from __future__ import annotations
 
+from pbd_toolkit.core.exceptions import InputError
+
 PROFILES: dict[str, dict] = {
     "quick": {
         "_description": "Fast regex-only scan for large directories",
@@ -93,7 +95,9 @@ def get_profile(name: str) -> dict:
     key = name.lower()
     if key not in PROFILES:
         available = ", ".join(sorted(PROFILES))
-        raise ValueError(f"Unknown profile '{name}'. Available profiles: {available}")
+        raise InputError(
+            "Unknown profile '{}'. Available profiles: {}", name, available
+        )
     # Return a copy without the internal _description key
     return {k: v for k, v in PROFILES[key].items() if not k.startswith("_")}
 

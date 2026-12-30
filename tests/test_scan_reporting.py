@@ -331,9 +331,8 @@ class TestLogScanResults:
         assert "Skipped Content" not in [m.strip() for m in msgs]
         assert "NER Statistics" not in [m.strip() for m in msgs]
         # Extensions sorted descending by count
-        ext_lines = [m for m in msgs if "Dateien" in m]
-        assert ext_lines[0].split(":")[0].strip() == ".txt"
-        assert ext_lines[1].split(":")[0].strip() == ".pdf"
+        ext_lines = [m.split() for m in msgs if m.lstrip().startswith(".")]
+        assert ext_lines == [[".txt:", "2", "files"], [".pdf:", "1", "file"]]
         assert any("TOTAL: 3 files" in m and "QUALIFIED: 1 files" in m for m in msgs)
         assert "\tread_error" in msgs
         assert "\t\ta.pdf" in msgs
@@ -427,6 +426,34 @@ class TestLogScanResults:
 
 
 class TestPrintConsoleSummary:
+    def test_localized_labels_leave_diagnostics_and_json_unchanged(
+        self, make_context, capsys
+    ):
+        labels = {
+            "File too large": "Datei zu groß",
+            "HIGH": "HOCH",
+            "  [{}] {} ({} findings: {})": "  [{}] {} (Funde: {}, Typen: {})",
+            "plugin-code": "unrelated translation",
+        }
+        ctx = make_context(translate=lambda text: labels.get(text, text))
+        errors = {"File too large: 2 MB": ["a.txt"], "plugin-code": ["b.dat"]}
+        scores = {"a.txt": "HIGH"}
+        by_file = {"a.txt": [_match("a.txt", "REGEX_IBAN")]}
+        args = (ctx, errors, scores, by_file, "result.csv", "out")
+        scan_reporting.print_console_summary(*args)
+        human = capsys.readouterr().out
+        assert "Datei zu groß: 2 MB" in human
+        assert "plugin-code" in human
+        assert "[HOCH] a.txt (Funde: 1, Typen: REGEX_IBAN)" in human
+
+        scan_reporting.print_console_summary(*args, summary_format="json")
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["errors_summary"] == {
+            "File too large: 2 MB": 1,
+            "plugin-code": 1,
+        }
+        assert payload["file_risk_scores"] == {"a.txt": "HIGH"}
+
     def test_json_summary(self, make_context, capsys):
         ctx = make_context()
         ctx.statistics.total_files_found = 10

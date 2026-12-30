@@ -346,6 +346,7 @@ class PydanticAIEngine:
             verbose=bool(self.config.verbose),
             logger=self.config.logger,
             context_name=self.name,
+            translate_func=self.config._,
             **kwargs,
         )
 
@@ -703,7 +704,7 @@ class PydanticAIEngine:
         if not isinstance(content, str) or not content.strip():
             if self.config.verbose:
                 self.config.logger.warning(
-                    "Multimodal response did not contain message.content"
+                    self.config._("Multimodal response did not contain message.content")
                 )
             return None
 
@@ -711,7 +712,9 @@ class PydanticAIEngine:
         if not json_text:
             if self.config.verbose:
                 self.config.logger.warning(
-                    f"Failed to extract JSON from multimodal response: {content[:200]!r}"
+                    self.config._(
+                        "Failed to extract JSON from multimodal response: {!r}"
+                    ).format(content[:200])
                 )
             return None
 
@@ -719,14 +722,18 @@ class PydanticAIEngine:
             payload = json.loads(json_text)
         except Exception as e:
             if self.config.verbose:
-                self.config.logger.warning(f"Failed to parse JSON: {e}")
+                self.config.logger.warning(
+                    self.config._("Failed to parse JSON: {}").format(e)
+                )
             return None
 
         try:
             return PIIDetectionResponse.model_validate(payload)
         except Exception as e:
             if self.config.verbose:
-                self.config.logger.warning(f"Response validation failed: {e}")
+                self.config.logger.warning(
+                    self.config._("Response validation failed: {}").format(e)
+                )
             return None
 
     @staticmethod
@@ -921,7 +928,9 @@ Extract all PII entities and return them in the structured format."""
             except ImportError:
                 self._available = False
                 self.config.logger.warning(
-                    "requests is required for multimodal detection. Install with: pip install requests"
+                    self.config._(
+                        "requests is required for multimodal detection. Install with: pip install requests"
+                    )
                 )
                 return False
 
@@ -931,6 +940,8 @@ Extract all PII entities and return them in the structured format."""
 
         self._available = False
         self.config.logger.warning(
-            "PydanticAI not installed. Install with: pip install pydantic-ai"
+            self.config._(
+                "PydanticAI not installed. Install with: pip install pydantic-ai"
+            )
         )
         return False
