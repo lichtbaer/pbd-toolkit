@@ -5,7 +5,7 @@ application context, running the scanner/processor (including concurrency),
 post-scan finalisation, analytics completion, output writing, and computing the
 exit-code decision.  It deliberately performs **no** presentation: it never calls
 ``typer.echo`` / ``typer.Exit`` and never prints a console summary.  Callers
-(``pbd_toolkit/core/cli.py`` and ``pbd_toolkit/api/scanner_service.py``) supply a fully-built
+(``pbd_toolkit/core/cli/scan.py`` and ``pbd_toolkit/api/scanner_service.py``) supply a fully-built
 :class:`~pbd_toolkit.core.config.Config` plus runtime/output options via :class:`ScanRequest`
 and receive a :class:`ScanRunResult` they can present or persist as they see fit.
 
@@ -187,9 +187,7 @@ class ScanRunner:
     ) -> None:
         """Emit the informational analysis-start log lines.
 
-        This is orchestration-level logging that previously lived inline in
-        ``pbd_toolkit/core/cli.py``.  It uses ``logger.info``/``logger.debug`` (never
-        ``typer``) so it stays presentation-neutral and shared by all callers.
+        Both the CLI and the REST API use the same logger calls.
         """
         logger = context.logger
         scan = context.config.scan

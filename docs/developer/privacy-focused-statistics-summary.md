@@ -32,7 +32,7 @@ An output mode that generates JSON statistics files with aggregated data by priv
 1. **Privacy Dimension Mapper** (`pbd_toolkit/core/privacy_dimensions.py`)
 2. **Statistics Aggregator** (`pbd_toolkit/core/statistics_aggregator.py`)
 3. **Privacy Statistics Writer** (`pbd_toolkit/core/writers.py`)
-4. **CLI Integration** (`pbd_toolkit/core/cli.py`)
+4. **CLI Integration** (`pbd_toolkit/core/cli/scan_params.py`)
    - `--statistics-mode` flag
    - `--statistics-output` option
 

@@ -111,7 +111,9 @@ EXIT_FINDINGS_ABOVE_THRESHOLD = 5
 EXIT_SCAN_INCOMPLETE = 6
 ```
 
-And used in `pbd_toolkit/core/cli.py` via Typer:
+The commands in `pbd_toolkit/core/cli/` use `typer.Exit` to return these
+codes. For scans, `cli/scan_results.py` handles the severity and incomplete
+scan checks after the runner finishes.
 
 ```python
 import typer

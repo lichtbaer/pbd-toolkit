@@ -10,11 +10,28 @@ The pbD Toolkit is a modular, extensible system for detecting personally identif
 
 ### Main Entry Point
 
-**Files**: `pbd_toolkit/core/cli.py`, `pbd_toolkit/core/cli_setup.py`, `pbd_toolkit/core/scan_runner.py`
+The installed `pbd-toolkit` script calls `pbd_toolkit.core.cli:cli`.
+`python -m pbd_toolkit` and `python -m pbd_toolkit.core.cli` use the same
+entry point.
 
-- **pbd_toolkit/core/cli.py**: Typer-based CLI. Installed as the `pbd-toolkit` console script (also runnable as `python -m pbd_toolkit`). Implements the `scan` command, parses arguments, and delegates orchestration to `ScanRunner`.
-- **pbd_toolkit/core/cli_setup.py**: Shared setup helpers (i18n, logger setup, Config construction).
-- **pbd_toolkit/core/scan_runner.py**: `ScanRunner` application service — owns the shared scan pipeline (scanner/processor/writer orchestration, cache handling, reporting) used by both the CLI and the REST API.
+Each command has its own module under `pbd_toolkit/core/cli/`. For example,
+`install-hook` lives in `install_hook.py`. To add a command, import `app`
+from `pbd_toolkit.core.cli.app`, decorate the function with `@app.command()`
+and import it in `cli/__init__.py`. The import order determines the order
+in `--help`. Global options such as `--version` live in `cli/app.py`.
+
+The `scan` command spans several modules.
+
+- `cli/scan.py` declares the command signature and invokes `ScanRunner`.
+  `cli/engine_params.py` and `cli/scan_params.py` define the Typer arguments,
+  flags and help text.
+- `cli/common.py` resolves options, validates the configuration and builds
+  output paths. `core/bootstrap.py` provides the logging, localization and
+  telemetry helpers.
+- `core/scan_runner.py` coordinates file discovery, processing, caching
+  and writing for both the CLI and REST API.
+- `cli/scan_results.py` runs the requested post-scan integrations, prints
+  the summary and applies the CLI exit codes.
 
 ### Core Modules
 
@@ -114,7 +131,8 @@ The detection system consists of:
 - Output directory configuration
 - NER model configuration
 
-**Note**: The `globals.py` file exists but is no longer used. Global state has been eliminated through dependency injection and the ApplicationContext pattern.
+Each scan carries its settings and runtime services through `Config` and
+`ApplicationContext`.
 
 ## Design Patterns
 
@@ -203,9 +221,9 @@ Detection methods (regex vs. NER) are implemented as strategies:
 ## Data Flow
 
 ```
-1. Command Line Arguments (pbd_toolkit/core/cli.py)
+1. Command Line Arguments (pbd_toolkit/core/cli/scan.py)
    ↓
-2. Configuration Setup (config.py, pbd_toolkit/core/config_loader.py)
+2. Configuration Setup (pbd_toolkit/core/cli/common.py, ScanOptions, Config)
    ↓
 3. Application Context Creation (pbd_toolkit/core/context.py)
    ↓
@@ -223,7 +241,8 @@ Detection methods (regex vs. NER) are implemented as strategies:
 8. Whitelist Filtering (matches.py - PiiMatchContainer)
    ↓
 9. Output Generation (pbd_toolkit/core/writers.py - OutputWriter)
-   - CSV, JSON, or XLSX format
+   ↓
+10. CLI Summary and Exit Status (pbd_toolkit/core/cli/scan_results.py)
 ```
 
 ## Threading Model
@@ -303,7 +322,7 @@ All errors are logged and reported in the output.
 ## Internationalization
 
 The CLI defaults to English. `LANGUAGE=de` selects German for help,
-diagnostics and summaries. `core/cli_help.py` resolves Typer help at
+diagnostics and summaries. `core/cli/help.py` resolves Typer help at
 invocation time. Gettext loads the compiled catalogs from
 `pbd_toolkit/locales/`. See the [translation workflow](i18n.md).
 
@@ -324,10 +343,9 @@ For regex patterns:
 
 ### Adding Output Formats
 
-1. Add format option to CLI arguments in `pbd_toolkit/core/cli.py`
-2. Implement output writer class in `pbd_toolkit/core/writers.py` (inherit from OutputWriter)
-3. Register in `pbd_toolkit/core/writers.py` `create_output_writer()` function
-4. No changes needed to `PiiMatchContainer` or `pbd_toolkit/core/cli.py`
+1. Implement an `OutputWriter` in `pbd_toolkit/core/writers.py` and register it in `create_output_writer()`.
+2. Map the format to its file extension in `pbd_toolkit/core/cli/common.py`.
+3. Check the `--format` help in `pbd_toolkit/core/cli/scan_params.py` and test the generated file with `pbd-toolkit scan`.
 
 ## Performance Considerations
 

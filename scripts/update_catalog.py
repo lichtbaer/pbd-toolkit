@@ -20,10 +20,12 @@ from string import Formatter
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "pbd_toolkit" / "locales"
 POT = LOCALES / "base.pot"
-# Include the live CLI, excluding the deprecated argparse path in cli_setup.
+# Discover command modules and their Typer parameter declarations without importing them.
 SOURCES = [
-    "pbd_toolkit/core/cli.py",
-    "pbd_toolkit/core/cli_help.py",
+    *(
+        path.relative_to(ROOT).as_posix()
+        for path in sorted((ROOT / "pbd_toolkit/core/cli").glob("*.py"))
+    ),
     "pbd_toolkit/core/config.py",
     "pbd_toolkit/core/config_loader.py",
     "pbd_toolkit/core/llm_endpoints.py",
@@ -103,6 +105,7 @@ def _messages(path: Path) -> Iterator[str]:
                     f"{path}:{node.lineno}: format messages after translation"
                 )
         if name in {
+            "exit_with_error",
             "typer.echo",
             "typer.secho",
             "typer.confirm",

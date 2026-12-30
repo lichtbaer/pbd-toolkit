@@ -5,7 +5,7 @@
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                         CLI Interface                             │
-│                    (pbd_toolkit/core/cli.py)                     │
+│                 (pbd_toolkit/core/cli/scan.py)                  │
 │                                                                   │
 │  --statistics-mode                                                │
 │  --statistics-output <path>                                      │
@@ -192,9 +192,9 @@ When `--statistics-strict` is enabled, the aggregator does not keep file paths i
 ## Integration Points
 
 ### 1. CLI Integration
-- Add `--statistics-mode` flag to `pbd_toolkit/core/cli.py`
-- Add `--statistics-output` option for custom output path
-- Integrate with existing output format system
+`pbd_toolkit/core/cli/scan_params.py` defines `--statistics-mode`,
+`--statistics-strict` and `--statistics-output`. The `scan` command passes
+the resolved options to `ScanRequest.from_options`.
 
 ### 2. Statistics Integration
 - Extend `pbd_toolkit/core/statistics.py` with aggregation methods
@@ -214,7 +214,7 @@ pbd_toolkit/core/
 ├── statistics_aggregator.py       # NEW: Aggregation logic
 ├── statistics.py                  # MODIFIED: Add aggregation methods
 ├── writers.py                     # MODIFIED: Add PrivacyStatisticsWriter
-└── cli.py                         # MODIFIED: Add statistics mode options
+└── cli/scan_params.py             # Statistics mode options
 ```
 
 ## Example Usage Flow
